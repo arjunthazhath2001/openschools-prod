@@ -1,0 +1,233 @@
+import type { Request, Response } from "express";
+import * as XLSX from "xlsx";
+import { academicService } from "./academic.service.js";
+import {
+  createSubjectSchema, updateSubjectSchema, subjectIdParamSchema,
+  createDifficultySchema, updateDifficultySchema, difficultyIdParamSchema,
+  createMarkSchema, updateMarkSchema, markIdParamSchema,
+  createSyllabusSchema, updateSyllabusSchema, syllabusIdParamSchema, syllabusQuerySchema,
+  createAllowedMarkSchema, updateAllowedMarkSchema, allowedMarkIdParamSchema, allowedMarkQuerySchema,
+  createUnitSchema, updateUnitSchema, unitIdParamSchema, unitQuerySchema,
+  createChapterSchema, updateChapterSchema, chapterIdParamSchema, chapterQuerySchema,
+  createSubtopicSchema, updateSubtopicSchema, subtopicIdParamSchema, subtopicQuerySchema,
+} from "./academic.schema.js";
+
+function parseXlsx(req: Request): Record<string, unknown>[] {
+  const file = (req as any).file as { buffer: Buffer } | undefined;
+  if (!file) throw new Error("No file uploaded");
+  const wb = XLSX.read(file.buffer, { type: "buffer" });
+  const sn = wb.SheetNames[0];
+  if (!sn) throw new Error("Excel file is empty");
+  const raw: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sn]!);
+  if (raw.length === 0) throw new Error("Sheet has no rows");
+  return raw.map((row) => {
+    const n: Record<string, unknown> = {};
+    for (const key of Object.keys(row)) {
+      const v = row[key];
+      n[key.toLowerCase().trim()] = typeof v === "string" ? v.trim() : v;
+    }
+    return n;
+  });
+}
+
+export const academicController = {
+  // ─── Subjects ─────────────────────────────────────────────────────────────
+  async getAdminSubjects(_req: Request, res: Response) {
+    const data = await academicService.getAdminSubjects();
+    res.json(data);
+  },
+  async getPublicSubjects(_req: Request, res: Response) {
+    const data = await academicService.getPublicSubjects();
+    res.json(data);
+  },
+  async createSubject(req: Request, res: Response) {
+    const { name } = createSubjectSchema.parse(req.body);
+    const result   = await academicService.createSubject(name);
+    res.status(201).json(result);
+  },
+  async updateSubject(req: Request, res: Response) {
+    const { id } = subjectIdParamSchema.parse(req.params);
+    const data   = updateSubjectSchema.parse(req.body);
+    const result = await academicService.updateSubject(id, data);
+    res.json(result);
+  },
+  async bulkUploadSubjects(req: Request, res: Response) {
+    try {
+      const rows   = parseXlsx(req);
+      const parsed = rows.map((r) => ({ subject: String(r["subject"] ?? "").trim() }));
+      const stats  = await academicService.bulkUploadSubjects(parsed);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
+  },
+
+  // ─── Difficulty Levels ────────────────────────────────────────────────────
+  async getDifficultyLevels(_req: Request, res: Response) {
+    const data = await academicService.getDifficultyLevels();
+    res.json(data);
+  },
+  async createDifficulty(req: Request, res: Response) {
+    const { level } = createDifficultySchema.parse(req.body);
+    const result    = await academicService.createDifficulty(level);
+    res.status(201).json(result);
+  },
+  async updateDifficulty(req: Request, res: Response) {
+    const { id } = difficultyIdParamSchema.parse(req.params);
+    const data   = updateDifficultySchema.parse(req.body);
+    const result = await academicService.updateDifficulty(id, data);
+    res.json(result);
+  },
+
+  // ─── Master Marks ─────────────────────────────────────────────────────────
+  async getAdminMarks(_req: Request, res: Response) {
+    const data = await academicService.getAdminMarks();
+    res.json(data);
+  },
+  async getPublicMarks(_req: Request, res: Response) {
+    const data = await academicService.getPublicMarks();
+    res.json(data);
+  },
+  async createMark(req: Request, res: Response) {
+    const { value } = createMarkSchema.parse(req.body);
+    const result    = await academicService.createMark(value);
+    res.status(201).json(result);
+  },
+  async updateMark(req: Request, res: Response) {
+    const { id } = markIdParamSchema.parse(req.params);
+    const data   = updateMarkSchema.parse(req.body);
+    const result = await academicService.updateMark(id, data);
+    res.json(result);
+  },
+
+  // ─── Syllabi ──────────────────────────────────────────────────────────────
+  async getSyllabi(req: Request, res: Response) {
+    const filters = syllabusQuerySchema.parse(req.query);
+    const data    = await academicService.getSyllabi(filters);
+    res.json(data);
+  },
+  async getSyllabusById(req: Request, res: Response) {
+    const { id } = syllabusIdParamSchema.parse(req.params);
+    const data   = await academicService.getSyllabusById(id);
+    if (!data) { res.status(404).json({ message: "Syllabus not found" }); return; }
+    res.json(data);
+  },
+  async createSyllabus(req: Request, res: Response) {
+    try {
+      const data   = createSyllabusSchema.parse(req.body);
+      const result = await academicService.createSyllabus(data);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed to create syllabus" }); }
+  },
+  async updateSyllabus(req: Request, res: Response) {
+    const { id } = syllabusIdParamSchema.parse(req.params);
+    const data   = updateSyllabusSchema.parse(req.body);
+    const result = await academicService.updateSyllabus(id, data);
+    res.json(result);
+  },
+  async bulkUploadSyllabi(req: Request, res: Response) {
+    try {
+      const rows  = parseXlsx(req);
+      const stats = await academicService.bulkUploadSyllabi(rows);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
+  },
+
+  // ─── Allowed Marks ────────────────────────────────────────────────────────
+  async getAllowedMarks(req: Request, res: Response) {
+    const { syllabus_id } = allowedMarkQuerySchema.parse(req.query);
+    const data            = await academicService.getAllowedMarks(syllabus_id);
+    res.json(data);
+  },
+  async createAllowedMark(req: Request, res: Response) {
+    try {
+      const { syllabus_id, mark_id } = createAllowedMarkSchema.parse(req.body);
+      const result = await academicService.createAllowedMark(syllabus_id, mark_id);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateAllowedMark(req: Request, res: Response) {
+    const { id } = allowedMarkIdParamSchema.parse(req.params);
+    const data   = updateAllowedMarkSchema.parse(req.body);
+    const result = await academicService.updateAllowedMark(id, data);
+    res.json(result);
+  },
+  async bulkUploadAllowedMarks(req: Request, res: Response) {
+    try {
+      const rows   = parseXlsx(req);
+      const parsed = rows.map((r) => ({
+        syllabus_id: Number(r["syllabus_id"] ?? 0),
+        mark_id:     Number(r["mark_id"]     ?? 0),
+      }));
+      const stats = await academicService.bulkUploadAllowedMarks(parsed);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
+  },
+
+  // ─── Units ────────────────────────────────────────────────────────────────
+  async getUnits(req: Request, res: Response) {
+    const { syllabus_id } = unitQuerySchema.parse(req.query);
+    const data            = await academicService.getUnits(syllabus_id);
+    res.json(data);
+  },
+  async createUnit(req: Request, res: Response) {
+    const { syllabus_id, name } = createUnitSchema.parse(req.body);
+    const result                = await academicService.createUnit(syllabus_id, name);
+    res.status(201).json(result);
+  },
+  async updateUnit(req: Request, res: Response) {
+    const { id } = unitIdParamSchema.parse(req.params);
+    const data   = updateUnitSchema.parse(req.body);
+    const result = await academicService.updateUnit(id, data);
+    res.json(result);
+  },
+
+  // ─── Chapters ─────────────────────────────────────────────────────────────
+  async getChapters(req: Request, res: Response) {
+    const { unit_id } = chapterQuerySchema.parse(req.query);
+    const data        = await academicService.getChapters(unit_id);
+    res.json(data);
+  },
+  async createChapter(req: Request, res: Response) {
+    const { unit_id, name } = createChapterSchema.parse(req.body);
+    const result            = await academicService.createChapter(unit_id, name);
+    res.status(201).json(result);
+  },
+  async updateChapter(req: Request, res: Response) {
+    const { id } = chapterIdParamSchema.parse(req.params);
+    const data   = updateChapterSchema.parse(req.body);
+    const result = await academicService.updateChapter(id, data);
+    res.json(result);
+  },
+
+  // ─── Subtopics ────────────────────────────────────────────────────────────
+  async getSubtopics(req: Request, res: Response) {
+    const { chapter_id } = subtopicQuerySchema.parse(req.query);
+    const data           = await academicService.getSubtopics(chapter_id);
+    res.json(data);
+  },
+  async createSubtopic(req: Request, res: Response) {
+    const { chapter_id, name } = createSubtopicSchema.parse(req.body);
+    const result               = await academicService.createSubtopic(chapter_id, name);
+    res.status(201).json(result);
+  },
+  async updateSubtopic(req: Request, res: Response) {
+    const { id } = subtopicIdParamSchema.parse(req.params);
+    const data   = updateSubtopicSchema.parse(req.body);
+    const result = await academicService.updateSubtopic(id, data);
+    res.json(result);
+  },
+
+  // ─── Content Bulk Upload (Units + Chapters + Subtopics) ───────────────────
+  async bulkUploadContent(req: Request, res: Response) {
+    try {
+      const rows   = parseXlsx(req);
+      const parsed = rows.map((r) => ({
+        syllabus_id: Number(r["syllabus_id"] ?? 0),
+        unit:        String(r["unit"]        ?? "").trim(),
+        chapter:     String(r["chapter"]     ?? "").trim(),
+        subtopic:    String(r["subtopic"]    ?? "").trim(),
+      }));
+      const stats = await academicService.bulkUploadContent(parsed);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
+  },
+};

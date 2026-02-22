@@ -14,7 +14,9 @@ interface UploadStats {
 
 const API = "http://localhost:5000";
 
-// ─── tiny shared components ───────────────────────────────────────────────────
+const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
+
+// ─── StatusDot ────────────────────────────────────────────────────────────────
 
 function StatusDot({ active }: { active: boolean }) {
   return (
@@ -22,7 +24,79 @@ function StatusDot({ active }: { active: boolean }) {
   );
 }
 
-// ─── main page ────────────────────────────────────────────────────────────────
+// ─── Row ─────────────────────────────────────────────────────────────────────
+// Defined at module level so its identity is stable — prevents focus loss on re-render.
+
+interface GeoRowProps {
+  type: "country" | "state" | "district";
+  id: number; name: string; isActive: boolean;
+  isSelected?: boolean; onClick?: () => void;
+  editingId: string | null; editValue: string; savingEdit: boolean; togglingId: string | null;
+  onEditStart: (key: string, name: string) => void;
+  onEditChange: (v: string) => void;
+  onEditSave: (type: GeoRowProps["type"], id: number) => void;
+  onEditCancel: () => void;
+  onToggle: (type: GeoRowProps["type"], id: number, current: boolean) => void;
+}
+
+function Row({ type, id, name, isActive, isSelected, onClick, editingId, editValue, savingEdit, togglingId, onEditStart, onEditChange, onEditSave, onEditCancel, onToggle }: GeoRowProps) {
+  const key = `${type}-${id}`;
+  const isEditing = editingId === key;
+
+  return (
+    <li
+      onClick={!isEditing && onClick ? onClick : undefined}
+      className={`px-3 py-2.5 transition-colors ${onClick && !isEditing ? "cursor-pointer" : ""} ${
+        isSelected ? "bg-gray-800 border-l-2 border-blue-500" : "hover:bg-gray-800/50"
+      }`}
+    >
+      {isEditing ? (
+        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          <input
+            value={editValue}
+            onChange={(e) => onEditChange(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") onEditSave(type, id); if (e.key === "Escape") onEditCancel(); }}
+            className={`${inputCls} flex-1 min-w-0`}
+            autoFocus
+          />
+          <button
+            onClick={() => onEditSave(type, id)}
+            disabled={savingEdit || !editValue.trim()}
+            className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors flex-shrink-0"
+          >
+            {savingEdit ? "..." : "Save"}
+          </button>
+          <button onClick={onEditCancel} className="text-xs px-2 py-1 text-gray-500 hover:text-gray-300 transition-colors flex-shrink-0">✕</button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2">
+          <StatusDot active={isActive} />
+          <span className="text-xs text-gray-600 font-mono flex-shrink-0 w-6 text-right">{id}</span>
+          <span className="text-sm text-gray-200 truncate flex-1">{name}</span>
+          <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            <button
+              onClick={() => onEditStart(key, name)}
+              className="text-xs px-2 py-1 text-gray-600 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors"
+            >
+              Edit
+            </button>
+            <button
+              onClick={() => onToggle(type, id, isActive)}
+              disabled={togglingId === key}
+              className={`text-xs px-2 py-1 rounded border transition-colors disabled:opacity-40 ${
+                isActive ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+              }`}
+            >
+              {togglingId === key ? "..." : isActive ? "Deactivate" : "Activate"}
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function GeographyPage() {
   const [countries,       setCountries]       = useState<Country[]>([]);
@@ -35,15 +109,11 @@ export default function GeographyPage() {
   const [loadingStates,    setLoadingStates]    = useState(false);
   const [loadingDistricts, setLoadingDistricts] = useState(false);
 
-  // toggle
   const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  // inline edit
-  const [editingId,  setEditingId]  = useState<string | null>(null); // "country-1"
+  const [editingId,  setEditingId]  = useState<string | null>(null);
   const [editValue,  setEditValue]  = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // add forms
   const [newCountry,  setNewCountry]  = useState("");
   const [newState,    setNewState]    = useState("");
   const [newDistrict, setNewDistrict] = useState("");
@@ -51,15 +121,12 @@ export default function GeographyPage() {
   const [addingState,    setAddingState]    = useState(false);
   const [addingDistrict, setAddingDistrict] = useState(false);
 
-  // bulk upload
-  const fileInputRef                      = useRef<HTMLInputElement>(null);
-  const [uploading,     setUploading]     = useState(false);
-  const [uploadResult,  setUploadResult]  = useState<UploadStats | null>(null);
+  const fileInputRef                     = useRef<HTMLInputElement>(null);
+  const [uploading,    setUploading]     = useState(false);
+  const [uploadResult, setUploadResult]  = useState<UploadStats | null>(null);
 
-  // errors
   const [error, setError] = useState<string | null>(null);
 
-  // ── initial load
   useEffect(() => {
     fetch(`${API}/geography/countries`)
       .then((r) => r.json())
@@ -68,9 +135,8 @@ export default function GeographyPage() {
       .finally(() => setLoadingCountries(false));
   }, []);
 
-  // ── select country → load states
   function selectCountry(country: Country) {
-    if (editingId) return; // don't navigate while editing
+    if (editingId) return;
     setSelectedCountry(country);
     setSelectedState(null);
     setDistricts([]);
@@ -82,7 +148,6 @@ export default function GeographyPage() {
       .finally(() => setLoadingStates(false));
   }
 
-  // ── select state → load districts
   function selectState(state: State) {
     if (editingId) return;
     setSelectedState(state);
@@ -94,8 +159,7 @@ export default function GeographyPage() {
       .finally(() => setLoadingDistricts(false));
   }
 
-  // ── toggle is_active
-  async function toggle(type: "country" | "state" | "district", id: number, current: boolean) {
+  async function toggle(type: GeoRowProps["type"], id: number, current: boolean) {
     setTogglingId(`${type}-${id}`);
     setError(null);
     const path = type === "country" ? "countries" : type === "state" ? "states" : "districts";
@@ -110,14 +174,12 @@ export default function GeographyPage() {
       if (type === "country") {
         setCountries((p) => p.map((c) => c.id === id ? { ...c, is_active: nextActive } : c));
         if (selectedCountry?.id === id) setSelectedCountry((c) => c && { ...c, is_active: nextActive });
-        // cascade to all loaded states + districts
         setStates((p) => p.map((s) => ({ ...s, is_active: nextActive })));
         if (selectedState) setSelectedState((s) => s && { ...s, is_active: nextActive });
         setDistricts((p) => p.map((d) => ({ ...d, is_active: nextActive })));
       } else if (type === "state") {
         setStates((p) => p.map((s) => s.id === id ? { ...s, is_active: nextActive } : s));
         if (selectedState?.id === id) setSelectedState((s) => s && { ...s, is_active: nextActive });
-        // cascade to loaded districts if this is the selected state
         if (selectedState?.id === id) {
           setDistricts((p) => p.map((d) => ({ ...d, is_active: nextActive })));
         }
@@ -131,8 +193,7 @@ export default function GeographyPage() {
     }
   }
 
-  // ── save inline edit
-  async function saveEdit(type: "country" | "state" | "district", id: number) {
+  async function saveEdit(type: GeoRowProps["type"], id: number) {
     const trimmed = editValue.trim();
     if (!trimmed) return;
     setSavingEdit(true);
@@ -162,61 +223,45 @@ export default function GeographyPage() {
     }
   }
 
-  // ── add country
   async function addCountry(e: React.FormEvent) {
     e.preventDefault();
     if (!newCountry.trim()) return;
     setAddingCountry(true); setError(null);
     try {
-      const res = await fetch(`${API}/geography/countries`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newCountry.trim() }),
-      });
+      const res = await fetch(`${API}/geography/countries`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: newCountry.trim() }) });
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const created = await res.json();
-      setCountries((p) => [...p, created]);
-      setNewCountry("");
+      setCountries((p) => [...p, created]); setNewCountry("");
     } catch (e: any) { setError(e.message ?? "Failed to add country"); }
     finally { setAddingCountry(false); }
   }
 
-  // ── add state
   async function addState(e: React.FormEvent) {
     e.preventDefault();
     if (!newState.trim() || !selectedCountry) return;
     setAddingState(true); setError(null);
     try {
-      const res = await fetch(`${API}/geography/states`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ country_id: selectedCountry.id, name: newState.trim() }),
-      });
+      const res = await fetch(`${API}/geography/states`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ country_id: selectedCountry.id, name: newState.trim() }) });
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const created = await res.json();
-      setStates((p) => [...p, created]);
-      setNewState("");
+      setStates((p) => [...p, created]); setNewState("");
     } catch (e: any) { setError(e.message ?? "Failed to add state"); }
     finally { setAddingState(false); }
   }
 
-  // ── add district
   async function addDistrict(e: React.FormEvent) {
     e.preventDefault();
     if (!newDistrict.trim() || !selectedState) return;
     setAddingDistrict(true); setError(null);
     try {
-      const res = await fetch(`${API}/geography/districts`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state_id: selectedState.id, name: newDistrict.trim() }),
-      });
+      const res = await fetch(`${API}/geography/districts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state_id: selectedState.id, name: newDistrict.trim() }) });
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       const created = await res.json();
-      setDistricts((p) => [...p, created]);
-      setNewDistrict("");
+      setDistricts((p) => [...p, created]); setNewDistrict("");
     } catch (e: any) { setError(e.message ?? "Failed to add district"); }
     finally { setAddingDistrict(false); }
   }
 
-  // ── bulk upload
   async function handleBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -231,7 +276,6 @@ export default function GeographyPage() {
       }
       const data = await res.json();
       setUploadResult(data.stats);
-      // refresh countries list after upload
       const refreshed = await fetch(`${API}/geography/countries`).then((r) => r.json());
       setCountries(refreshed);
       setSelectedCountry(null); setSelectedState(null); setStates([]); setDistricts([]);
@@ -239,110 +283,36 @@ export default function GeographyPage() {
     finally { setUploading(false); e.target.value = ""; }
   }
 
-  // ── shared classes
-  const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
+  const rowProps = {
+    editingId, editValue, savingEdit, togglingId,
+    onEditStart: (key: string, name: string) => { setEditingId(key); setEditValue(name); },
+    onEditChange: setEditValue,
+    onEditSave: saveEdit,
+    onEditCancel: () => setEditingId(null),
+    onToggle: toggle,
+  };
+
   const addInputCls = `${inputCls} w-full`;
-
-  // ── row renderer (shared across all three columns)
-  function Row({
-    type, id, name, isActive, isSelected, onClick,
-  }: {
-    type: "country" | "state" | "district";
-    id: number; name: string; isActive: boolean;
-    isSelected?: boolean; onClick?: () => void;
-  }) {
-    const key = `${type}-${id}`;
-    const isEditing = editingId === key;
-
-    return (
-      <li
-        onClick={!isEditing && onClick ? onClick : undefined}
-        className={`px-3 py-2.5 transition-colors ${onClick && !isEditing ? "cursor-pointer" : ""} ${
-          isSelected ? "bg-gray-800 border-l-2 border-blue-500" : "hover:bg-gray-800/50"
-        }`}
-      >
-        {isEditing ? (
-          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-            <input
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") saveEdit(type, id); if (e.key === "Escape") setEditingId(null); }}
-              className={`${inputCls} flex-1 min-w-0`}
-              autoFocus
-            />
-            <button
-              onClick={() => saveEdit(type, id)}
-              disabled={savingEdit || !editValue.trim()}
-              className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors flex-shrink-0"
-            >
-              {savingEdit ? "..." : "Save"}
-            </button>
-            <button
-              onClick={() => setEditingId(null)}
-              className="text-xs px-2 py-1 text-gray-500 hover:text-gray-300 transition-colors flex-shrink-0"
-            >
-              ✕
-            </button>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <StatusDot active={isActive} />
-            <span className="text-sm text-gray-200 truncate flex-1">{name}</span>
-            <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-              {/* Edit name */}
-              <button
-                onClick={() => { setEditingId(key); setEditValue(name); }}
-                className="text-xs px-2 py-1 text-gray-600 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors"
-              >
-                Edit
-              </button>
-              {/* Toggle active */}
-              <button
-                onClick={() => toggle(type, id, isActive)}
-                disabled={togglingId === key}
-                className={`text-xs px-2 py-1 rounded border transition-colors disabled:opacity-40 ${
-                  isActive
-                    ? "border-red-800 text-red-400 hover:bg-red-950"
-                    : "border-green-800 text-green-400 hover:bg-green-950"
-                }`}
-              >
-                {togglingId === key ? "..." : isActive ? "Deactivate" : "Activate"}
-              </button>
-            </div>
-          </div>
-        )}
-      </li>
-    );
-  }
 
   return (
     <div className="flex flex-col h-full gap-4">
 
-      {/* ── Header ── */}
+      {/* Header */}
       <div className="flex items-start justify-between flex-shrink-0">
         <div>
           <h1 className="text-2xl font-bold text-white">Geography</h1>
           <p className="text-sm text-gray-500 mt-1">Manage countries, states, and districts</p>
         </div>
         <div className="flex items-center gap-3">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            className="hidden"
-            onChange={handleBulkUpload}
-          />
-          <button
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors"
-          >
+          <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleBulkUpload} />
+          <button onClick={() => fileInputRef.current?.click()} disabled={uploading}
+            className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
             {uploading ? "Uploading..." : "Upload Excel"}
           </button>
         </div>
       </div>
 
-      {/* ── Upload result banner ── */}
+      {/* Upload result */}
       {uploadResult && (
         <div className="flex items-center justify-between px-4 py-3 bg-green-950 border border-green-800 text-green-300 text-sm rounded-lg flex-shrink-0">
           <span>
@@ -360,7 +330,7 @@ export default function GeographyPage() {
         </div>
       )}
 
-      {/* ── Error banner ── */}
+      {/* Error */}
       {error && (
         <div className="flex items-center justify-between px-4 py-3 bg-red-950 border border-red-800 text-red-400 text-sm rounded-lg flex-shrink-0">
           <span>{error}</span>
@@ -368,12 +338,11 @@ export default function GeographyPage() {
         </div>
       )}
 
-      {/* ── Excel format hint ── */}
       <p className="text-xs text-gray-600 flex-shrink-0">
         Excel format: three columns — <span className="text-gray-500 font-mono">Country</span>, <span className="text-gray-500 font-mono">State</span>, <span className="text-gray-500 font-mono">District</span> — one row per district.
       </p>
 
-      {/* ── Three columns ── */}
+      {/* Three columns */}
       <div className="grid grid-cols-3 gap-4 flex-1 min-h-0">
 
         {/* Countries */}
@@ -389,13 +358,12 @@ export default function GeographyPage() {
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">No countries yet.</li>
             ) : countries.map((c) => (
               <Row key={c.id} type="country" id={c.id} name={c.name} isActive={c.is_active}
-                isSelected={selectedCountry?.id === c.id} onClick={() => selectCountry(c)} />
+                isSelected={selectedCountry?.id === c.id} onClick={() => selectCountry(c)} {...rowProps} />
             ))}
           </ul>
           <div className="border-t border-gray-800 p-3 flex-shrink-0">
             <form onSubmit={addCountry} className="flex gap-2">
-              <input value={newCountry} onChange={(e) => setNewCountry(e.target.value)}
-                placeholder="New country name" className={addInputCls} />
+              <input value={newCountry} onChange={(e) => setNewCountry(e.target.value)} placeholder="New country name" className={addInputCls} />
               <button type="submit" disabled={addingCountry || !newCountry.trim()}
                 className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
                 {addingCountry ? "..." : "Add"}
@@ -414,23 +382,20 @@ export default function GeographyPage() {
           </div>
           <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
             {!selectedCountry ? (
-              <li className="flex flex-col items-center justify-center h-24 text-gray-700 text-xs gap-1">
-                <span>← Select a country</span>
-              </li>
+              <li className="flex flex-col items-center justify-center h-24 text-gray-700 text-xs gap-1"><span>← Select a country</span></li>
             ) : loadingStates ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
             ) : states.length === 0 ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">No states yet.</li>
             ) : states.map((s) => (
               <Row key={s.id} type="state" id={s.id} name={s.name} isActive={s.is_active}
-                isSelected={selectedState?.id === s.id} onClick={() => selectState(s)} />
+                isSelected={selectedState?.id === s.id} onClick={() => selectState(s)} {...rowProps} />
             ))}
           </ul>
           {selectedCountry && (
             <div className="border-t border-gray-800 p-3 flex-shrink-0">
               <form onSubmit={addState} className="flex gap-2">
-                <input value={newState} onChange={(e) => setNewState(e.target.value)}
-                  placeholder={`New state in ${selectedCountry.name}`} className={addInputCls} />
+                <input value={newState} onChange={(e) => setNewState(e.target.value)} placeholder={`New state in ${selectedCountry.name}`} className={addInputCls} />
                 <button type="submit" disabled={addingState || !newState.trim()}
                   className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
                   {addingState ? "..." : "Add"}
@@ -450,22 +415,19 @@ export default function GeographyPage() {
           </div>
           <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
             {!selectedState ? (
-              <li className="flex flex-col items-center justify-center h-24 text-gray-700 text-xs gap-1">
-                <span>← Select a state</span>
-              </li>
+              <li className="flex flex-col items-center justify-center h-24 text-gray-700 text-xs gap-1"><span>← Select a state</span></li>
             ) : loadingDistricts ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
             ) : districts.length === 0 ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">No districts yet.</li>
             ) : districts.map((d) => (
-              <Row key={d.id} type="district" id={d.id} name={d.name} isActive={d.is_active} />
+              <Row key={d.id} type="district" id={d.id} name={d.name} isActive={d.is_active} {...rowProps} />
             ))}
           </ul>
           {selectedState && (
             <div className="border-t border-gray-800 p-3 flex-shrink-0">
               <form onSubmit={addDistrict} className="flex gap-2">
-                <input value={newDistrict} onChange={(e) => setNewDistrict(e.target.value)}
-                  placeholder={`New district in ${selectedState.name}`} className={addInputCls} />
+                <input value={newDistrict} onChange={(e) => setNewDistrict(e.target.value)} placeholder={`New district in ${selectedState.name}`} className={addInputCls} />
                 <button type="submit" disabled={addingDistrict || !newDistrict.trim()}
                   className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
                   {addingDistrict ? "..." : "Add"}

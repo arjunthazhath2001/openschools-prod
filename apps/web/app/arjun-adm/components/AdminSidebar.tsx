@@ -26,14 +26,17 @@ const NAV = [
   },
   {
     label: "Database Control",
-    href: "/arjun-adm/countries",
+    href: "/arjun-adm",
     soon: false,
-    children: [{ label: "Geography", href: "/arjun-adm/countries" }],
-  },
-  {
-    label: "Syllabus CRUD",
-    href: "/arjun-adm/syllabus",
-    soon: true,
+    children: [
+      { label: "Geography",            href: "/arjun-adm/countries" },
+      { label: "Institution Structure", href: "/arjun-adm/institutions" },
+      { label: "Higher Education",     href: "/arjun-adm/higher-education" },
+      { label: "Competitive Exams",    href: "/arjun-adm/competitive-exams" },
+      { label: "Academic Structure",   href: "/arjun-adm/academic-structure" },
+      { label: "Syllabi",              href: "/arjun-adm/syllabi" },
+      { label: "Questions",            href: "/arjun-adm/questions" },
+    ],
   },
 ];
 

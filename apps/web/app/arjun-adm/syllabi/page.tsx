@@ -1,0 +1,983 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+
+const API      = "http://localhost:5000";
+const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
+const selectCls = `${inputCls} cursor-pointer`;
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface Institution       { id: number; name: string; }
+interface Country           { id: number; name: string; }
+interface State             { id: number; name: string; country_id: number; }
+interface Board             { id: number; name: string; }
+interface Grade             { id: number; name: string; }
+interface University        { id: number; name: string; }
+interface Program           { id: number; name: string; }
+interface Specialization    { id: number; name: string; program_id: number; }
+interface Semester          { id: number; number: number; }
+interface CompExam          { id: number; name: string; }
+interface Subject           { id: number; name: string; }
+interface MasterMark        { id: number; value: number; is_active: boolean; }
+
+interface Syllabus {
+  id: number;
+  institution_id: number;
+  country_id: number;
+  subject_id: number;
+  container_slug: string;
+  is_active: boolean;
+  title: string;
+  meta_title: string;
+  meta_description: string;
+  institution: { name: string };
+  country: { name: string };
+  subject: { name: string };
+}
+
+interface AllowedMark { id: number; syllabus_id: number; mark_id: number; is_active: boolean; mark: { value: number }; }
+interface Unit        { id: number; syllabus_id: number; name: string; is_active: boolean; }
+interface Chapter     { id: number; unit_id: number; name: string; is_active: boolean; }
+interface Subtopic    { id: number; chapter_id: number; name: string; is_active: boolean; }
+
+type RightTab = "content" | "marks";
+
+// ─── StatusDot ────────────────────────────────────────────────────────────────
+
+function StatusDot({ active }: { active: boolean }) {
+  return <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${active ? "bg-green-500" : "bg-gray-600"}`} />;
+}
+
+// ─── SyllabusRow ──────────────────────────────────────────────────────────────
+
+interface SyllabusRowProps {
+  s: Syllabus; isSelected: boolean;
+  togglingId: string | null;
+  onSelect: () => void;
+  onToggle: (id: number, current: boolean) => void;
+}
+
+function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle }: SyllabusRowProps) {
+  const key = `syl-${s.id}`;
+  return (
+    <li
+      onClick={onSelect}
+      className={`px-3 py-2.5 cursor-pointer transition-colors border-l-2 ${
+        isSelected ? "border-blue-500 bg-blue-950/30" : "border-transparent hover:bg-gray-800/50"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <StatusDot active={s.is_active} />
+        <span className="text-xs text-gray-600 font-mono flex-shrink-0 w-6 text-right">{s.id}</span>
+        <div className="flex-1 min-w-0">
+          <div className="text-sm text-gray-200 truncate">{s.title || s.container_slug}</div>
+          <div className="text-xs text-gray-600 truncate font-mono">{s.container_slug}</div>
+          <div className="text-xs text-gray-500 mt-0.5">
+            <span className="text-blue-400/70">{s.institution.name}</span>
+            <span className="mx-1">·</span>
+            {s.country.name}
+            <span className="mx-1">·</span>
+            {s.subject.name}
+          </div>
+        </div>
+        <button
+          onClick={(e) => { e.stopPropagation(); onToggle(s.id, s.is_active); }}
+          disabled={togglingId === key}
+          className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 flex-shrink-0 ${
+            s.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+          }`}
+        >
+          {togglingId === key ? "..." : s.is_active ? "Off" : "On"}
+        </button>
+      </div>
+    </li>
+  );
+}
+
+// ─── UnitTree ─────────────────────────────────────────────────────────────────
+
+interface UnitTreeProps {
+  unit: Unit;
+  editingId: string | null; editValue: string; savingEdit: boolean;
+  onEditStart: (key: string, name: string) => void;
+  onEditChange: (v: string) => void;
+  onEditSave: () => void;
+  onEditCancel: () => void;
+  onToggle: (id: number, current: boolean) => void;
+  toggling: boolean;
+}
+
+function UnitTree({ unit, editingId, editValue, savingEdit, onEditStart, onEditChange, onEditSave, onEditCancel, onToggle, toggling }: UnitTreeProps) {
+  const [open,       setOpen]       = useState(false);
+  const [chapters,   setChapters]   = useState<Chapter[]>([]);
+  const [loadingCh,  setLoadingCh]  = useState(false);
+  const [newChapter, setNewChapter] = useState("");
+  const [addingCh,   setAddingCh]   = useState(false);
+  const key       = `unit-${unit.id}`;
+  const isEditing = editingId === key;
+
+  function expand() {
+    if (!open && chapters.length === 0) {
+      setLoadingCh(true);
+      fetch(`${API}/academic/chapters?unit_id=${unit.id}`)
+        .then((r) => r.json()).then(setChapters).finally(() => setLoadingCh(false));
+    }
+    setOpen((p) => !p);
+  }
+
+  async function addChapter(e: React.FormEvent) {
+    e.preventDefault(); if (!newChapter.trim()) return;
+    setAddingCh(true);
+    try {
+      const res = await fetch(`${API}/academic/chapters`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unit_id: unit.id, name: newChapter.trim() }) });
+      if (res.ok) { const created = await res.json(); setChapters((p) => [...p, created]); setNewChapter(""); }
+    } finally { setAddingCh(false); }
+  }
+
+  return (
+    <div className="border border-gray-800 rounded-md overflow-hidden">
+      {isEditing ? (
+        <div className="flex items-center gap-1.5 px-3 py-2">
+          <input value={editValue} onChange={(e) => onEditChange(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") onEditSave(); if (e.key === "Escape") onEditCancel(); }}
+            className={`${inputCls} flex-1 min-w-0`} autoFocus />
+          <button onClick={onEditSave} disabled={savingEdit || !editValue.trim()}
+            className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+            {savingEdit ? "..." : "Save"}
+          </button>
+          <button onClick={onEditCancel} className="text-xs px-2 py-1 text-gray-500 hover:text-gray-300 transition-colors">✕</button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-3 py-2 bg-gray-800/30 cursor-pointer select-none" onClick={expand}>
+          <span className="text-gray-600 text-xs w-3">{open ? "▼" : "▶"}</span>
+          <StatusDot active={unit.is_active} />
+          <span className="text-xs text-gray-600 font-mono w-5 text-right flex-shrink-0">{unit.id}</span>
+          <span className="text-sm text-gray-200 flex-1 truncate font-medium">{unit.name}</span>
+          <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => onEditStart(key, unit.name)}
+              className="text-xs px-2 py-0.5 text-gray-600 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
+              Edit
+            </button>
+            <button onClick={() => onToggle(unit.id, unit.is_active)} disabled={toggling}
+              className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 ${
+                unit.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+              }`}>
+              {toggling ? "..." : unit.is_active ? "Off" : "On"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {open && (
+        <div className="pl-4 pb-2 border-t border-gray-800">
+          {loadingCh ? (
+            <p className="text-xs text-gray-600 py-2 px-2">Loading chapters...</p>
+          ) : chapters.length === 0 ? (
+            <p className="text-xs text-gray-600 py-2 px-2">No chapters yet.</p>
+          ) : (
+            <div className="mt-1 space-y-1">
+              {chapters.map((ch) => <ChapterTree key={ch.id} chapter={ch} />)}
+            </div>
+          )}
+          <form onSubmit={addChapter} className="flex gap-1.5 mt-2 px-2">
+            <input value={newChapter} onChange={(e) => setNewChapter(e.target.value)}
+              placeholder="New chapter" className={`${inputCls} flex-1`} />
+            <button type="submit" disabled={addingCh || !newChapter.trim()}
+              className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+              {addingCh ? "..." : "+"}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── ChapterTree ──────────────────────────────────────────────────────────────
+
+function ChapterTree({ chapter }: { chapter: Chapter }) {
+  // Chapter display state (self-contained so edits/toggles reflect immediately)
+  const [displayName, setDisplayName] = useState(chapter.name);
+  const [isActive,    setIsActive]    = useState(chapter.is_active);
+  const [toggling,    setToggling]    = useState(false);
+  const [editing,     setEditing]     = useState(false);
+  const [editVal,     setEditVal]     = useState(chapter.name);
+  const [saving,      setSaving]      = useState(false);
+
+  // Expand / subtopics
+  const [open,       setOpen]       = useState(false);
+  const [subtopics,  setSubtopics]  = useState<Subtopic[]>([]);
+  const [loadingSt,  setLoadingSt]  = useState(false);
+  const [newSt,      setNewSt]      = useState("");
+  const [addingSt,   setAddingSt]   = useState(false);
+
+  // Subtopic inline edit/toggle state
+  const [editingStId,  setEditingStId]  = useState<number | null>(null);
+  const [editStVal,    setEditStVal]    = useState("");
+  const [savingSt,     setSavingSt]     = useState(false);
+  const [togglingStId, setTogglingStId] = useState<number | null>(null);
+
+  async function toggleChapter() {
+    setToggling(true);
+    const res = await fetch(`${API}/academic/chapters/${chapter.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !isActive }),
+    });
+    if (res.ok) {
+      setIsActive((p) => !p);
+      // Collapse and clear subtopics so cascade-updated data loads fresh on re-expand
+      setOpen(false);
+      setSubtopics([]);
+    }
+    setToggling(false);
+  }
+
+  async function saveChapterEdit() {
+    const trimmed = editVal.trim(); if (!trimmed) return;
+    setSaving(true);
+    const res = await fetch(`${API}/academic/chapters/${chapter.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+    if (res.ok) { setDisplayName(trimmed); setEditing(false); }
+    setSaving(false);
+  }
+
+  function expand() {
+    if (!open && subtopics.length === 0) {
+      setLoadingSt(true);
+      fetch(`${API}/academic/subtopics?chapter_id=${chapter.id}`)
+        .then((r) => r.json()).then(setSubtopics).finally(() => setLoadingSt(false));
+    }
+    setOpen((p) => !p);
+  }
+
+  async function addSubtopic(e: React.FormEvent) {
+    e.preventDefault(); if (!newSt.trim()) return;
+    setAddingSt(true);
+    const res = await fetch(`${API}/academic/subtopics`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chapter_id: chapter.id, name: newSt.trim() }),
+    });
+    if (res.ok) { const created = await res.json(); setSubtopics((p) => [...p, created]); setNewSt(""); }
+    setAddingSt(false);
+  }
+
+  async function toggleSubtopic(id: number, current: boolean) {
+    setTogglingStId(id);
+    const res = await fetch(`${API}/academic/subtopics/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !current }),
+    });
+    if (res.ok) setSubtopics((p) => p.map((x) => x.id === id ? { ...x, is_active: !current } : x));
+    setTogglingStId(null);
+  }
+
+  async function saveSubtopicEdit(id: number) {
+    const trimmed = editStVal.trim(); if (!trimmed) return;
+    setSavingSt(true);
+    const res = await fetch(`${API}/academic/subtopics/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: trimmed }),
+    });
+    if (res.ok) { setSubtopics((p) => p.map((x) => x.id === id ? { ...x, name: trimmed } : x)); setEditingStId(null); }
+    setSavingSt(false);
+  }
+
+  return (
+    <div className="border border-gray-800/50 rounded overflow-hidden">
+      {editing ? (
+        <div className="flex items-center gap-1.5 px-2 py-1.5">
+          <input value={editVal} onChange={(e) => setEditVal(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") saveChapterEdit(); if (e.key === "Escape") setEditing(false); }}
+            className={`${inputCls} flex-1 min-w-0`} autoFocus />
+          <button onClick={saveChapterEdit} disabled={saving || !editVal.trim()}
+            className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+            {saving ? "..." : "Save"}
+          </button>
+          <button onClick={() => setEditing(false)} className="text-xs px-1 py-1 text-gray-500 hover:text-gray-300 transition-colors">✕</button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 px-2 py-1.5 cursor-pointer select-none hover:bg-gray-800/30" onClick={expand}>
+          <span className="text-gray-600 text-xs w-3">{open ? "▼" : "▶"}</span>
+          <StatusDot active={isActive} />
+          <span className="text-xs text-gray-600 font-mono w-5 text-right flex-shrink-0">{chapter.id}</span>
+          <span className="text-xs text-gray-300 flex-1 truncate">{displayName}</span>
+          <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+            <button onClick={() => { setEditing(true); setEditVal(displayName); }}
+              className="text-xs px-1.5 py-0.5 text-gray-600 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
+              Edit
+            </button>
+            <button onClick={toggleChapter} disabled={toggling}
+              className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 ${
+                isActive ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+              }`}>
+              {toggling ? "..." : isActive ? "Off" : "On"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {open && (
+        <div className="pl-4 border-t border-gray-800/50 pb-1">
+          {loadingSt ? (
+            <p className="text-xs text-gray-600 py-1 px-1">Loading...</p>
+          ) : subtopics.length === 0 ? (
+            <p className="text-xs text-gray-600 py-1 px-1">No subtopics.</p>
+          ) : subtopics.map((st) => (
+            <div key={st.id}>
+              {editingStId === st.id ? (
+                <div className="flex items-center gap-1 py-1 px-1">
+                  <input value={editStVal} onChange={(e) => setEditStVal(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") saveSubtopicEdit(st.id); if (e.key === "Escape") setEditingStId(null); }}
+                    className={`${inputCls} flex-1 min-w-0`} autoFocus />
+                  <button onClick={() => saveSubtopicEdit(st.id)} disabled={savingSt || !editStVal.trim()}
+                    className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+                    {savingSt ? "..." : "Save"}
+                  </button>
+                  <button onClick={() => setEditingStId(null)} className="text-xs px-1 py-1 text-gray-500 hover:text-gray-300 transition-colors">✕</button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 py-1 px-1">
+                  <StatusDot active={st.is_active} />
+                  <span className="text-xs text-gray-600 font-mono w-5 text-right flex-shrink-0">{st.id}</span>
+                  <span className="text-xs text-gray-400 flex-1 truncate">{st.name}</span>
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button onClick={() => { setEditingStId(st.id); setEditStVal(st.name); }}
+                      className="text-xs px-1.5 py-0.5 text-gray-600 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
+                      Edit
+                    </button>
+                    <button onClick={() => toggleSubtopic(st.id, st.is_active)} disabled={togglingStId === st.id}
+                      className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 ${
+                        st.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+                      }`}>
+                      {togglingStId === st.id ? "..." : st.is_active ? "Off" : "On"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+          <form onSubmit={addSubtopic} className="flex gap-1 mt-1 pr-1">
+            <input value={newSt} onChange={(e) => setNewSt(e.target.value)}
+              placeholder="New subtopic" className={`${inputCls} flex-1`} />
+            <button type="submit" disabled={addingSt || !newSt.trim()}
+              className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+              {addingSt ? "..." : "+"}
+            </button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
+export default function SyllabiPage() {
+  // Lookup data
+  const [institutions,     setInstitutions]     = useState<Institution[]>([]);
+  const [countries,        setCountries]        = useState<Country[]>([]);
+  const [states,           setStates]           = useState<State[]>([]);
+  const [boards,           setBoards]           = useState<Board[]>([]);
+  const [grades,           setGrades]           = useState<Grade[]>([]);
+  const [universities,     setUniversities]     = useState<University[]>([]);
+  const [programs,         setPrograms]         = useState<Program[]>([]);
+  const [specializations,  setSpecializations]  = useState<Specialization[]>([]);
+  const [semesters,        setSemesters]        = useState<Semester[]>([]);
+  const [compExams,        setCompExams]        = useState<CompExam[]>([]);
+  const [subjects,         setSubjects]         = useState<Subject[]>([]);
+  const [masterMarks,      setMasterMarks]      = useState<MasterMark[]>([]);
+
+  // Syllabi list
+  const [syllabi,        setSyllabi]        = useState<Syllabus[]>([]);
+  const [loading,        setLoading]        = useState(true);
+  const [filterInstId,   setFilterInstId]   = useState("");
+  const [selectedSyl,   setSelectedSyl]    = useState<Syllabus | null>(null);
+
+  // Right panel
+  const [rightTab,       setRightTab]       = useState<RightTab>("content");
+
+  // Content tree
+  const [units,          setUnits]          = useState<Unit[]>([]);
+  const [loadingUnits,   setLoadingUnits]   = useState(false);
+  const [newUnit,        setNewUnit]        = useState("");
+  const [addingUnit,     setAddingUnit]     = useState(false);
+  const [togglingUnitId, setTogglingUnitId] = useState<number | null>(null);
+
+  // Allowed marks
+  const [allowedMarks,    setAllowedMarks]    = useState<AllowedMark[]>([]);
+  const [loadingMarks,    setLoadingMarks]    = useState(false);
+  const [newMarkId,       setNewMarkId]       = useState("");
+  const [addingAllowed,   setAddingAllowed]   = useState(false);
+
+  // Syllabi bulk upload
+  const syllabiInputRef                        = useRef<HTMLInputElement>(null);
+  const [uploadingSyllabi,  setUploadingSyllabi]  = useState(false);
+  const [syllabusUploadResult, setSyllabusUploadResult] = useState<any | null>(null);
+
+  // Content bulk upload
+  const bulkInputRef                         = useRef<HTMLInputElement>(null);
+  const [uploadingContent, setUploadingContent] = useState(false);
+  const [contentResult,    setContentResult]    = useState<any | null>(null);
+
+  // Shared tree edit state
+  const [editingId,  setEditingId]  = useState<string | null>(null);
+  const [editValue,  setEditValue]  = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Add syllabus form
+  const [showAddForm,   setShowAddForm]   = useState(false);
+  const [togglingId,    setTogglingId]    = useState<string | null>(null);
+  const [error,         setError]         = useState<string | null>(null);
+
+  // Add syllabus form state
+  const [formInstId,  setFormInstId]  = useState("");
+  const [formCountry, setFormCountry] = useState("");
+  const [formState,   setFormState]   = useState("");
+  const [formBoard,   setFormBoard]   = useState("");
+  const [formGrade,   setFormGrade]   = useState("");
+  const [formUni,     setFormUni]     = useState("");
+  const [formProgram, setFormProgram] = useState("");
+  const [formSpec,    setFormSpec]    = useState("");
+  const [formSem,     setFormSem]     = useState("");
+  const [formExam,    setFormExam]    = useState("");
+  const [formSubject, setFormSubject] = useState("");
+  const [formTitle,   setFormTitle]   = useState("");
+  const [formMeta,    setFormMeta]    = useState("");
+  const [formMetaD,   setFormMetaD]   = useState("");
+  const [submitting,  setSubmitting]  = useState(false);
+
+  // Dynamic states for form
+  const [formStates,   setFormStates]   = useState<State[]>([]);
+  const [formSpecs,    setFormSpecs]    = useState<Specialization[]>([]);
+
+  const selectedInst = institutions.find((i) => i.id === Number(formInstId));
+  const instType     = selectedInst?.name?.toLowerCase() ?? "";
+  const isSchool     = instType === "school";
+  const isUGPG       = instType === "ug" || instType === "pg";
+  const isCompExam   = instType === "competitive exam" || instType === "competitive exams";
+
+  // Load lookup data on mount
+  useEffect(() => {
+    Promise.all([
+      fetch(`${API}/institutions/institutions`).then((r) => r.json()),
+      fetch(`${API}/geography/countries`).then((r) => r.json()),
+      fetch(`${API}/institutions/boards`).then((r) => r.json()),
+      fetch(`${API}/institutions/grades`).then((r) => r.json()),
+      fetch(`${API}/higher-education/universities`).then((r) => r.json()),
+      fetch(`${API}/higher-education/programs`).then((r) => r.json()),
+      fetch(`${API}/higher-education/specializations`).then((r) => r.json()),
+      fetch(`${API}/higher-education/semesters`).then((r) => r.json()),
+      fetch(`${API}/competitive-exams`).then((r) => r.json()),
+      fetch(`${API}/academic/subjects`).then((r) => r.json()),
+      fetch(`${API}/academic/master-marks`).then((r) => r.json()),
+    ]).then(([inst, cntry, brd, grd, uni, prog, spec, sem, exam, subj, marks]) => {
+      setInstitutions(inst); setCountries(cntry); setBoards(brd); setGrades(grd);
+      setUniversities(uni); setPrograms(prog); setSpecializations(spec); setSemesters(sem);
+      setCompExams(exam); setSubjects(subj); setMasterMarks(marks);
+    }).catch(() => setError("Failed to load lookup data"));
+  }, []);
+
+  // Load syllabi
+  useEffect(() => {
+    setLoading(true);
+    const qs = filterInstId ? `?institution_id=${filterInstId}` : "";
+    fetch(`${API}/academic/syllabi${qs}`)
+      .then((r) => r.json()).then(setSyllabi).catch(() => setError("Failed to load syllabi")).finally(() => setLoading(false));
+  }, [filterInstId]);
+
+  // Load states when country changes in form
+  useEffect(() => {
+    if (!formCountry) { setFormStates([]); setFormState(""); return; }
+    fetch(`${API}/geography/states?country_id=${formCountry}`)
+      .then((r) => r.json()).then(setFormStates).catch(() => {});
+    setFormState("");
+  }, [formCountry]);
+
+  // Load specializations when program changes in form
+  useEffect(() => {
+    if (!formProgram) { setFormSpecs([]); setFormSpec(""); return; }
+    const filtered = specializations.filter((s) => s.program_id === Number(formProgram));
+    setFormSpecs(filtered);
+    setFormSpec("");
+  }, [formProgram, specializations]);
+
+  // Load units when syllabus selected
+  useEffect(() => {
+    if (!selectedSyl) { setUnits([]); setAllowedMarks([]); return; }
+    setLoadingUnits(true);
+    fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
+    setLoadingMarks(true);
+    fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then(setAllowedMarks).finally(() => setLoadingMarks(false));
+  }, [selectedSyl]);
+
+  // ─── Syllabus actions ─────────────────────────────────────────────────────
+  async function toggleSyllabus(id: number, current: boolean) {
+    const key = `syl-${id}`;
+    setTogglingId(key); setError(null);
+    try {
+      const res = await fetch(`${API}/academic/syllabi/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setSyllabi((p) => p.map((x) => x.id === id ? { ...x, is_active: !current } : x));
+      if (selectedSyl?.id === id) setSelectedSyl((s) => s ? { ...s, is_active: !current } : s);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setTogglingId(null); }
+  }
+
+  async function submitAddSyllabus(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true); setError(null);
+    try {
+      const body: Record<string, unknown> = {
+        institution_id: Number(formInstId),
+        country_id:     Number(formCountry),
+        subject_id:     Number(formSubject),
+        title:          formTitle.trim(),
+        meta_title:     formMeta.trim(),
+        meta_description: formMetaD.trim(),
+        content:        "",
+      };
+      if (formState)   body.state_id                 = Number(formState);
+      if (formBoard)   body.board_id                 = Number(formBoard);
+      if (formGrade)   body.grade_id                 = Number(formGrade);
+      if (formUni)     body.affiliated_university_id = Number(formUni);
+      if (formProgram) body.program_id               = Number(formProgram);
+      if (formSpec)    body.specialization_id        = Number(formSpec);
+      if (formSem)     body.semester_id              = Number(formSem);
+      if (formExam)    body.competitive_exam_id      = Number(formExam);
+
+      const res = await fetch(`${API}/academic/syllabi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
+      const created = await res.json();
+      setSyllabi((p) => [...p, created]);
+      setShowAddForm(false);
+      resetForm();
+    } catch (e: any) { setError(e.message ?? "Failed to create syllabus"); }
+    finally { setSubmitting(false); }
+  }
+
+  function resetForm() {
+    setFormInstId(""); setFormCountry(""); setFormState(""); setFormBoard("");
+    setFormGrade(""); setFormUni(""); setFormProgram(""); setFormSpec("");
+    setFormSem(""); setFormExam(""); setFormSubject(""); setFormTitle("");
+    setFormMeta(""); setFormMetaD("");
+  }
+
+  // ─── Syllabi bulk upload ──────────────────────────────────────────────────
+  async function handleSyllabiUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setUploadingSyllabi(true); setError(null); setSyllabusUploadResult(null);
+    try {
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${API}/academic/syllabi/bulk-upload`, { method: "POST", body: form });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
+      const data = await res.json(); setSyllabusUploadResult(data.stats);
+      const qs = filterInstId ? `?institution_id=${filterInstId}` : "";
+      const refreshed = await fetch(`${API}/academic/syllabi${qs}`).then((r) => r.json());
+      setSyllabi(refreshed);
+    } catch (e: any) { setError(e.message ?? "Upload failed"); }
+    finally { setUploadingSyllabi(false); e.target.value = ""; }
+  }
+
+  // ─── Unit actions ─────────────────────────────────────────────────────────
+  async function addUnit(e: React.FormEvent) {
+    e.preventDefault(); if (!newUnit.trim() || !selectedSyl) return;
+    setAddingUnit(true);
+    try {
+      const res = await fetch(`${API}/academic/units`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: selectedSyl.id, name: newUnit.trim() }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const created = await res.json();
+      setUnits((p) => [...p, created]); setNewUnit("");
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setAddingUnit(false); }
+  }
+
+  // ─── Tree edit (unit name only — chapter/subtopic edits are self-contained) ─
+  async function onEditSave() {
+    const trimmed = editValue.trim(); if (!trimmed || !editingId) return;
+    setSavingEdit(true);
+    try {
+      if (editingId.startsWith("unit-")) {
+        const id = Number(editingId.replace("unit-", ""));
+        const res = await fetch(`${API}/academic/units/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: trimmed }) });
+        if (!res.ok) throw new Error(`Server error: ${res.status}`);
+        setUnits((p) => p.map((x) => x.id === id ? { ...x, name: trimmed } : x));
+      }
+      setEditingId(null);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setSavingEdit(false); }
+  }
+
+  // ─── Unit toggle ──────────────────────────────────────────────────────────
+  async function toggleUnit(id: number, current: boolean) {
+    setTogglingUnitId(id);
+    try {
+      const res = await fetch(`${API}/academic/units/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setUnits((p) => p.map((x) => x.id === id ? { ...x, is_active: !current } : x));
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setTogglingUnitId(null); }
+  }
+
+  // ─── Allowed marks ────────────────────────────────────────────────────────
+  async function addAllowedMark(e: React.FormEvent) {
+    e.preventDefault(); if (!newMarkId || !selectedSyl) return;
+    setAddingAllowed(true); setError(null);
+    try {
+      const res = await fetch(`${API}/academic/syllabus-allowed-marks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: selectedSyl.id, mark_id: Number(newMarkId) }) });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
+      const created = await res.json();
+      setAllowedMarks((p) => [...p, created]); setNewMarkId("");
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setAddingAllowed(false); }
+  }
+
+  async function toggleAllowedMark(id: number, current: boolean) {
+    const res = await fetch(`${API}/academic/syllabus-allowed-marks/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
+    if (res.ok) setAllowedMarks((p) => p.map((x) => x.id === id ? { ...x, is_active: !current } : x));
+  }
+
+  // ─── Content bulk upload ──────────────────────────────────────────────────
+  async function handleContentUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setUploadingContent(true); setContentResult(null); setError(null);
+    try {
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${API}/academic/units/bulk-upload`, { method: "POST", body: form });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
+      const data = await res.json(); setContentResult(data.stats);
+      if (selectedSyl) {
+        const refreshed = await fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`).then((r) => r.json());
+        setUnits(refreshed);
+      }
+    } catch (e: any) { setError(e.message ?? "Upload failed"); }
+    finally { setUploadingContent(false); e.target.value = ""; }
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const filteredSyllabi = syllabi;
+
+  return (
+    <div className="flex flex-col h-full gap-4">
+
+      {/* Header */}
+      <div className="flex-shrink-0 flex items-end justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Syllabi</h1>
+          <p className="text-sm text-gray-500 mt-1">{syllabi.length} syllab{syllabi.length === 1 ? "us" : "i"}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {syllabusUploadResult && (
+            <span className="text-xs text-green-400">
+              +{syllabusUploadResult.inserted} added, {syllabusUploadResult.skipped} already existed
+              {syllabusUploadResult.skippedRows > 0 && <span className="text-yellow-500 ml-1">({syllabusUploadResult.skippedRows} rows skipped)</span>}
+              {syllabusUploadResult.errors?.length > 0 && <span className="text-red-400 ml-1">— {syllabusUploadResult.errors[0]}</span>}
+            </span>
+          )}
+          <input ref={syllabiInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleSyllabiUpload} />
+          <button onClick={() => { setSyllabusUploadResult(null); syllabiInputRef.current?.click(); }} disabled={uploadingSyllabi}
+            className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
+            {uploadingSyllabi ? "Uploading..." : "Upload Excel"}
+          </button>
+          <button onClick={() => { setShowAddForm((p) => !p); setError(null); }}
+            className="text-sm px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors">
+            {showAddForm ? "Cancel" : "+ Add Syllabus"}
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="flex items-center justify-between px-4 py-3 bg-red-950 border border-red-800 text-red-400 text-sm rounded-lg flex-shrink-0">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-400 ml-4">✕</button>
+        </div>
+      )}
+
+      {/* Add Syllabus Form */}
+      {showAddForm && (
+        <form onSubmit={submitAddSyllabus} className="flex-shrink-0 bg-gray-900 border border-gray-800 rounded-lg p-4 space-y-3">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">New Syllabus</p>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Institution Type *</label>
+              <select value={formInstId} onChange={(e) => setFormInstId(e.target.value)} className={`${selectCls} w-full`} required>
+                <option value="">Select institution type</option>
+                {institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Country *</label>
+              <select value={formCountry} onChange={(e) => setFormCountry(e.target.value)} className={`${selectCls} w-full`} required>
+                <option value="">Select country</option>
+                {countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Subject *</label>
+              <select value={formSubject} onChange={(e) => setFormSubject(e.target.value)} className={`${selectCls} w-full`} required>
+                <option value="">Select subject</option>
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </div>
+
+            {/* School fields */}
+            {isSchool && (
+              <>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Board *</label>
+                  <select value={formBoard} onChange={(e) => setFormBoard(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select board</option>
+                    {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">State (if State Board)</label>
+                  <select value={formState} onChange={(e) => setFormState(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select state</option>
+                    {formStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Grade *</label>
+                  <select value={formGrade} onChange={(e) => setFormGrade(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select grade</option>
+                    {grades.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  </select>
+                </div>
+              </>
+            )}
+
+            {/* UG/PG fields */}
+            {isUGPG && (
+              <>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">University *</label>
+                  <select value={formUni} onChange={(e) => setFormUni(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select university</option>
+                    {universities.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Program *</label>
+                  <select value={formProgram} onChange={(e) => setFormProgram(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select program</option>
+                    {programs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Specialization</label>
+                  <select value={formSpec} onChange={(e) => setFormSpec(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">None</option>
+                    {formSpecs.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">Semester *</label>
+                  <select value={formSem} onChange={(e) => setFormSem(e.target.value)} className={`${selectCls} w-full`}>
+                    <option value="">Select semester</option>
+                    {semesters.map((s) => <option key={s.id} value={s.id}>Semester {s.number}</option>)}
+                  </select>
+                </div>
+              </>
+            )}
+
+            {/* Competitive exam fields */}
+            {isCompExam && (
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">Competitive Exam *</label>
+                <select value={formExam} onChange={(e) => setFormExam(e.target.value)} className={`${selectCls} w-full`}>
+                  <option value="">Select exam</option>
+                  {compExams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3">
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Title *</label>
+              <input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} placeholder="e.g. CBSE Grade 10 Physics" className={`${inputCls} w-full`} required />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Meta Title *</label>
+              <input value={formMeta} onChange={(e) => setFormMeta(e.target.value)} placeholder="SEO meta title" className={`${inputCls} w-full`} required />
+            </div>
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Meta Description *</label>
+              <input value={formMetaD} onChange={(e) => setFormMetaD(e.target.value)} placeholder="SEO meta description" className={`${inputCls} w-full`} required />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" onClick={() => { setShowAddForm(false); resetForm(); }}
+              className="text-xs px-3 py-1.5 text-gray-500 hover:text-gray-300 transition-colors">Cancel</button>
+            <button type="submit" disabled={submitting || !formInstId || !formCountry || !formSubject || !formTitle || !formMeta || !formMetaD}
+              className="text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
+              {submitting ? "Creating..." : "Create Syllabus"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Main split layout */}
+      <div className="flex gap-4 flex-1 min-h-0">
+
+        {/* Left: Syllabi list */}
+        <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden w-80 flex-shrink-0">
+          <div className="px-3 py-2.5 border-b border-gray-800 flex-shrink-0">
+            <select value={filterInstId} onChange={(e) => setFilterInstId(e.target.value)} className={`${selectCls} w-full`}>
+              <option value="">All institution types</option>
+              {institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+            </select>
+          </div>
+          <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
+            {loading ? (
+              <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
+            ) : filteredSyllabi.length === 0 ? (
+              <li className="flex items-center justify-center h-20 text-xs text-gray-600">No syllabi yet.</li>
+            ) : filteredSyllabi.map((s) => (
+              <SyllabusRow key={s.id} s={s}
+                isSelected={selectedSyl?.id === s.id}
+                togglingId={togglingId}
+                onSelect={() => { setSelectedSyl(s); setEditingId(null); setContentResult(null); }}
+                onToggle={toggleSyllabus}
+              />
+            ))}
+          </ul>
+        </div>
+
+        {/* Right: Detail panel */}
+        {selectedSyl ? (
+          <div className="flex flex-col flex-1 min-w-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+            {/* Header */}
+            <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0">
+              <div className="flex items-center gap-2 mb-0.5">
+                <StatusDot active={selectedSyl.is_active} />
+                <span className="text-xs font-mono text-gray-500">{selectedSyl.container_slug}</span>
+              </div>
+              <p className="text-sm font-medium text-gray-200">{selectedSyl.title}</p>
+              <p className="text-xs text-gray-500 mt-0.5">
+                {selectedSyl.institution.name} · {selectedSyl.country.name} · {selectedSyl.subject.name}
+              </p>
+            </div>
+
+            {/* Tabs */}
+            <div className="flex border-b border-gray-800 flex-shrink-0">
+              {(["content", "marks"] as RightTab[]).map((t) => (
+                <button key={t} onClick={() => setRightTab(t)}
+                  className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors capitalize ${
+                    rightTab === t ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"
+                  }`}>
+                  {t === "content" ? "Content Tree" : "Allowed Marks"}
+                </button>
+              ))}
+            </div>
+
+            {/* Content Tree tab */}
+            {rightTab === "content" && (
+              <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-4 gap-3">
+                {/* Bulk upload */}
+                <div className="flex items-center justify-between flex-shrink-0">
+                  <p className="text-xs text-gray-500">
+                    Excel columns: <span className="font-mono text-gray-400">syllabus_id | unit | chapter | subtopic</span>
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {contentResult && (
+                      <span className="text-xs text-green-400">
+                        +{contentResult.units?.inserted ?? 0} units, +{contentResult.chapters?.inserted ?? 0} chapters, +{contentResult.subtopics?.inserted ?? 0} subtopics
+                      </span>
+                    )}
+                    <input ref={bulkInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleContentUpload} />
+                    <button onClick={() => { setContentResult(null); bulkInputRef.current?.click(); }} disabled={uploadingContent}
+                      className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-md transition-colors">
+                      {uploadingContent ? "Uploading..." : "Bulk Upload"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Units list */}
+                {loadingUnits ? (
+                  <p className="text-xs text-gray-600">Loading units...</p>
+                ) : units.length === 0 ? (
+                  <p className="text-xs text-gray-600">No units yet. Add one below or bulk upload.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {units.map((u) => (
+                      <UnitTree key={`${u.id}-${u.is_active}`} unit={u}
+                        editingId={editingId} editValue={editValue} savingEdit={savingEdit}
+                        onEditStart={(k, n) => { setEditingId(k); setEditValue(n); }}
+                        onEditChange={setEditValue}
+                        onEditSave={onEditSave}
+                        onEditCancel={() => setEditingId(null)}
+                        onToggle={toggleUnit}
+                        toggling={togglingUnitId === u.id}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {/* Add unit */}
+                <form onSubmit={addUnit} className="flex gap-2 flex-shrink-0">
+                  <input value={newUnit} onChange={(e) => setNewUnit(e.target.value)} placeholder="New unit name" className={`${inputCls} flex-1`} />
+                  <button type="submit" disabled={addingUnit || !newUnit.trim()}
+                    className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
+                    {addingUnit ? "..." : "Add Unit"}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* Allowed Marks tab */}
+            {rightTab === "marks" && (
+              <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-4 gap-3">
+                {loadingMarks ? (
+                  <p className="text-xs text-gray-600">Loading...</p>
+                ) : allowedMarks.length === 0 ? (
+                  <p className="text-xs text-gray-600">No allowed marks yet.</p>
+                ) : (
+                  <ul className="space-y-1">
+                    {allowedMarks.map((m) => (
+                      <li key={m.id} className="flex items-center gap-3 px-3 py-2 bg-gray-800/30 rounded-md">
+                        <StatusDot active={m.is_active} />
+                        <span className="text-xs text-gray-600 font-mono w-5 text-right">{m.id}</span>
+                        <span className="text-sm text-gray-200 flex-1">{m.mark.value} marks</span>
+                        <button onClick={() => toggleAllowedMark(m.id, m.is_active)}
+                          className={`text-xs px-2 py-0.5 rounded border transition-colors ${
+                            m.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+                          }`}>
+                          {m.is_active ? "Off" : "On"}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <form onSubmit={addAllowedMark} className="flex gap-2 flex-shrink-0">
+                  <select value={newMarkId} onChange={(e) => setNewMarkId(e.target.value)} className={`${selectCls} flex-1`}>
+                    <option value="">Select a mark</option>
+                    {masterMarks.filter((m) => m.is_active && !allowedMarks.some((am) => am.mark_id === m.id)).map((m) => (
+                      <option key={m.id} value={m.id}>{m.value} marks</option>
+                    ))}
+                  </select>
+                  <button type="submit" disabled={addingAllowed || !newMarkId}
+                    className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
+                    {addingAllowed ? "..." : "Add Mark"}
+                  </button>
+                </form>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col flex-1 items-center justify-center bg-gray-900 border border-gray-800 rounded-lg text-gray-600">
+            <p className="text-sm">Select a syllabus to view its content</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

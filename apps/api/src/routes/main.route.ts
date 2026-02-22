@@ -1,8 +1,18 @@
 import { Router } from "express";
-import geographyRoutes from "../modules/geography/geography.routes";
+import geographyRoutes        from "../modules/geography/geography.routes.js";
+import institutionsRoutes     from "../modules/institutions/institutions.routes.js";
+import higherEducationRoutes  from "../modules/higher-education/higher-education.routes.js";
+import competitiveExamsRoutes from "../modules/competitive-exams/competitive-exams.routes.js";
+import academicRoutes         from "../modules/academic/academic.routes.js";
+import questionsRoutes        from "../modules/questions/questions.routes.js";
 
 const router = Router();
 
-router.use("/geography", geographyRoutes);
+router.use("/geography",         geographyRoutes);
+router.use("/institutions",      institutionsRoutes);
+router.use("/higher-education",  higherEducationRoutes);
+router.use("/competitive-exams", competitiveExamsRoutes);
+router.use("/academic",          academicRoutes);
+router.use("/questions",         questionsRoutes);
 
 export const mainRouter = router;

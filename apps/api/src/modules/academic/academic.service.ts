@@ -1,0 +1,291 @@
+import { academicRepository } from "./academic.repository.js";
+
+// ─── Slug utilities ───────────────────────────────────────────────────────────
+
+/** Lowercase, strip dots, strip all non-alphanumeric */
+function toSlug(s: string): string {
+  return s.toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]/g, "");
+}
+
+/** "Financial Accounting" → "financialAccounting" */
+function toCamelCase(s: string): string {
+  const words = s.trim().replace(/[^a-zA-Z0-9\s]/g, "").split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "";
+  return words[0]!.toLowerCase() + words.slice(1).map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join("");
+}
+
+/** "Accounting & Finance" → "af"  (first letter of each meaningful word) */
+function toAbbrev(s: string): string {
+  const skip = new Set(["and", "of", "the", "in", "at", "to", "for", "&"]);
+  return s
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-zA-Z]/g, ""))
+    .filter((w) => w && !skip.has(w.toLowerCase()))
+    .map((w) => w[0]!.toLowerCase())
+    .join("");
+}
+
+// ─── Slug generator ───────────────────────────────────────────────────────────
+
+async function generateSlug(data: {
+  institution_id:            number;
+  country_id:                number;
+  state_id?:                 number;
+  board_id?:                 number;
+  affiliated_university_id?: number;
+  program_id?:               number;
+  specialization_id?:        number;
+  semester_id?:              number;
+  grade_id?:                 number;
+  competitive_exam_id?:      number;
+  subject_id:                number;
+}): Promise<string> {
+  const institution = await academicRepository.getInstitutionById(data.institution_id);
+  if (!institution) throw new Error(`Institution ${data.institution_id} not found`);
+
+  const subject = await academicRepository.getSubjectById(data.subject_id);
+  if (!subject) throw new Error(`Subject ${data.subject_id} not found`);
+
+  const subjectSlug = toCamelCase(subject.name);
+  const instName    = institution.name.toLowerCase();
+
+  if (instName === "school") {
+    // school-{board}-{country}[-{state if board=state}]-{grade}-{subjectCamelCase}
+    const board   = data.board_id  ? await academicRepository.getBoardById(data.board_id)  : null;
+    const country = await academicRepository.getCountryById(data.country_id);
+    const grade   = data.grade_id  ? await academicRepository.getGradeById(data.grade_id)  : null;
+    if (!board)   throw new Error("board_id required for School syllabus");
+    if (!country) throw new Error(`Country ${data.country_id} not found`);
+    if (!grade)   throw new Error("grade_id required for School syllabus");
+
+    const boardSlug   = toSlug(board.name);
+    const countrySlug = toSlug(country.name);
+    const gradeSlug   = toSlug(grade.name);
+    const parts       = ["school", boardSlug, countrySlug];
+
+    if (boardSlug === "state" && data.state_id) {
+      const state = await academicRepository.getStateById(data.state_id);
+      if (state) parts.push(toSlug(state.name));
+    }
+    parts.push(gradeSlug, subjectSlug);
+    return parts.join("-");
+
+  } else if (instName === "ug" || instName === "pg") {
+    // {prefix}-{university}-{program}[-{specAbbrev}]-sem{n}-{subjectCamelCase}
+    const university     = data.affiliated_university_id
+      ? await academicRepository.getAffiliatedUniversityById(data.affiliated_university_id) : null;
+    const program        = data.program_id        ? await academicRepository.getProgramById(data.program_id)               : null;
+    const specialization = data.specialization_id ? await academicRepository.getSpecializationById(data.specialization_id) : null;
+    const semester       = data.semester_id       ? await academicRepository.getSemesterById(data.semester_id)             : null;
+
+    if (!university) throw new Error("affiliated_university_id required for UG/PG syllabus");
+    if (!program)    throw new Error("program_id required for UG/PG syllabus");
+    if (!semester)   throw new Error("semester_id required for UG/PG syllabus");
+
+    const parts = [instName, toSlug(university.name), toSlug(program.name)];
+    if (specialization) parts.push(toAbbrev(specialization.name));
+    parts.push(`sem${semester.number}`, subjectSlug);
+    return parts.join("-");
+
+  } else {
+    // Competitive exam: compexam-{exam}-{subjectCamelCase}
+    const exam = data.competitive_exam_id
+      ? await academicRepository.getCompetitiveExamById(data.competitive_exam_id) : null;
+    if (!exam) throw new Error("competitive_exam_id required for Competitive Exam syllabus");
+    return ["compexam", toSlug(exam.name), subjectSlug].join("-");
+  }
+}
+
+// ─── Service ─────────────────────────────────────────────────────────────────
+
+export const academicService = {
+  // ─── Subjects ──────────────────────────────────────────────────────────
+  getAdminSubjects:  () => academicRepository.getSubjects(),
+  getPublicSubjects: () => academicRepository.getActiveSubjects(),
+
+  createSubject: async (name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("Name required");
+    return academicRepository.createSubject(trimmed);
+  },
+
+  updateSubject: (id: number, data: any) => academicRepository.updateSubject(id, data),
+
+  bulkUploadSubjects: async (rows: Array<{ subject: string }>) => {
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
+    for (const row of rows) {
+      const name = row.subject?.trim();
+      if (!name) { stats.skippedRows++; continue; }
+      const existing = await academicRepository.findSubjectByName(name);
+      if (existing) { stats.skipped++; continue; }
+      await academicRepository.createSubject(name);
+      stats.inserted++;
+    }
+    return stats;
+  },
+
+  // ─── Difficulty Levels ─────────────────────────────────────────────────
+  getDifficultyLevels: () => academicRepository.getDifficultyLevels(),
+
+  createDifficulty: async (level: string) => {
+    const trimmed = level.trim();
+    if (!trimmed) throw new Error("Level required");
+    return academicRepository.createDifficulty(trimmed);
+  },
+
+  updateDifficulty: (id: number, data: any) => academicRepository.updateDifficulty(id, data),
+
+  // ─── Master Marks ──────────────────────────────────────────────────────
+  getAdminMarks:  () => academicRepository.getMasterMarks(),
+  getPublicMarks: () => academicRepository.getActiveMarks(),
+  createMark:     (value: number) => academicRepository.createMark(value),
+  updateMark:     (id: number, data: any) => academicRepository.updateMark(id, data),
+
+  // ─── Syllabi ───────────────────────────────────────────────────────────
+  getSyllabi: (filters: { institution_id?: number; country_id?: number }) => {
+    const where: Record<string, unknown> = {};
+    if (filters.institution_id !== undefined) where.institution_id = filters.institution_id;
+    if (filters.country_id     !== undefined) where.country_id     = filters.country_id;
+    return academicRepository.getSyllabi(where);
+  },
+
+  getSyllabusById: (id: number) => academicRepository.getSyllabusById(id),
+
+  createSyllabus: async (data: any) => {
+    const slug = await generateSlug(data);
+    return academicRepository.createSyllabus({ ...data, container_slug: slug });
+  },
+
+  updateSyllabus: async (id: number, data: any) => {
+    const result = await academicRepository.updateSyllabus(id, data);
+    if (data.is_active !== undefined) await academicRepository.cascadeSyllabusActive(id, data.is_active);
+    return result;
+  },
+
+  bulkUploadSyllabi: async (rows: any[]) => {
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0, errors: [] as string[] };
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
+      const institution_id = Number(row.institution_id);
+      const country_id     = Number(row.country_id);
+      const subject_id     = Number(row.subject_id);
+      const title          = String(row.title          ?? "").trim();
+      const meta_title     = String(row.meta_title     ?? "").trim();
+      const meta_description = String(row.meta_description ?? "").trim();
+
+      if (!institution_id || !country_id || !subject_id || !title || !meta_title || !meta_description) {
+        stats.skippedRows++;
+        stats.errors.push(`Row ${i + 2}: missing required field(s)`);
+        continue;
+      }
+
+      const data: any = {
+        institution_id, country_id, subject_id,
+        title, meta_title, meta_description,
+        content: String(row.content ?? ""),
+      };
+      if (row.state_id)                 data.state_id                 = Number(row.state_id);
+      if (row.board_id)                 data.board_id                 = Number(row.board_id);
+      if (row.grade_id)                 data.grade_id                 = Number(row.grade_id);
+      if (row.affiliated_university_id) data.affiliated_university_id = Number(row.affiliated_university_id);
+      if (row.program_id)               data.program_id               = Number(row.program_id);
+      if (row.specialization_id)        data.specialization_id        = Number(row.specialization_id);
+      if (row.semester_id)              data.semester_id              = Number(row.semester_id);
+      if (row.competitive_exam_id)      data.competitive_exam_id      = Number(row.competitive_exam_id);
+
+      try {
+        const slug = await generateSlug(data);
+        const existing = await academicRepository.findSyllabusBySlug(slug);
+        if (existing) { stats.skipped++; continue; }
+        await academicRepository.createSyllabus({ ...data, container_slug: slug });
+        stats.inserted++;
+      } catch (e: any) {
+        stats.skippedRows++;
+        stats.errors.push(`Row ${i + 2}: ${e?.message ?? "error"}`);
+      }
+    }
+    return stats;
+  },
+
+  // ─── Allowed Marks ─────────────────────────────────────────────────────
+  getAllowedMarks: (syllabus_id?: number) => academicRepository.getAllowedMarks(syllabus_id),
+
+  createAllowedMark: async (syllabus_id: number, mark_id: number) => {
+    const existing = await academicRepository.findAllowedMark(syllabus_id, mark_id);
+    if (existing) throw new Error("This mark is already allowed for this syllabus");
+    return academicRepository.createAllowedMark(syllabus_id, mark_id);
+  },
+
+  updateAllowedMark: (id: number, data: any) => academicRepository.updateAllowedMark(id, data),
+
+  bulkUploadAllowedMarks: async (rows: Array<{ syllabus_id: number; mark_id: number }>) => {
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
+    for (const row of rows) {
+      if (!row.syllabus_id || !row.mark_id) { stats.skippedRows++; continue; }
+      const existing = await academicRepository.findAllowedMark(row.syllabus_id, row.mark_id);
+      if (existing) { stats.skipped++; continue; }
+      await academicRepository.createAllowedMark(row.syllabus_id, row.mark_id);
+      stats.inserted++;
+    }
+    return stats;
+  },
+
+  // ─── Units ─────────────────────────────────────────────────────────────
+  getUnits:   (syllabus_id?: number) => academicRepository.getUnits(syllabus_id),
+  createUnit: (syllabus_id: number, name: string) => academicRepository.createUnit(syllabus_id, name.trim()),
+  updateUnit: async (id: number, data: any) => {
+    const result = await academicRepository.updateUnit(id, data);
+    if (data.is_active !== undefined) await academicRepository.cascadeUnitActive(id, data.is_active);
+    return result;
+  },
+
+  // ─── Chapters ──────────────────────────────────────────────────────────
+  getChapters:   (unit_id?: number) => academicRepository.getChapters(unit_id),
+  createChapter: (unit_id: number, name: string) => academicRepository.createChapter(unit_id, name.trim()),
+  updateChapter: async (id: number, data: any) => {
+    const result = await academicRepository.updateChapter(id, data);
+    if (data.is_active !== undefined) await academicRepository.cascadeChapterActive(id, data.is_active);
+    return result;
+  },
+
+  // ─── Subtopics ─────────────────────────────────────────────────────────
+  getSubtopics:   (chapter_id?: number) => academicRepository.getSubtopics(chapter_id),
+  createSubtopic: (chapter_id: number, name: string) => academicRepository.createSubtopic(chapter_id, name.trim()),
+  updateSubtopic: (id: number, data: any) => academicRepository.updateSubtopic(id, data),
+
+  // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
+  bulkUploadContent: async (
+    rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>
+  ) => {
+    const stats = {
+      units:     { inserted: 0, skipped: 0 },
+      chapters:  { inserted: 0, skipped: 0 },
+      subtopics: { inserted: 0, skipped: 0 },
+      skippedRows: 0,
+    };
+
+    for (const row of rows) {
+      if (!row.syllabus_id || !row.unit?.trim()) { stats.skippedRows++; continue; }
+
+      const unitName = row.unit.trim();
+      let unit = await academicRepository.findUnitByName(row.syllabus_id, unitName);
+      if (unit)  stats.units.skipped++;
+      else { unit = await academicRepository.createUnit(row.syllabus_id, unitName); stats.units.inserted++; }
+
+      const chapterName = row.chapter?.trim();
+      if (!chapterName) continue;
+      let chapter = await academicRepository.findChapterByName(unit.id, chapterName);
+      if (chapter)  stats.chapters.skipped++;
+      else { chapter = await academicRepository.createChapter(unit.id, chapterName); stats.chapters.inserted++; }
+
+      const subtopicName = row.subtopic?.trim();
+      if (!subtopicName) continue;
+      const subtopic = await academicRepository.findSubtopicByName(chapter.id, subtopicName);
+      if (subtopic)  stats.subtopics.skipped++;
+      else { await academicRepository.createSubtopic(chapter.id, subtopicName); stats.subtopics.inserted++; }
+    }
+
+    return stats;
+  },
+};
