@@ -6,7 +6,7 @@
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -74,7 +74,7 @@ model DifficultyLevel {
 
 model Country {
   id        Int     @id @default(autoincrement())
-  name      String
+  name      String @unique
   is_active Boolean @default(true)
 
   states  State[]
