@@ -1,0 +1,109 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const NAV = [
+  {
+    label: "Documents",
+    href: "/arjun-adm/documents",
+    soon: true,
+  },
+  {
+    label: "Seed DB",
+    href: "/arjun-adm/seed-db",
+    soon: true,
+  },
+  {
+    label: "Question Generator",
+    href: "/arjun-adm/question-generator",
+    soon: true,
+  },
+  {
+    label: "Question Moderation",
+    href: "/arjun-adm/question-moderation",
+    soon: true,
+  },
+  {
+    label: "Database Control",
+    href: "/arjun-adm/countries",
+    soon: false,
+    children: [{ label: "Geography", href: "/arjun-adm/countries" }],
+  },
+  {
+    label: "Syllabus CRUD",
+    href: "/arjun-adm/syllabus",
+    soon: true,
+  },
+];
+
+export default function AdminSidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="w-64 flex-shrink-0 bg-gray-900 border-r border-gray-800 flex flex-col">
+      <div className="px-6 py-5 border-b border-gray-800">
+        <p className="text-xs font-semibold text-gray-500 uppercase tracking-widest">
+          OpenSchools
+        </p>
+        <h1 className="text-lg font-bold text-white mt-0.5">Admin Panel</h1>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto py-4 px-3">
+        {NAV.map((item) => {
+          const isParentActive = pathname.startsWith(item.href);
+
+          if (item.soon) {
+            return (
+              <div
+                key={item.href}
+                className="flex items-center justify-between px-3 py-2.5 rounded-md text-gray-600 cursor-default mb-1"
+              >
+                <span className="text-sm">{item.label}</span>
+                <span className="text-xs bg-gray-800 text-gray-600 px-1.5 py-0.5 rounded">
+                  Soon
+                </span>
+              </div>
+            );
+          }
+
+          return (
+            <div key={item.href} className="mb-1">
+              <Link
+                href={item.href}
+                className={`flex items-center px-3 py-2.5 rounded-md text-sm font-medium transition-colors ${
+                  isParentActive
+                    ? "bg-gray-800 text-white"
+                    : "text-gray-400 hover:bg-gray-800 hover:text-white"
+                }`}
+              >
+                {item.label}
+              </Link>
+              {item.children && isParentActive && (
+                <div className="ml-3 mt-1 space-y-0.5">
+                  {item.children.map((sub) => (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      className={`block px-3 py-2 rounded-md text-sm transition-colors ${
+                        pathname === sub.href
+                          ? "bg-blue-600 text-white font-medium"
+                          : "text-gray-500 hover:bg-gray-800 hover:text-white"
+                      }`}
+                    >
+                      {sub.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </nav>
+
+      <div className="px-6 py-4 border-t border-gray-800">
+        <p className="text-xs text-gray-600">Admin access only</p>
+      </div>
+    </aside>
+  );
+}
