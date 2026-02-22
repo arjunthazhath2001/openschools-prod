@@ -1,0 +1,759 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum QuestionMode {
+  PRACTICE
+  CONTEST
+  PAPER
+}
+
+enum EvaluationType {
+  NUMERIC
+  TEXT
+}
+
+enum ContestStatus {
+  UPCOMING
+  LIVE
+  ENDED
+}
+
+enum PurchaseStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  DONE
+  FAILED
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOOKUP — DIFFICULTY LEVELS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model DifficultyLevel {
+  id    Int    @id @default(autoincrement())
+  level String // easy | medium | hard
+
+  generation_batches GenerationBatch[]
+  questions          Question[]
+
+  @@map("difficulty_levels")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. CORE GEOGRAPHY
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Country {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  states  State[]
+  syllabi Syllabus[]
+
+  @@map("countries")
+}
+
+model State {
+  id         Int     @id @default(autoincrement())
+  country_id Int
+  name       String
+  is_active  Boolean @default(true)
+
+  country   Country    @relation(fields: [country_id], references: [id])
+  districts District[]
+  syllabi   Syllabus[]
+
+  @@map("states")
+}
+
+model District {
+  id        Int     @id @default(autoincrement())
+  state_id  Int
+  name      String
+  is_active Boolean @default(true)
+
+  state   State    @relation(fields: [state_id], references: [id])
+  schools School[]
+
+  @@map("districts")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. INSTITUTION STRUCTURE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Institution {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  syllabi Syllabus[]
+
+  @@map("institutions")
+}
+
+model Board {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  schools School[]
+  syllabi Syllabus[]
+
+  @@map("boards")
+}
+
+model School {
+  id          Int     @id @default(autoincrement())
+  name        String
+  board_id    Int
+  district_id Int
+  is_active   Boolean @default(true)
+
+  board    Board    @relation(fields: [board_id], references: [id])
+  district District @relation(fields: [district_id], references: [id])
+
+  student_profiles           StudentProfile[]
+  teacher_school_assignments TeacherSchoolAssignment[]
+
+  @@map("schools")
+}
+
+model Grade {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  student_profiles StudentProfile[]
+  syllabi          Syllabus[]
+
+  @@map("grades")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3b. HIGHER EDUCATION
+// ─────────────────────────────────────────────────────────────────────────────
+
+model AffiliatedUniversity {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  syllabi Syllabus[]
+
+  @@map("affiliated_universities")
+}
+
+model Program {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  specializations Specialization[]
+  syllabi         Syllabus[]
+
+  @@map("programs")
+}
+
+model Specialization {
+  id         Int     @id @default(autoincrement())
+  program_id Int
+  name       String
+  is_active  Boolean @default(true)
+
+  program Program    @relation(fields: [program_id], references: [id])
+  syllabi Syllabus[]
+
+  @@map("specializations")
+}
+
+model Semester {
+  id        Int     @id @default(autoincrement())
+  number    Int
+  is_active Boolean @default(true)
+
+  syllabi Syllabus[]
+
+  @@map("semesters")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3c. COMPETITIVE EXAMS
+// ─────────────────────────────────────────────────────────────────────────────
+
+model CompetitiveExam {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  syllabi Syllabus[]
+
+  @@map("competitive_exams")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. ACADEMIC STRUCTURE
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Subject {
+  id        Int     @id @default(autoincrement())
+  name      String
+  is_active Boolean @default(true)
+
+  syllabi Syllabus[]
+
+  @@map("subjects")
+}
+
+model Syllabus {
+  id                       Int      @id @default(autoincrement())
+  institution_id           Int
+  country_id               Int
+  state_id                 Int?
+  board_id                 Int?
+  affiliated_university_id Int?
+  program_id               Int?
+  specialization_id        Int?
+  semester_id              Int?
+  grade_id                 Int?
+  competitive_exam_id      Int?
+  subject_id               Int
+  container_slug           String   @unique
+  is_active                Boolean  @default(true)
+  title                    String
+  meta_title               String
+  meta_description         String
+  content                  String   @db.Text
+  created_at               DateTime @default(now())
+  updated_at               DateTime @updatedAt
+
+  institution           Institution           @relation(fields: [institution_id], references: [id])
+  country               Country               @relation(fields: [country_id], references: [id])
+  state                 State?                @relation(fields: [state_id], references: [id])
+  board                 Board?                @relation(fields: [board_id], references: [id])
+  affiliated_university AffiliatedUniversity? @relation(fields: [affiliated_university_id], references: [id])
+  program               Program?              @relation(fields: [program_id], references: [id])
+  specialization        Specialization?       @relation(fields: [specialization_id], references: [id])
+  semester              Semester?             @relation(fields: [semester_id], references: [id])
+  grade                 Grade?                @relation(fields: [grade_id], references: [id])
+  competitive_exam      CompetitiveExam?      @relation(fields: [competitive_exam_id], references: [id])
+  subject               Subject               @relation(fields: [subject_id], references: [id])
+
+  units                        Unit[]
+  syllabus_allowed_marks       SyllabusAllowedMark[]
+  generation_batches           GenerationBatch[]
+  questions                    Question[]
+  student_syllabi              StudentSyllabus[]
+  teacher_syllabus_assignments TeacherSyllabusAssignment[]
+  contests                     Contest[]
+  purchases                    Purchase[]
+  generated_papers             GeneratedPaper[]
+  practice_progress            PracticeProgress[]
+
+  @@map("syllabi")
+}
+
+model MasterMark {
+  id        Int     @id @default(autoincrement())
+  value     Int
+  is_active Boolean @default(true)
+
+  syllabus_allowed_marks SyllabusAllowedMark[]
+  generation_batches     GenerationBatch[]
+  questions              Question[]
+
+  @@map("master_marks")
+}
+
+model SyllabusAllowedMark {
+  id          Int     @id @default(autoincrement())
+  syllabus_id Int
+  mark_id     Int
+  is_active   Boolean @default(true)
+
+  syllabus Syllabus   @relation(fields: [syllabus_id], references: [id])
+  mark     MasterMark @relation(fields: [mark_id], references: [id])
+
+  @@map("syllabus_allowed_marks")
+}
+
+model Unit {
+  id          Int     @id @default(autoincrement())
+  syllabus_id Int
+  name        String
+  is_active   Boolean @default(true)
+
+  syllabus           Syllabus          @relation(fields: [syllabus_id], references: [id])
+  chapters           Chapter[]
+  generation_batches GenerationBatch[]
+
+  @@map("units")
+}
+
+model Chapter {
+  id        Int     @id @default(autoincrement())
+  unit_id   Int
+  name      String
+  is_active Boolean @default(true)
+
+  unit               Unit              @relation(fields: [unit_id], references: [id])
+  subtopics          Subtopic[]
+  generation_batches GenerationBatch[]
+  questions          Question[]
+  contest_votes      ContestVote[]
+
+  @@map("chapters")
+}
+
+model Subtopic {
+  id         Int     @id @default(autoincrement())
+  chapter_id Int
+  name       String
+  is_active  Boolean @default(true)
+
+  chapter            Chapter           @relation(fields: [chapter_id], references: [id])
+  questions          Question[]
+  generation_batches GenerationBatch[]
+
+  @@map("subtopics")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. QUESTION SYSTEM
+// ─────────────────────────────────────────────────────────────────────────────
+
+model QuestionModeRef {
+  id        Int          @id @default(autoincrement())
+  name      QuestionMode
+  is_active Boolean      @default(true)
+
+  generation_batches GenerationBatch[]
+  questions          Question[]
+
+  @@map("question_modes")
+}
+
+model GenerationBatch {
+  id                  Int      @id @default(autoincrement())
+  syllabus_id         Int
+  unit_id             Int?
+  chapter_id          Int
+  subtopic_id         Int?
+  mark_id             Int
+  question_type_id    Int?
+  difficulty_level_id Int
+  mode_id             Int
+  generated_at        DateTime @default(now())
+  is_active           Boolean  @default(true)
+
+  syllabus         Syllabus        @relation(fields: [syllabus_id], references: [id])
+  unit             Unit?           @relation(fields: [unit_id], references: [id])
+  chapter          Chapter         @relation(fields: [chapter_id], references: [id])
+  subtopic         Subtopic?       @relation(fields: [subtopic_id], references: [id])
+  mark             MasterMark      @relation(fields: [mark_id], references: [id])
+  difficulty_level DifficultyLevel @relation(fields: [difficulty_level_id], references: [id])
+  mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
+  questions        Question[]
+
+  @@map("generation_batches")
+}
+
+model Question {
+  id                   Int            @id @default(autoincrement())
+  syllabus_id          Int
+  chapter_id           Int
+  subtopic_id          Int
+  generation_batch_id  Int
+  mark_id              Int
+  difficulty_level_id  Int
+  mode_id              Int
+  question_text        String         @db.Text
+  answer_text          String         @db.Text
+  quiz_question        String         @db.Text
+  quiz_expected_answer String         @db.Text
+  evaluation_type      EvaluationType
+  is_approved          Boolean        @default(false)
+  is_active            Boolean        @default(true)
+
+  syllabus         Syllabus        @relation(fields: [syllabus_id], references: [id])
+  chapter          Chapter         @relation(fields: [chapter_id], references: [id])
+  subtopic         Subtopic        @relation(fields: [subtopic_id], references: [id])
+  generation_batch GenerationBatch @relation(fields: [generation_batch_id], references: [id])
+  mark             MasterMark      @relation(fields: [mark_id], references: [id])
+  difficulty_level DifficultyLevel @relation(fields: [difficulty_level_id], references: [id])
+  mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
+
+  question_views          QuestionView[]
+  contest_questions       ContestQuestion[]
+  contest_submissions     ContestSubmission[]
+  teacher_question_usages TeacherQuestionUsage[]
+  practice_progress_last  PracticeProgress[]     @relation("LastQuestion")
+
+  @@map("questions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. USER SYSTEM
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Avatar {
+  id          Int     @id @default(autoincrement())
+  animal_name String
+  svg_path    String
+  is_active   Boolean @default(true)
+
+  users User[]
+
+  @@map("avatars")
+}
+
+// Pure identity — no school/grade here, those live in StudentProfile
+model User {
+  id        Int      @id @default(autoincrement())
+  name      String
+  email     String   @unique
+  username  String   @unique               // NOT NULL
+  avatar_id Int                            // NOT NULL
+  role      UserRole
+  is_active Boolean  @default(true)
+
+  avatar Avatar @relation(fields: [avatar_id], references: [id])
+
+  student_profile            StudentProfile?
+  teacher_school_assignments TeacherSchoolAssignment[]
+  question_views             QuestionView[]
+  practice_progress          PracticeProgress[]
+  practice_sessions          PracticeSession[]
+  user_daily_stats           UserDailyStat[]
+  user_overall_stats         UserOverallStat?
+  contest_submissions        ContestSubmission[]
+  contest_votes              ContestVote[]
+  leaderboard_snapshots      LeaderboardSnapshot[]
+  purchases                  Purchase[]
+  paper_generation_jobs      PaperGenerationJob[]
+  generated_papers           GeneratedPaper[]
+  teacher_question_usages    TeacherQuestionUsage[]
+
+  @@map("users")
+}
+
+// One row per student — holds school + grade
+model StudentProfile {
+  id        Int @id @default(autoincrement())
+  user_id   Int @unique          // 1:1 with User
+  school_id Int
+  grade_id  Int
+
+  user   User   @relation(fields: [user_id], references: [id])
+  school School @relation(fields: [school_id], references: [id])
+  grade  Grade  @relation(fields: [grade_id], references: [id])
+
+  student_syllabi StudentSyllabus[]
+
+  @@map("student_profiles")
+}
+
+// Teacher → School (many-to-many bridge)
+model TeacherSchoolAssignment {
+  id        Int @id @default(autoincrement())
+  user_id   Int
+  school_id Int
+
+  user   User   @relation(fields: [user_id], references: [id])
+  school School @relation(fields: [school_id], references: [id])
+
+  teacher_syllabus_assignments TeacherSyllabusAssignment[]
+
+  @@map("teacher_school_assignments")
+}
+
+// Teacher in a specific school → Syllabus assignment
+model TeacherSyllabusAssignment {
+  id                Int @id @default(autoincrement())
+  teacher_school_id Int
+  syllabus_id       Int
+
+  teacher_school TeacherSchoolAssignment @relation(fields: [teacher_school_id], references: [id])
+  syllabus       Syllabus                @relation(fields: [syllabus_id], references: [id])
+
+  @@map("teacher_syllabus_assignments")
+}
+
+// Student → Syllabus enrollment
+model StudentSyllabus {
+  id          Int @id @default(autoincrement())
+  user_id     Int
+  syllabus_id Int
+
+  student_profile StudentProfile @relation(fields: [user_id], references: [user_id])
+  syllabus        Syllabus       @relation(fields: [syllabus_id], references: [id])
+
+  @@map("student_syllabi")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6. PRACTICE TRACKING
+// ─────────────────────────────────────────────────────────────────────────────
+
+model QuestionView {
+  user_id       Int
+  question_id   Int
+  first_seen_at DateTime @default(now())
+
+  user     User     @relation(fields: [user_id], references: [id])
+  question Question @relation(fields: [question_id], references: [id])
+
+  @@id([user_id, question_id])
+  @@map("question_views")
+}
+
+model PracticeProgress {
+  user_id          Int
+  syllabus_id      Int
+  filter_key       String   // e.g. "un:1|ch:1|st:1|mk:3|qt:null|lev:hard"
+  last_question_id Int
+  updated_at       DateTime @updatedAt
+
+  user          User     @relation(fields: [user_id], references: [id])
+  syllabus      Syllabus @relation(fields: [syllabus_id], references: [id])
+  last_question Question @relation("LastQuestion", fields: [last_question_id], references: [id])
+
+  @@id([user_id, syllabus_id, filter_key])
+  @@map("practice_progress")
+}
+
+model PracticeSession {
+  id                Int       @id @default(autoincrement())
+  user_id           Int
+  started_at        DateTime  @default(now())
+  last_heartbeat_at DateTime  @updatedAt
+  ended_at          DateTime?
+  total_seconds     Int       @default(0)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("practice_sessions")
+}
+
+model UserDailyStat {
+  user_id             Int
+  date                DateTime @db.Date
+  total_seconds       Int      @default(0)
+  questions_attempted Int      @default(0)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@id([user_id, date])
+  @@map("user_daily_stats")
+}
+
+model UserOverallStat {
+  user_id                   Int @id
+  total_seconds             Int @default(0)
+  total_questions_attempted Int @default(0)
+
+  user User @relation(fields: [user_id], references: [id])
+
+  @@map("user_overall_stats")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. CONTEST SYSTEM
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Contest {
+  id          Int           @id @default(autoincrement())
+  syllabus_id Int
+  title       String
+  start_time  DateTime
+  end_time    DateTime
+  status      ContestStatus @default(UPCOMING)
+
+  syllabus              Syllabus              @relation(fields: [syllabus_id], references: [id])
+  contest_questions     ContestQuestion[]
+  contest_submissions   ContestSubmission[]
+  contest_votes         ContestVote[]
+  leaderboard_snapshots LeaderboardSnapshot[]
+
+  @@map("contests")
+}
+
+model ContestQuestion {
+  id          Int @id @default(autoincrement())
+  contest_id  Int
+  question_id Int
+
+  contest  Contest  @relation(fields: [contest_id], references: [id])
+  question Question @relation(fields: [question_id], references: [id])
+
+  @@map("contest_questions")
+}
+
+model ContestSubmission {
+  id           Int      @id @default(autoincrement())
+  contest_id   Int
+  question_id  Int
+  user_id      Int
+  answer_text  String   @db.Text
+  is_correct   Boolean
+  score        Int      @default(0)
+  submitted_at DateTime @default(now())
+
+  contest  Contest  @relation(fields: [contest_id], references: [id])
+  question Question @relation(fields: [question_id], references: [id])
+  user     User     @relation(fields: [user_id], references: [id])
+
+  @@map("contest_submissions")
+}
+
+model ContestVote {
+  id         Int @id @default(autoincrement())
+  contest_id Int
+  chapter_id Int
+  user_id    Int
+
+  contest Contest @relation(fields: [contest_id], references: [id])
+  chapter Chapter @relation(fields: [chapter_id], references: [id])
+  user    User    @relation(fields: [user_id], references: [id])
+
+  @@map("contest_votes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 8. LEADERBOARD
+// ─────────────────────────────────────────────────────────────────────────────
+
+model LeaderboardSnapshot {
+  id          Int @id @default(autoincrement())
+  contest_id  Int
+  user_id     Int
+  rank        Int
+  total_score Int
+
+  contest Contest @relation(fields: [contest_id], references: [id])
+  user    User    @relation(fields: [user_id], references: [id])
+
+  @@map("leaderboard_snapshots")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 9. PAPER GENERATION
+// ─────────────────────────────────────────────────────────────────────────────
+
+model PricingConfig {
+  id             Int     @id @default(autoincrement())
+  price_per_mark Decimal @db.Decimal(10, 2)
+  is_active      Boolean @default(true)
+
+  @@map("pricing_config")
+}
+
+model Purchase {
+  id                Int            @id @default(autoincrement())
+  teacher_id        Int
+  syllabus_id       Int
+  total_marks       Int
+  total_amount      Decimal        @db.Decimal(10, 2)
+  status            PurchaseStatus @default(PENDING)
+  razorpay_order_id String
+
+  teacher  User     @relation(fields: [teacher_id], references: [id])
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+
+  paper_generation_jobs PaperGenerationJob[]
+  generated_papers      GeneratedPaper[]
+
+  @@map("purchases")
+}
+
+model PaperGenerationJob {
+  id          Int       @id @default(autoincrement())
+  teacher_id  Int
+  purchase_id Int
+  status      JobStatus @default(PENDING)
+
+  teacher  User     @relation(fields: [teacher_id], references: [id])
+  purchase Purchase @relation(fields: [purchase_id], references: [id])
+
+  @@map("paper_generation_jobs")
+}
+
+model GeneratedPaper {
+  id                 Int    @id @default(autoincrement())
+  teacher_id         Int
+  syllabus_id        Int
+  purchase_id        Int
+  question_pdf_url   String @db.Text
+  answer_key_pdf_url String @db.Text
+
+  teacher  User     @relation(fields: [teacher_id], references: [id])
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+  purchase Purchase @relation(fields: [purchase_id], references: [id])
+
+  teacher_question_usages TeacherQuestionUsage[]
+
+  @@map("generated_papers")
+}
+
+model TeacherQuestionUsage {
+  teacher_id  Int
+  question_id Int
+  paper_id    Int
+
+  teacher  User           @relation(fields: [teacher_id], references: [id])
+  question Question       @relation(fields: [question_id], references: [id])
+  paper    GeneratedPaper @relation(fields: [paper_id], references: [id])
+
+  @@id([teacher_id, question_id])
+  @@map("teacher_question_usage")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 10. BLOG
+// ─────────────────────────────────────────────────────────────────────────────
+
+model BlogPost {
+  id              Int       @id @default(autoincrement())
+  title           String
+  slug            String    @unique
+  content         String    @db.Text
+  metaTitle       String
+  metaDescription String    @db.Text
+  excerpt         String    @db.Text
+  published       Boolean   @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("blog_posts")
+}
