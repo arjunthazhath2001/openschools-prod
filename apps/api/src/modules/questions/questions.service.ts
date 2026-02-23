@@ -12,6 +12,30 @@ export const questionsService = {
 
   updateMode: (id: number, data: any) => questionsRepository.updateMode(id, data),
 
+  // ─── Question Types ───────────────────────────────────────────────────────
+  getTypes: (filters: { syllabus_id?: number }) =>
+    questionsRepository.getTypes(filters.syllabus_id),
+
+  createType: async (syllabus_id: number, name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("Name required");
+    return questionsRepository.createType(syllabus_id, trimmed);
+  },
+
+  updateType: (id: number, data: any) => questionsRepository.updateType(id, data),
+
+  bulkUploadTypes: async (rows: Array<{ syllabus_id: number; name: string }>) => {
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
+    for (const row of rows) {
+      if (!row.syllabus_id || !row.name?.trim()) { stats.skippedRows++; continue; }
+      const existing = await questionsRepository.findTypeByName(row.syllabus_id, row.name.trim());
+      if (existing) { stats.skipped++; continue; }
+      await questionsRepository.createType(row.syllabus_id, row.name.trim());
+      stats.inserted++;
+    }
+    return stats;
+  },
+
   // ─── Generation Batches ───────────────────────────────────────────────────
   getBatches: (filters: { syllabus_id?: number; mode_id?: number; chapter_id?: number }) => {
     const where: Record<string, unknown> = {};

@@ -1,10 +1,30 @@
 import type { Request, Response } from "express";
+import * as XLSX from "xlsx";
 import { questionsService } from "./questions.service.js";
 import {
   createModeSchema, updateModeSchema, modeIdParamSchema,
+  createTypeSchema, updateTypeSchema, typeIdParamSchema, typeQuerySchema,
   batchQuerySchema, updateBatchSchema, batchIdParamSchema,
   questionQuerySchema, updateQuestionSchema, questionIdParamSchema,
 } from "./questions.schema.js";
+
+function parseXlsx(req: Request): Record<string, unknown>[] {
+  const file = (req as any).file as { buffer: Buffer } | undefined;
+  if (!file) throw new Error("No file uploaded");
+  const wb  = XLSX.read(file.buffer, { type: "buffer" });
+  const sn  = wb.SheetNames[0];
+  if (!sn) throw new Error("Excel file is empty");
+  const raw: any[] = XLSX.utils.sheet_to_json(wb.Sheets[sn]!);
+  if (raw.length === 0) throw new Error("Sheet has no rows");
+  return raw.map((row) => {
+    const n: Record<string, unknown> = {};
+    for (const key of Object.keys(row)) {
+      const v = row[key];
+      n[key.toLowerCase().trim()] = typeof v === "string" ? v.trim() : v;
+    }
+    return n;
+  });
+}
 
 export const questionsController = {
   // ─── Question Modes ───────────────────────────────────────────────────────
@@ -26,6 +46,40 @@ export const questionsController = {
     const data   = updateModeSchema.parse(req.body);
     const result = await questionsService.updateMode(id, data);
     res.json(result);
+  },
+
+  // ─── Question Types ───────────────────────────────────────────────────────
+  async getTypes(req: Request, res: Response) {
+    const filters = typeQuerySchema.parse(req.query);
+    const data    = await questionsService.getTypes(filters);
+    res.json(data);
+  },
+
+  async createType(req: Request, res: Response) {
+    try {
+      const { syllabus_id, name } = createTypeSchema.parse(req.body);
+      const result = await questionsService.createType(syllabus_id, name);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed to create type" }); }
+  },
+
+  async updateType(req: Request, res: Response) {
+    const { id } = typeIdParamSchema.parse(req.params);
+    const data   = updateTypeSchema.parse(req.body);
+    const result = await questionsService.updateType(id, data);
+    res.json(result);
+  },
+
+  async bulkUploadTypes(req: Request, res: Response) {
+    try {
+      const rows   = parseXlsx(req);
+      const parsed = rows.map((r) => ({
+        syllabus_id: Number(r["syllabus_id"] ?? 0),
+        name:        String(r["name"]        ?? "").trim(),
+      }));
+      const stats = await questionsService.bulkUploadTypes(parsed);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
   },
 
   // ─── Generation Batches ───────────────────────────────────────────────────

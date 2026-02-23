@@ -5,6 +5,8 @@ import higherEducationRoutes  from "../modules/higher-education/higher-education
 import competitiveExamsRoutes from "../modules/competitive-exams/competitive-exams.routes.js";
 import academicRoutes         from "../modules/academic/academic.routes.js";
 import questionsRoutes        from "../modules/questions/questions.routes.js";
+import documentsRoutes        from "../modules/documents/documents.routes.js";
+import blogRoutes             from "../modules/blog/blog.routes.js";
 
 const router = Router();
 
@@ -14,5 +16,7 @@ router.use("/higher-education",  higherEducationRoutes);
 router.use("/competitive-exams", competitiveExamsRoutes);
 router.use("/academic",          academicRoutes);
 router.use("/questions",         questionsRoutes);
+router.use("/documents",         documentsRoutes);
+router.use("/blog",              blogRoutes);
 
 export const mainRouter = router;

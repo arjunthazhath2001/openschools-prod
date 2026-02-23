@@ -7,6 +7,12 @@ export const createModeSchema  = z.object({ name: QuestionModeEnum });
 export const updateModeSchema  = z.object({ name: QuestionModeEnum.optional(), is_active: z.boolean().optional() });
 export const modeIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 
+// ─── Question Types ───────────────────────────────────────────────────────────
+export const createTypeSchema  = z.object({ syllabus_id: z.number().int().positive(), name: z.string().min(1) });
+export const updateTypeSchema  = z.object({ name: z.string().min(1).optional(), is_active: z.boolean().optional() });
+export const typeIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export const typeQuerySchema   = z.object({ syllabus_id: z.coerce.number().int().positive().optional() });
+
 // ─── Generation Batches ───────────────────────────────────────────────────────
 export const batchQuerySchema  = z.object({
   syllabus_id: z.coerce.number().int().positive().optional(),

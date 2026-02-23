@@ -7,7 +7,12 @@ const NAV = [
   {
     label: "Documents",
     href: "/arjun-adm/documents",
-    soon: true,
+    soon: false,
+  },
+  {
+    label: "Blog",
+    href: "/arjun-adm/blog",
+    soon: false,
   },
   {
     label: "Seed DB",

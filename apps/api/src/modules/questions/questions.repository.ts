@@ -7,6 +7,17 @@ export const questionsRepository = {
   updateMode:     (id: number, data: any) => prisma.questionModeRef.update({ where: { id }, data }),
   findModeByName: (name: string) => prisma.questionModeRef.findFirst({ where: { name: name as any } }),
 
+  // ─── Question Types ───────────────────────────────────────────────────────
+  getTypes: (syllabus_id?: number) =>
+    prisma.questionType.findMany({
+      where:   syllabus_id !== undefined ? { syllabus_id } : undefined,
+      orderBy: { id: "asc" },
+      include: { syllabus: { select: { title: true, container_slug: true } } },
+    }),
+  createType:     (syllabus_id: number, name: string) => prisma.questionType.create({ data: { syllabus_id, name }, include: { syllabus: { select: { title: true, container_slug: true } } } }),
+  updateType:     (id: number, data: any) => prisma.questionType.update({ where: { id }, data }),
+  findTypeByName: (syllabus_id: number, name: string) => prisma.questionType.findFirst({ where: { syllabus_id, name } }),
+
   // ─── Generation Batches ───────────────────────────────────────────────────
   getBatches: (where: Record<string, unknown>) =>
     prisma.generationBatch.findMany({
@@ -20,6 +31,7 @@ export const questionsRepository = {
         mark:             { select: { value: true } },
         difficulty_level: { select: { level: true } },
         mode:             { select: { name: true } },
+        question_type:    { select: { name: true } },
         _count:           { select: { questions: true } },
       },
     }),
@@ -38,6 +50,7 @@ export const questionsRepository = {
         mark:             { select: { value: true } },
         difficulty_level: { select: { level: true } },
         mode:             { select: { name: true } },
+        question_type:    { select: { name: true } },
       },
     }),
 
