@@ -15,6 +15,22 @@ export const documentsService = {
     }),
 
 
+  // Delete a document from Supermemory → DELETE /v3/documents/:id
+  async deleteDocument(id: string): Promise<void> {
+    const apiKey = process.env.SUPERMEMORY_API_KEY;
+    if (!apiKey) throw new Error("SUPERMEMORY_API_KEY is not configured");
+
+    const res = await fetch(`${SUPERMEMORY_BASE}/documents/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${apiKey}` },
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error((err as any).error ?? `Supermemory API error: ${res.status}`);
+    }
+  },
+
   // List documents in a container → POST /v3/documents/list
   async listDocuments(containerTag: string, page = 1): Promise<{
     memories: Array<{ id: string; title: string; status: string; type: string; createdAt: string; containerTags: string[] }>;

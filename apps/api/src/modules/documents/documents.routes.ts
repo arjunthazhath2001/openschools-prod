@@ -29,6 +29,9 @@ router.get("/", documentsController.listDocuments);
 // GET  /documents/log?slug=<slug>  — persisted upload records from DB
 router.get("/log", documentsController.getUploadLog);
 
+// DELETE /documents/:id            — delete a document from Supermemory
+router.delete("/:id", documentsController.deleteDocument);
+
 // POST /documents/upload           — multipart/form-data: { file, slug }
 router.post("/upload", upload.single("file"), documentsController.uploadDocument);
 

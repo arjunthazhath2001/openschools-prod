@@ -83,6 +83,9 @@ export default function DocumentsPage() {
   const [uploadLog,        setUploadLog]        = useState<UploadLogEntry[]>([]);
   const [loadingUploadLog, setLoadingUploadLog] = useState(false);
 
+  // Delete state
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   // File state
   const [format,  setFormat]  = useState<FileFormat>("pdf");
   const [files,   setFiles]   = useState<File[]>([]);
@@ -167,6 +170,21 @@ export default function DocumentsPage() {
     // Refresh both lists
     loadSmDocs(selectedSlug);
     loadUploadLog(selectedSlug);
+  }
+
+  async function deleteDoc(id: string) {
+    if (!confirm("Delete this document from Supermemory? This cannot be undone.")) return;
+    setDeletingId(id);
+    try {
+      const res = await fetch(`${API}/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as any).message ?? `Error ${res.status}`); }
+      setSmDocs((p) => p.filter((d) => d.id !== id));
+      setSmDocsTotal((p) => Math.max(0, p - 1));
+    } catch (err: any) {
+      setError(err.message ?? "Delete failed");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   const selectedSyl    = syllabi.find((s) => s.container_slug === selectedSlug);
@@ -346,6 +364,7 @@ export default function DocumentsPage() {
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Status</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Supermemory ID</th>
                       <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Uploaded</th>
+                      <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -369,6 +388,15 @@ export default function DocumentsPage() {
                           <td className="px-4 py-3"><StatusBadge status={d.status} /></td>
                           <td className="px-4 py-3 text-xs font-mono text-gray-600 max-w-[140px] truncate">{d.id}</td>
                           <td className="px-4 py-3 text-xs text-gray-500">{fmtDate(d.createdAt)}</td>
+                          <td className="px-4 py-3">
+                            <button
+                              onClick={() => deleteDoc(d.id)}
+                              disabled={deletingId === d.id}
+                              className="text-xs px-2 py-0.5 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40"
+                            >
+                              {deletingId === d.id ? "..." : "Delete"}
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}

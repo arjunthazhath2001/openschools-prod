@@ -28,6 +28,17 @@ export const documentsController = {
     }
   },
 
+  async deleteDocument(req: Request, res: Response) {
+    try {
+      const id = String(req.params?.id ?? "").trim();
+      if (!id) { res.status(400).json({ message: "id is required" }); return; }
+      await documentsService.deleteDocument(id);
+      res.json({ message: "Deleted" });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message ?? "Delete failed" });
+    }
+  },
+
   async getUploadLog(req: Request, res: Response) {
     try {
       const slug = String(req.query?.slug ?? "").trim();
