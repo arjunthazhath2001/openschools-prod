@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@repo/tailwind-config";
-@plugin "daisyui";
+@plugin "daisyui"{
+  themes: all;
+};
 
 :root {
   --foreground-rgb: 0, 0, 0;

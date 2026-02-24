@@ -53,12 +53,18 @@ export const questionsService = {
   },
 
   // ─── Questions ────────────────────────────────────────────────────────────
-  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number }) => {
+  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean }) => {
     const where: Record<string, unknown> = {};
-    if (filters.batch_id    !== undefined) where.generation_batch_id = filters.batch_id;
-    if (filters.syllabus_id !== undefined) where.syllabus_id         = filters.syllabus_id;
-    if (filters.chapter_id  !== undefined) where.chapter_id          = filters.chapter_id;
-    if (filters.subtopic_id !== undefined) where.subtopic_id         = filters.subtopic_id;
+    if (filters.batch_id            !== undefined) where.generation_batch_id = filters.batch_id;
+    if (filters.syllabus_id         !== undefined) where.syllabus_id         = filters.syllabus_id;
+    if (filters.chapter_id          !== undefined) where.chapter_id          = filters.chapter_id;
+    if (filters.subtopic_id         !== undefined) where.subtopic_id         = filters.subtopic_id;
+    if (filters.mark_id             !== undefined) where.mark_id             = filters.mark_id;
+    if (filters.difficulty_level_id !== undefined) where.difficulty_level_id = filters.difficulty_level_id;
+    if (filters.question_type_id    !== undefined) where.question_type_id    = filters.question_type_id;
+    if (filters.mode_id             !== undefined) where.mode_id             = filters.mode_id;
+    if (filters.is_approved         !== undefined) where.is_approved         = filters.is_approved;
+    if (filters.is_active           !== undefined) where.is_active           = filters.is_active;
     return questionsRepository.getQuestions(where);
   },
 

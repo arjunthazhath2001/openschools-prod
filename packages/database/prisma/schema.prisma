@@ -314,6 +314,7 @@ model Unit {
   chapters           Chapter[]
   generation_batches GenerationBatch[]
 
+  @@index([syllabus_id])
   @@map("units")
 }
 
@@ -329,6 +330,7 @@ model Chapter {
   questions          Question[]
   contest_votes      ContestVote[]
 
+  @@index([unit_id])
   @@map("chapters")
 }
 
@@ -342,6 +344,7 @@ model Subtopic {
   questions          Question[]
   generation_batches GenerationBatch[]
 
+  @@index([chapter_id])
   @@map("subtopics")
 }
 
@@ -398,6 +401,8 @@ model GenerationBatch {
   mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
   questions        Question[]
 
+  @@index([syllabus_id])
+  @@index([chapter_id])
   @@map("generation_batches")
 }
 
@@ -439,6 +444,11 @@ model Question {
   question_comments       QuestionComment[]
   question_reports        QuestionReport[]
 
+  @@index([syllabus_id])
+  @@index([generation_batch_id])
+  @@index([chapter_id])
+  @@index([subtopic_id])
+  @@index([is_approved, is_active])
   @@map("questions")
 }
 
@@ -657,6 +667,7 @@ model ContestSubmission {
   question Question @relation(fields: [question_id], references: [id])
   user     User     @relation(fields: [user_id], references: [id])
 
+  @@index([contest_id, user_id])
   @@map("contest_submissions")
 }
 
@@ -687,6 +698,7 @@ model LeaderboardSnapshot {
   contest Contest @relation(fields: [contest_id], references: [id])
   user    User    @relation(fields: [user_id], references: [id])
 
+  @@index([contest_id, rank])
   @@map("leaderboard_snapshots")
 }
 
@@ -803,6 +815,7 @@ model SyllabusPrompt {
 
   syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
 
+  @@index([syllabus_id, is_active])
   @@map("syllabus_prompts")
 }
 
@@ -866,6 +879,7 @@ model SyllabusConfig {
 
   syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
 
+  @@index([syllabus_id])
   @@map("syllabus_config")
 }
 

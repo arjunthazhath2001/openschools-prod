@@ -24,10 +24,16 @@ export const batchIdParamSchema = z.object({ id: z.coerce.number().int().positiv
 
 // ─── Questions ────────────────────────────────────────────────────────────────
 export const questionQuerySchema = z.object({
-  batch_id:    z.coerce.number().int().positive().optional(),
-  syllabus_id: z.coerce.number().int().positive().optional(),
-  chapter_id:  z.coerce.number().int().positive().optional(),
-  subtopic_id: z.coerce.number().int().positive().optional(),
+  batch_id:            z.coerce.number().int().positive().optional(),
+  syllabus_id:         z.coerce.number().int().positive().optional(),
+  chapter_id:          z.coerce.number().int().positive().optional(),
+  subtopic_id:         z.coerce.number().int().positive().optional(),
+  mark_id:             z.coerce.number().int().positive().optional(),
+  difficulty_level_id: z.coerce.number().int().positive().optional(),
+  question_type_id:    z.coerce.number().int().positive().optional(),
+  mode_id:             z.coerce.number().int().positive().optional(),
+  is_approved:         z.coerce.boolean().optional(),
+  is_active:           z.coerce.boolean().optional(),
 });
 export const updateQuestionSchema  = z.object({
   is_approved: z.boolean().optional(),
