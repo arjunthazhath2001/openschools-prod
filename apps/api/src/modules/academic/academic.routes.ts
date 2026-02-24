@@ -52,4 +52,15 @@ router.get("/subtopics",                   academicController.getSubtopics);
 router.post("/subtopics",                  academicController.createSubtopic);
 router.patch("/subtopics/:id",             academicController.updateSubtopic);
 
+// ─── Syllabus Prompts ────────────────────────────────────────────────────────
+router.get("/syllabus-prompts",            academicController.getSyllabusPrompts);
+router.post("/syllabus-prompts",           academicController.createSyllabusPrompt);
+router.patch("/syllabus-prompts/:id",      academicController.updateSyllabusPrompt);
+
+// ─── Syllabus Config ─────────────────────────────────────────────────────────
+router.get("/syllabus-config",             academicController.getSyllabusConfig);
+router.post("/syllabus-config",            academicController.createSyllabusConfig);
+router.patch("/syllabus-config/:id",       academicController.updateSyllabusConfig);
+router.delete("/syllabus-config/:id",      academicController.deleteSyllabusConfig);
+
 export default router;

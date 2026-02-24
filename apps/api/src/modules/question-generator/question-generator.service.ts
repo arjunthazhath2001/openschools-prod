@@ -1,0 +1,343 @@
+import Anthropic from "@anthropic-ai/sdk";
+import Supermemory from "supermemory";
+import { prisma } from "@repo/database";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface GenerateParams {
+  syllabus_id:         number;
+  chapter_id:          number;
+  subtopic_id:         number;
+  mark_id:             number;
+  difficulty_level_id: number;
+  mode_id:             number;
+  count:               number;
+  question_type_id?:   number;
+}
+
+interface GeneratedQuestion {
+  question_text:        string;
+  answer_text:          string;
+  quiz_question:        string;
+  quiz_expected_answer: string;
+  evaluation_type:      "TEXT" | "NUMERIC";
+}
+
+// ─── Prompt builder ───────────────────────────────────────────────────────────
+//
+// Returns two blocks:
+//   staticBlock  — syllabus config + guidelines + output format rules.
+//                  Same for every subtopic call within a session → eligible for
+//                  Anthropic prompt caching (cache_control: ephemeral, 5-min TTL).
+//   dynamicBlock — subtopic metadata + SuperMemory templates/context.
+//                  Changes every call → never cached.
+
+interface PromptBlocks {
+  staticBlock:  string;
+  dynamicBlock: string;
+}
+
+function buildSystemPrompt(args: {
+  syllabusTitle:    string;
+  chapterName:      string;
+  subtopicName:     string;
+  questionTypeName: string;
+  difficultyLevel:  string;
+  markValue:        number;
+  modeName:         string;
+  count:            number;
+  kvBlock:          string;
+  guidelines:       string;
+  context:          string;
+  templates:        string;
+}): PromptBlocks {
+  // ── Static block (cached per syllabus session) ────────────────────────────
+  const staticBlock = `You are an expert question generator for academic content.
+
+SYLLABUS: ${args.syllabusTitle}
+
+SYLLABUS-SPECIFIC CONFIGURATION:
+${args.kvBlock}
+
+SYLLABUS GUIDELINES:
+${args.guidelines}
+
+TABLE STRUCTURE BINDING RULE (CRITICAL):
+If canonical table templates are provided in the dynamic context below for this subtopic, you MUST:
+1. Follow the exact table structure — do NOT invent new columns.
+2. Do NOT remove columns that are present in the template.
+3. Do NOT add conceptual columns (e.g., a "Firm" column) unless explicitly present in the template.
+4. Do NOT create placeholder or empty tables.
+5. Use the retrieved template as the single structural authority for any table in question_text or answer_text.
+If no template is provided, use the standard board-accepted format for this syllabus.
+
+OUTPUT FORMAT (MANDATORY):
+Return ONLY a valid JSON array. No markdown, no explanation, no wrapping text.
+Each object must have exactly these fields:
+- "question_text": the full, detailed exam question
+- "answer_text": a comprehensive answer/solution with step-by-step explanation where applicable
+- "quiz_question": a concise interactive version suitable for a quiz app (shorter than question_text)
+- "quiz_expected_answer": the exact expected answer for automated evaluation (brief and precise)
+- "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"`;
+
+  // ── Dynamic block (fresh per subtopic call) ───────────────────────────────
+  const templateSection = args.templates
+    ? `CANONICAL TABLE / FORMAT TEMPLATES (retrieved for this subtopic):\n${args.templates}`
+    : `CANONICAL TABLE / FORMAT TEMPLATES: None retrieved — use standard ${args.syllabusTitle} board format.`;
+
+  const dynamicBlock = `TOPIC: ${args.subtopicName} (Chapter: ${args.chapterName})
+QUESTION TYPE: ${args.questionTypeName}
+DIFFICULTY: ${args.difficultyLevel}
+MARKS: ${args.markValue}
+MODE: ${args.modeName}
+
+${templateSection}
+
+REFERENCE MATERIAL (textbook theory, solved examples, and previous year questions):
+${args.context || "No reference material available — use general academic knowledge."}`;
+
+  return { staticBlock, dynamicBlock };
+}
+
+// ─── Service ──────────────────────────────────────────────────────────────────
+
+export const questionGeneratorService = {
+  async generate(params: GenerateParams) {
+    const apiKey          = process.env.ANTHROPIC_API_KEY;
+    const supermemoryKey  = process.env.SUPERMEMORY_API_KEY;
+    if (!apiKey)         throw new Error("ANTHROPIC_API_KEY is not configured");
+    if (!supermemoryKey) throw new Error("SUPERMEMORY_API_KEY is not configured");
+
+    // ── 1. Fetch all metadata in parallel ──────────────────────────────────
+    const [syllabus, chapter, subtopic, mark, difficulty, mode, syllabusPrompt, syllabusConfig] =
+      await Promise.all([
+        prisma.syllabus.findUnique({
+          where: { id: params.syllabus_id },
+          select: { id: true, container_slug: true, title: true },
+        }),
+        prisma.chapter.findUnique({
+          where: { id: params.chapter_id },
+          select: { name: true, unit_id: true },
+        }),
+        prisma.subtopic.findUnique({
+          where: { id: params.subtopic_id },
+          select: { name: true },
+        }),
+        prisma.masterMark.findUnique({
+          where: { id: params.mark_id },
+          select: { value: true },
+        }),
+        prisma.difficultyLevel.findUnique({
+          where: { id: params.difficulty_level_id },
+          select: { level: true },
+        }),
+        prisma.questionModeRef.findUnique({
+          where: { id: params.mode_id },
+          select: { name: true },
+        }),
+        prisma.syllabusPrompt.findFirst({
+          where: { syllabus_id: params.syllabus_id, is_active: true },
+          select: { prompt_rules: true },
+        }),
+        prisma.syllabusConfig.findMany({
+          where: { syllabus_id: params.syllabus_id },
+          select: { key: true, value: true },
+        }),
+      ]);
+
+    if (!syllabus)   throw new Error(`Syllabus ${params.syllabus_id} not found`);
+    if (!chapter)    throw new Error(`Chapter ${params.chapter_id} not found`);
+    if (!subtopic)   throw new Error(`Subtopic ${params.subtopic_id} not found`);
+    if (!mark)       throw new Error(`Mark ${params.mark_id} not found`);
+    if (!difficulty) throw new Error(`Difficulty level ${params.difficulty_level_id} not found`);
+    if (!mode)       throw new Error(`Mode ${params.mode_id} not found`);
+
+    const questionType = params.question_type_id
+      ? await prisma.questionType.findUnique({
+          where: { id: params.question_type_id },
+          select: { name: true },
+        })
+      : null;
+
+    // ── 2. Search Supermemory — three parallel queries ──────────────────────
+    let context   = "";
+    let templates = "";
+    try {
+      const sm = new Supermemory({ apiKey: supermemoryKey });
+      const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
+
+      const [theoryRes, pyqRes, templateRes] = await Promise.all([
+        // Query 1: textbook theory, concepts, definitions for this subtopic
+        (sm.search as any).memories({
+          ...baseOpts,
+          q:     `${chapter.name} ${subtopic.name} concept theory definition`,
+          limit: 8,
+        }),
+        // Query 2: textbook illustrations, PYQ with marking schemes
+        (sm.search as any).memories({
+          ...baseOpts,
+          q:     `${subtopic.name} ${chapter.name} question answer illustration marking scheme solved example`,
+          limit: 8,
+        }),
+        // Query 3: canonical table / format templates for this subtopic
+        (sm.search as any).memories({
+          ...baseOpts,
+          q:     `${subtopic.name} ${chapter.name} table template format structure columns`,
+          limit: 4,
+        }),
+      ]);
+
+      const extractChunks = (res: any) =>
+        (res.results ?? []).map((r: any) => r.memory ?? r.chunk ?? "").filter(Boolean);
+
+      const theoryChunks   = extractChunks(theoryRes);
+      const pyqChunks      = extractChunks(pyqRes);
+      const templateChunks = extractChunks(templateRes);
+
+      // Deduplicate across theory + PYQ (some chunks may overlap)
+      const seen = new Set<string>();
+      const deduped = [...theoryChunks, ...pyqChunks].filter((c) => {
+        if (seen.has(c)) return false;
+        seen.add(c);
+        return true;
+      });
+
+      context   = deduped.join("\n\n---\n\n");
+      templates = templateChunks.join("\n\n");
+    } catch {
+      // Supermemory search failure is non-fatal — proceed without context
+    }
+
+    // ── 3. Build prompt ────────────────────────────────────────────────────
+    const kvBlock    = syllabusConfig.length
+      ? syllabusConfig.map((c) => `${c.key}: ${c.value}`).join("\n")
+      : "None specified";
+    const guidelines = syllabusPrompt?.prompt_rules
+      ?? "Follow standard academic question-writing guidelines.";
+
+    const { staticBlock, dynamicBlock } = buildSystemPrompt({
+      syllabusTitle:    syllabus.title,
+      chapterName:      chapter.name,
+      subtopicName:     subtopic.name,
+      questionTypeName: questionType?.name ?? "General",
+      difficultyLevel:  difficulty.level,
+      markValue:        mark.value,
+      modeName:         mode.name,
+      count:            params.count,
+      kvBlock,
+      guidelines,
+      context,
+      templates,
+    });
+
+    // ── 4. Call Claude (with prompt caching on the static syllabus block) ───
+    const claude   = new Anthropic({ apiKey });
+    const response = await claude.messages.create({
+      model:      "claude-opus-4-6",
+      max_tokens: 16000,
+      system: [
+        // Block 1: syllabus config + guidelines + output format — same for every
+        // subtopic call in a session → cached for 1 hour.
+        // Cache read cost = 10% of normal input token price.
+        {
+          type:          "text",
+          text:          staticBlock,
+          cache_control: { type: "ephemeral", ttl: "1h" },
+        },
+        // Block 2: subtopic + mark + difficulty + SuperMemory chunks — changes
+        // every call → never cached.
+        {
+          type: "text",
+          text: dynamicBlock,
+        },
+      ],
+      messages: [{ role: "user", content: `Generate exactly ${params.count} unique, high-quality exam questions as a JSON array.` }],
+    });
+
+    const rawText     = response.content[0]?.type === "text" ? response.content[0].text : "";
+    const inputTokens = (response.usage.cache_read_input_tokens ?? 0)
+                      + (response.usage.cache_creation_input_tokens ?? 0)
+                      + response.usage.input_tokens;
+    const outputTokens = response.usage.output_tokens;
+
+    // ── 5. Parse JSON response ─────────────────────────────────────────────
+    let generatedQuestions: GeneratedQuestion[];
+    try {
+      // Extract the JSON array regardless of surrounding markdown fences or text
+      const match = rawText.match(/\[[\s\S]*\]/);
+      if (!match) throw new Error("No JSON array found");
+      generatedQuestions = JSON.parse(match[0]);
+      if (!Array.isArray(generatedQuestions)) throw new Error("Response is not an array");
+    } catch (parseErr) {
+      console.error("[QuestionGenerator] JSON parse failed:", parseErr);
+      console.error("[QuestionGenerator] stop_reason:", response.stop_reason);
+      console.error("[QuestionGenerator] raw length:", rawText.length);
+      console.error("[QuestionGenerator] raw tail (last 500):", rawText.slice(-500));
+      throw new Error(`Claude returned invalid JSON. stop_reason=${response.stop_reason} Raw: ${rawText.slice(0, 300)}`);
+    }
+
+    // ── 6. Create GenerationBatch ──────────────────────────────────────────
+    const batch = await prisma.generationBatch.create({
+      data: {
+        syllabus_id:         params.syllabus_id,
+        unit_id:             chapter.unit_id,
+        chapter_id:          params.chapter_id,
+        subtopic_id:         params.subtopic_id,
+        mark_id:             params.mark_id,
+        question_type_id:    params.question_type_id ?? null,
+        difficulty_level_id: params.difficulty_level_id,
+        mode_id:             params.mode_id,
+        input_tokens:        inputTokens,
+        output_tokens:       outputTokens,
+      },
+    });
+
+    // ── 7. Bulk insert Questions (pending approval) ────────────────────────
+    const created = await prisma.$transaction(
+      generatedQuestions.map((q) =>
+        prisma.question.create({
+          data: {
+            syllabus_id:          params.syllabus_id,
+            chapter_id:           params.chapter_id,
+            subtopic_id:          params.subtopic_id,
+            generation_batch_id:  batch.id,
+            question_type_id:     params.question_type_id ?? null,
+            mark_id:              params.mark_id,
+            difficulty_level_id:  params.difficulty_level_id,
+            mode_id:              params.mode_id,
+            question_text:        q.question_text ?? "",
+            answer_text:          q.answer_text ?? "",
+            quiz_question:        q.quiz_question ?? q.question_text ?? "",
+            quiz_expected_answer: q.quiz_expected_answer ?? q.answer_text ?? "",
+            evaluation_type:      q.evaluation_type === "NUMERIC" ? "NUMERIC" : "TEXT",
+            is_approved:          false,
+            is_active:            false,
+          },
+        })
+      )
+    );
+
+    return { batch_id: batch.id, questions: created };
+  },
+
+  // Fetch pending (unapproved) questions for a batch
+  getPendingQuestions: (batch_id: number) =>
+    prisma.question.findMany({
+      where:   { generation_batch_id: batch_id, is_approved: false },
+      orderBy: { id: "asc" },
+      include: {
+        chapter:          { select: { name: true } },
+        subtopic:         { select: { name: true } },
+        mark:             { select: { value: true } },
+        difficulty_level: { select: { level: true } },
+        mode:             { select: { name: true } },
+        question_type:    { select: { name: true } },
+      },
+    }),
+
+  approveQuestion: (id: number) =>
+    prisma.question.update({ where: { id }, data: { is_approved: true, is_active: true } }),
+
+  rejectQuestion: (id: number) =>
+    prisma.question.update({ where: { id }, data: { is_active: false } }),
+};

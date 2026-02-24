@@ -275,6 +275,7 @@ model Syllabus {
   generated_papers             GeneratedPaper[]
   practice_progress            PracticeProgress[]
   syllabus_prompts             SyllabusPrompt[]
+  syllabus_config              SyllabusConfig[]
 
   @@map("syllabi")
 }
@@ -384,6 +385,8 @@ model GenerationBatch {
   mode_id             Int
   generated_at        DateTime @default(now())
   is_active           Boolean  @default(true)
+  input_tokens        Int      @default(0)
+  output_tokens       Int      @default(0)
 
   syllabus         Syllabus        @relation(fields: [syllabus_id], references: [id])
   unit             Unit?           @relation(fields: [unit_id], references: [id])
@@ -854,6 +857,17 @@ model QuestionReport {
 // ─────────────────────────────────────────────────────────────────────────────
 // 12. DOCUMENT UPLOADS
 // ─────────────────────────────────────────────────────────────────────────────
+
+model SyllabusConfig {
+  id          Int    @id @default(autoincrement())
+  syllabus_id Int
+  key         String
+  value       String @db.Text
+
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+
+  @@map("syllabus_config")
+}
 
 model DocumentUpload {
   id             Int      @id @default(autoincrement())

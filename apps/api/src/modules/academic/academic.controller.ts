@@ -10,6 +10,8 @@ import {
   createUnitSchema, updateUnitSchema, unitIdParamSchema, unitQuerySchema,
   createChapterSchema, updateChapterSchema, chapterIdParamSchema, chapterQuerySchema,
   createSubtopicSchema, updateSubtopicSchema, subtopicIdParamSchema, subtopicQuerySchema,
+  createSyllabusPromptSchema, updateSyllabusPromptSchema, syllabusPromptIdParamSchema, syllabusPromptQuerySchema,
+  createSyllabusConfigSchema, updateSyllabusConfigSchema, syllabusConfigIdParamSchema, syllabusConfigQuerySchema,
 } from "./academic.schema.js";
 
 function parseXlsx(req: Request): Record<string, unknown>[] {
@@ -229,5 +231,50 @@ export const academicController = {
       const stats = await academicService.bulkUploadContent(parsed);
       res.json({ message: "Bulk upload complete", stats });
     } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
+  },
+
+  // ─── Syllabus Prompts ─────────────────────────────────────────────────────
+  async getSyllabusPrompts(req: Request, res: Response) {
+    const { syllabus_id } = syllabusPromptQuerySchema.parse(req.query);
+    const data            = await academicService.getSyllabusPrompts(syllabus_id);
+    res.json(data);
+  },
+  async createSyllabusPrompt(req: Request, res: Response) {
+    try {
+      const { syllabus_id, prompt_rules } = createSyllabusPromptSchema.parse(req.body);
+      const result = await academicService.createSyllabusPrompt(syllabus_id, prompt_rules);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateSyllabusPrompt(req: Request, res: Response) {
+    const { id } = syllabusPromptIdParamSchema.parse(req.params);
+    const data   = updateSyllabusPromptSchema.parse(req.body);
+    const result = await academicService.updateSyllabusPrompt(id, data);
+    res.json(result);
+  },
+
+  // ─── Syllabus Config ──────────────────────────────────────────────────────
+  async getSyllabusConfig(req: Request, res: Response) {
+    const { syllabus_id } = syllabusConfigQuerySchema.parse(req.query);
+    const data            = await academicService.getSyllabusConfig(syllabus_id);
+    res.json(data);
+  },
+  async createSyllabusConfig(req: Request, res: Response) {
+    try {
+      const { syllabus_id, key, value } = createSyllabusConfigSchema.parse(req.body);
+      const result = await academicService.createSyllabusConfig(syllabus_id, key, value);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateSyllabusConfig(req: Request, res: Response) {
+    const { id } = syllabusConfigIdParamSchema.parse(req.params);
+    const data   = updateSyllabusConfigSchema.parse(req.body);
+    const result = await academicService.updateSyllabusConfig(id, data);
+    res.json(result);
+  },
+  async deleteSyllabusConfig(req: Request, res: Response) {
+    const { id } = syllabusConfigIdParamSchema.parse(req.params);
+    await academicService.deleteSyllabusConfig(id);
+    res.json({ message: "Deleted" });
   },
 };

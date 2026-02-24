@@ -140,4 +140,28 @@ export const academicRepository = {
   cascadeChapterActive: async (chapter_id: number, is_active: boolean) => {
     await prisma.subtopic.updateMany({ where: { chapter_id }, data: { is_active } });
   },
+
+  // ─── Syllabus Prompts ────────────────────────────────────────────────────
+  getSyllabusPrompts: (syllabus_id?: number) =>
+    prisma.syllabusPrompt.findMany({
+      where: syllabus_id !== undefined ? { syllabus_id } : undefined,
+      orderBy: { id: "asc" },
+    }),
+  createSyllabusPrompt: (syllabus_id: number, prompt_rules: string) =>
+    prisma.syllabusPrompt.create({ data: { syllabus_id, prompt_rules } }),
+  updateSyllabusPrompt: (id: number, data: any) =>
+    prisma.syllabusPrompt.update({ where: { id }, data }),
+
+  // ─── Syllabus Config ─────────────────────────────────────────────────────
+  getSyllabusConfig: (syllabus_id?: number) =>
+    prisma.syllabusConfig.findMany({
+      where: syllabus_id !== undefined ? { syllabus_id } : undefined,
+      orderBy: { id: "asc" },
+    }),
+  createSyllabusConfig: (syllabus_id: number, key: string, value: string) =>
+    prisma.syllabusConfig.create({ data: { syllabus_id, key, value } }),
+  updateSyllabusConfig: (id: number, data: any) =>
+    prisma.syllabusConfig.update({ where: { id }, data }),
+  deleteSyllabusConfig: (id: number) =>
+    prisma.syllabusConfig.delete({ where: { id } }),
 };

@@ -254,6 +254,19 @@ export const academicService = {
   createSubtopic: (chapter_id: number, name: string) => academicRepository.createSubtopic(chapter_id, name.trim()),
   updateSubtopic: (id: number, data: any) => academicRepository.updateSubtopic(id, data),
 
+  // ─── Syllabus Prompts ──────────────────────────────────────────────────
+  getSyllabusPrompts:   (syllabus_id?: number) => academicRepository.getSyllabusPrompts(syllabus_id),
+  createSyllabusPrompt: (syllabus_id: number, prompt_rules: string) =>
+    academicRepository.createSyllabusPrompt(syllabus_id, prompt_rules),
+  updateSyllabusPrompt: (id: number, data: any) => academicRepository.updateSyllabusPrompt(id, data),
+
+  // ─── Syllabus Config ───────────────────────────────────────────────────
+  getSyllabusConfig:   (syllabus_id?: number) => academicRepository.getSyllabusConfig(syllabus_id),
+  createSyllabusConfig: (syllabus_id: number, key: string, value: string) =>
+    academicRepository.createSyllabusConfig(syllabus_id, key.trim(), value.trim()),
+  updateSyllabusConfig: (id: number, data: any) => academicRepository.updateSyllabusConfig(id, data),
+  deleteSyllabusConfig: (id: number) => academicRepository.deleteSyllabusConfig(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>

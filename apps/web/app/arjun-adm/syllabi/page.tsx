@@ -36,12 +36,14 @@ interface Syllabus {
   subject: { name: string };
 }
 
-interface AllowedMark { id: number; syllabus_id: number; mark_id: number; is_active: boolean; mark: { value: number }; }
-interface Unit        { id: number; syllabus_id: number; name: string; is_active: boolean; }
-interface Chapter     { id: number; unit_id: number; name: string; is_active: boolean; }
-interface Subtopic    { id: number; chapter_id: number; name: string; is_active: boolean; }
+interface AllowedMark    { id: number; syllabus_id: number; mark_id: number; is_active: boolean; mark: { value: number }; }
+interface Unit           { id: number; syllabus_id: number; name: string; is_active: boolean; }
+interface Chapter        { id: number; unit_id: number; name: string; is_active: boolean; }
+interface Subtopic       { id: number; chapter_id: number; name: string; is_active: boolean; }
+interface SyllabusPrompt { id: number; syllabus_id: number; prompt_rules: string; is_active: boolean; }
+interface SyllabusConfig { id: number; syllabus_id: number; key: string; value: string; }
 
-type RightTab = "content" | "marks";
+type RightTab = "content" | "marks" | "prompt";
 
 // ─── StatusDot ────────────────────────────────────────────────────────────────
 
@@ -412,6 +414,19 @@ export default function SyllabiPage() {
   const [newMarkId,       setNewMarkId]       = useState("");
   const [addingAllowed,   setAddingAllowed]   = useState(false);
 
+  // Syllabus prompt
+  const [syllabusPrompt,   setSyllabusPrompt]   = useState<SyllabusPrompt | null>(null);
+  const [promptRules,      setPromptRules]      = useState("");
+  const [savingPrompt,     setSavingPrompt]     = useState(false);
+  const [loadingPrompt,    setLoadingPrompt]    = useState(false);
+
+  // Syllabus config
+  const [syllabusConfig,   setSyllabusConfig]   = useState<SyllabusConfig[]>([]);
+  const [loadingConfig,    setLoadingConfig]    = useState(false);
+  const [newCfgKey,        setNewCfgKey]        = useState("");
+  const [newCfgValue,      setNewCfgValue]      = useState("");
+  const [addingConfig,     setAddingConfig]     = useState(false);
+
   // Syllabi bulk upload
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
   const [uploadingSyllabi,  setUploadingSyllabi]  = useState(false);
@@ -504,15 +519,29 @@ export default function SyllabiPage() {
     setFormSpec("");
   }, [formProgram, specializations]);
 
-  // Load units when syllabus selected
+  // Load units + marks + prompt + config when syllabus selected
   useEffect(() => {
-    if (!selectedSyl) { setUnits([]); setAllowedMarks([]); return; }
+    if (!selectedSyl) {
+      setUnits([]); setAllowedMarks([]);
+      setSyllabusPrompt(null); setPromptRules(""); setSyllabusConfig([]);
+      return;
+    }
     setLoadingUnits(true);
     fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
     setLoadingMarks(true);
     fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setAllowedMarks).finally(() => setLoadingMarks(false));
+    setLoadingPrompt(true);
+    fetch(`${API}/academic/syllabus-prompts?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then((rows: SyllabusPrompt[]) => {
+        const p = rows[0] ?? null;
+        setSyllabusPrompt(p);
+        setPromptRules(p?.prompt_rules ?? "");
+      }).finally(() => setLoadingPrompt(false));
+    setLoadingConfig(true);
+    fetch(`${API}/academic/syllabus-config?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then(setSyllabusConfig).finally(() => setLoadingConfig(false));
   }, [selectedSyl]);
 
   // ─── Syllabus actions ─────────────────────────────────────────────────────
@@ -621,6 +650,46 @@ export default function SyllabiPage() {
       setUnits((p) => p.map((x) => x.id === id ? { ...x, is_active: !current } : x));
     } catch (e: any) { setError(e.message ?? "Failed"); }
     finally { setTogglingUnitId(null); }
+  }
+
+  // ─── Syllabus prompt ──────────────────────────────────────────────────────
+  async function savePrompt() {
+    if (!selectedSyl || !promptRules.trim()) return;
+    setSavingPrompt(true);
+    try {
+      if (syllabusPrompt) {
+        const res = await fetch(`${API}/academic/syllabus-prompts/${syllabusPrompt.id}`, {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt_rules: promptRules.trim() }),
+        });
+        if (res.ok) setSyllabusPrompt({ ...syllabusPrompt, prompt_rules: promptRules.trim() });
+      } else {
+        const res = await fetch(`${API}/academic/syllabus-prompts`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ syllabus_id: selectedSyl.id, prompt_rules: promptRules.trim() }),
+        });
+        if (res.ok) setSyllabusPrompt(await res.json());
+      }
+    } finally { setSavingPrompt(false); }
+  }
+
+  // ─── Syllabus config ───────────────────────────────────────────────────────
+  async function addConfig(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedSyl || !newCfgKey.trim() || !newCfgValue.trim()) return;
+    setAddingConfig(true);
+    try {
+      const res = await fetch(`${API}/academic/syllabus-config`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syllabus_id: selectedSyl.id, key: newCfgKey.trim(), value: newCfgValue.trim() }),
+      });
+      if (res.ok) { const created = await res.json(); setSyllabusConfig((p) => [...p, created]); setNewCfgKey(""); setNewCfgValue(""); }
+    } finally { setAddingConfig(false); }
+  }
+
+  async function deleteConfig(id: number) {
+    const res = await fetch(`${API}/academic/syllabus-config/${id}`, { method: "DELETE" });
+    if (res.ok) setSyllabusConfig((p) => p.filter((c) => c.id !== id));
   }
 
   // ─── Allowed marks ────────────────────────────────────────────────────────
@@ -868,12 +937,12 @@ export default function SyllabiPage() {
 
             {/* Tabs */}
             <div className="flex border-b border-gray-800 flex-shrink-0">
-              {(["content", "marks"] as RightTab[]).map((t) => (
+              {(["content", "marks", "prompt"] as RightTab[]).map((t) => (
                 <button key={t} onClick={() => setRightTab(t)}
                   className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors capitalize ${
                     rightTab === t ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"
                   }`}>
-                  {t === "content" ? "Content Tree" : "Allowed Marks"}
+                  {t === "content" ? "Content Tree" : t === "marks" ? "Allowed Marks" : "Prompt"}
                 </button>
               ))}
             </div>
@@ -929,6 +998,75 @@ export default function SyllabiPage() {
                     {addingUnit ? "..." : "Add Unit"}
                   </button>
                 </form>
+              </div>
+            )}
+
+            {/* Prompt tab */}
+            {rightTab === "prompt" && (
+              <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-4 gap-6">
+
+                {/* Syllabus Prompt */}
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Prompt Guidelines</p>
+                  <p className="text-xs text-gray-600">Rules and guidelines Claude uses when generating questions for this syllabus.</p>
+                  {loadingPrompt ? (
+                    <p className="text-xs text-gray-600">Loading...</p>
+                  ) : (
+                    <>
+                      <textarea
+                        value={promptRules}
+                        onChange={(e) => setPromptRules(e.target.value)}
+                        placeholder="e.g. Always include at least one formula. Avoid yes/no questions. Questions should test conceptual understanding..."
+                        rows={8}
+                        className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none font-mono"
+                      />
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-gray-600">{syllabusPrompt ? `Last saved — ID ${syllabusPrompt.id}` : "Not yet saved"}</span>
+                        <button onClick={savePrompt} disabled={savingPrompt || !promptRules.trim()}
+                          className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
+                          {savingPrompt ? "Saving..." : syllabusPrompt ? "Update" : "Save"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Syllabus Config KV pairs */}
+                <div className="flex flex-col gap-2">
+                  <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Config Key-Value Pairs</p>
+                  <p className="text-xs text-gray-600">Additional context injected into the prompt (e.g. target_audience, topic_area, language).</p>
+                  {loadingConfig ? (
+                    <p className="text-xs text-gray-600">Loading...</p>
+                  ) : syllabusConfig.length === 0 ? (
+                    <p className="text-xs text-gray-600">No config entries yet.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {syllabusConfig.map((c) => (
+                        <li key={c.id} className="flex items-center gap-3 px-3 py-2 bg-gray-800/40 rounded-md">
+                          <span className="text-xs font-mono text-blue-400 w-36 flex-shrink-0 truncate">{c.key}</span>
+                          <span className="text-xs text-gray-300 flex-1 truncate">{c.value}</span>
+                          <button onClick={() => deleteConfig(c.id)}
+                            className="text-xs px-1.5 py-0.5 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors flex-shrink-0">
+                            ✕
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <form onSubmit={addConfig} className="flex gap-2 mt-1">
+                    <input value={newCfgKey} onChange={(e) => setNewCfgKey(e.target.value)}
+                      placeholder="key (e.g. target_audience)"
+                      className="bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-40 flex-shrink-0" />
+                    <input value={newCfgValue} onChange={(e) => setNewCfgValue(e.target.value)}
+                      placeholder="value"
+                      className="bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 flex-1" />
+                    <button type="submit" disabled={addingConfig || !newCfgKey.trim() || !newCfgValue.trim()}
+                      className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
+                      {addingConfig ? "..." : "Add"}
+                    </button>
+                  </form>
+                </div>
               </div>
             )}
 

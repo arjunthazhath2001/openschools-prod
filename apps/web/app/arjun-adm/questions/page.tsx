@@ -24,6 +24,7 @@ interface Batch {
   id: number; syllabus_id: number; unit_id: number | null; chapter_id: number;
   subtopic_id: number | null; mark_id: number; question_type_id: number | null;
   difficulty_level_id: number; mode_id: number; generated_at: string; is_active: boolean;
+  input_tokens: number; output_tokens: number;
   syllabus:         { title: string; container_slug: string };
   unit:             { name: string } | null;
   chapter:          { name: string };
@@ -146,6 +147,7 @@ interface BatchRowProps {
 
 function BatchRow({ b, onToggle, toggling }: BatchRowProps) {
   const date = new Date(b.generated_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const totalTokens = b.input_tokens + b.output_tokens;
   return (
     <tr className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors">
       <td className="px-4 py-3 text-xs text-gray-500 font-mono">{b.id}</td>
@@ -159,6 +161,16 @@ function BatchRow({ b, onToggle, toggling }: BatchRowProps) {
       <td className="px-4 py-3"><ModeBadge mode={b.mode.name} /></td>
       <td className="px-4 py-3 text-xs text-gray-400">{b.question_type?.name ?? "—"}</td>
       <td className="px-4 py-3 text-xs text-gray-400 text-center">{b._count.questions}</td>
+      <td className="px-4 py-3">
+        {totalTokens > 0 ? (
+          <div>
+            <div className="text-xs text-gray-400 font-mono">{b.input_tokens.toLocaleString()} in</div>
+            <div className="text-xs text-gray-500 font-mono">{b.output_tokens.toLocaleString()} out</div>
+          </div>
+        ) : (
+          <span className="text-xs text-gray-700">—</span>
+        )}
+      </td>
       <td className="px-4 py-3 text-xs text-gray-500">{date}</td>
       <td className="px-4 py-3"><StatusDot active={b.is_active} /></td>
       <td className="px-4 py-3">
@@ -179,11 +191,13 @@ interface QuestionRowProps {
   q: Question;
   onToggle:  (id: number, current: boolean) => void;
   onApprove: (id: number, current: boolean) => void;
+  onReject:  (id: number) => void;
   toggling:  boolean;
   approving: boolean;
+  rejecting: boolean;
 }
 
-function QuestionRow({ q, onToggle, onApprove, toggling, approving }: QuestionRowProps) {
+function QuestionRow({ q, onToggle, onApprove, onReject, toggling, approving, rejecting }: QuestionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const date = new Date(q.generation_batch.generated_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 
@@ -221,6 +235,12 @@ function QuestionRow({ q, onToggle, onApprove, toggling, approving }: QuestionRo
               <button onClick={() => onApprove(q.id, q.is_approved)} disabled={approving}
                 className="text-xs px-1.5 py-0.5 rounded border border-yellow-800 text-yellow-400 hover:bg-yellow-950 transition-colors disabled:opacity-40">
                 {approving ? "..." : "Unapprove"}
+              </button>
+            )}
+            {!q.is_approved && q.is_active && (
+              <button onClick={() => onReject(q.id)} disabled={rejecting}
+                className="text-xs px-1.5 py-0.5 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
+                {rejecting ? "..." : "Reject"}
               </button>
             )}
             <button onClick={() => onToggle(q.id, q.is_active)} disabled={toggling}
@@ -306,6 +326,7 @@ export default function QuestionsPage() {
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [togglingQId,      setTogglingQId]      = useState<number | null>(null);
   const [approvingQId,     setApprovingQId]     = useState<number | null>(null);
+  const [rejectingQId,     setRejectingQId]     = useState<number | null>(null);
   const [qFilterBatchId,   setQFilterBatchId]   = useState("");
   const [qFilterLoaded,    setQFilterLoaded]    = useState(false);
 
@@ -461,6 +482,13 @@ export default function QuestionsPage() {
     const res = await fetch(`${API}/questions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: !current }) });
     if (res.ok) setQuestions((p) => p.map((q) => q.id === id ? { ...q, is_approved: !current } : q));
     setApprovingQId(null);
+  }
+
+  async function rejectQuestion(id: number) {
+    setRejectingQId(id);
+    const res = await fetch(`${API}/questions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: false, is_active: false }) });
+    if (res.ok) setQuestions((p) => p.map((q) => q.id === id ? { ...q, is_approved: false, is_active: false } : q));
+    setRejectingQId(null);
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -696,6 +724,7 @@ export default function QuestionsPage() {
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Mode</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Type</th>
                     <th className="px-4 py-2.5 text-center text-xs font-medium text-gray-500">Qs</th>
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Tokens</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Generated</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Status</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Action</th>
@@ -749,8 +778,8 @@ export default function QuestionsPage() {
                 </thead>
                 <tbody>
                   {questions.map((q) => (
-                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion}
-                      toggling={togglingQId === q.id} approving={approvingQId === q.id} />
+                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion} onReject={rejectQuestion}
+                      toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} />
                   ))}
                 </tbody>
               </table>

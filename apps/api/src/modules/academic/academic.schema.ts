@@ -69,3 +69,15 @@ export const createSubtopicSchema  = z.object({ chapter_id: z.number().int().pos
 export const updateSubtopicSchema  = z.object({ name: z.string().min(1).optional(), is_active: z.boolean().optional() });
 export const subtopicIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 export const subtopicQuerySchema   = z.object({ chapter_id: z.coerce.number().int().positive().optional() });
+
+// ─── Syllabus Prompt ──────────────────────────────────────────────────────────
+export const createSyllabusPromptSchema = z.object({ syllabus_id: z.number().int().positive(), prompt_rules: z.string().min(1) });
+export const updateSyllabusPromptSchema = z.object({ prompt_rules: z.string().min(1).optional(), is_active: z.boolean().optional() });
+export const syllabusPromptIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export const syllabusPromptQuerySchema   = z.object({ syllabus_id: z.coerce.number().int().positive().optional() });
+
+// ─── Syllabus Config ──────────────────────────────────────────────────────────
+export const createSyllabusConfigSchema = z.object({ syllabus_id: z.number().int().positive(), key: z.string().min(1), value: z.string().min(1) });
+export const updateSyllabusConfigSchema = z.object({ key: z.string().min(1).optional(), value: z.string().min(1).optional() });
+export const syllabusConfigIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
+export const syllabusConfigQuerySchema   = z.object({ syllabus_id: z.coerce.number().int().positive().optional() });

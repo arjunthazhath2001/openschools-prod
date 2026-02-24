@@ -22,7 +22,7 @@ const NAV = [
   {
     label: "Question Generator",
     href: "/arjun-adm/question-generator",
-    soon: true,
+    soon: false,
   },
   {
     label: "Question Moderation",

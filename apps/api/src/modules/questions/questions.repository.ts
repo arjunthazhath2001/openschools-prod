@@ -38,6 +38,12 @@ export const questionsRepository = {
 
   updateBatch: (id: number, data: any) => prisma.generationBatch.update({ where: { id }, data }),
 
+  deactivateBatchWithQuestions: (id: number) =>
+    prisma.$transaction([
+      prisma.question.updateMany({ where: { generation_batch_id: id }, data: { is_active: false } }),
+      prisma.generationBatch.update({ where: { id }, data: { is_active: false } }),
+    ]),
+
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestions: (where: Record<string, unknown>) =>
     prisma.question.findMany({

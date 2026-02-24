@@ -45,7 +45,12 @@ export const questionsService = {
     return questionsRepository.getBatches(where);
   },
 
-  updateBatch: (id: number, data: any) => questionsRepository.updateBatch(id, data),
+  updateBatch: (id: number, data: any) => {
+    if (data.is_active === false) {
+      return questionsRepository.deactivateBatchWithQuestions(id);
+    }
+    return questionsRepository.updateBatch(id, data);
+  },
 
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number }) => {
