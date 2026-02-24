@@ -38,9 +38,15 @@ export const academicRepository = {
       where,
       orderBy: { id: "asc" },
       include: {
-        institution: { select: { name: true } },
-        country:     { select: { name: true } },
-        subject:     { select: { name: true } },
+        institution:           { select: { name: true } },
+        country:               { select: { name: true } },
+        subject:               { select: { name: true } },
+        board:                 { select: { name: true } },
+        grade:                 { select: { name: true } },
+        affiliated_university: { select: { name: true } },
+        program:               { select: { name: true } },
+        semester:              { select: { number: true } },
+        competitive_exam:      { select: { name: true } },
       },
     }),
 

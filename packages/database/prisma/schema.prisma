@@ -835,16 +835,22 @@ model QuestionLike {
 model QuestionComment {
   id           Int      @id @default(autoincrement())
   question_id  Int
-  user_id      Int
+  user_id      Int?
+  guest_name   String?  @db.VarChar(100)
+  parent_id    Int?
   comment_text String   @db.Text
   image_url    String?  @db.Text
   is_active    Boolean  @default(true)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
 
-  question Question @relation(fields: [question_id], references: [id])
-  user     User     @relation(fields: [user_id], references: [id])
+  question Question         @relation(fields: [question_id], references: [id])
+  user     User?            @relation(fields: [user_id], references: [id])
+  parent   QuestionComment? @relation("CommentReplies", fields: [parent_id], references: [id])
+  replies  QuestionComment[] @relation("CommentReplies")
 
+  @@index([question_id])
+  @@index([parent_id])
   @@map("question_comments")
 }
 

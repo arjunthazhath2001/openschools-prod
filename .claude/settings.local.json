@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(\"C:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/api/src/modules/practice/practice.service.ts\":*)",
+      "Bash(__NEW_LINE_8c339fb31548c55c__ cat)",
+      "Bash(\"C:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/api/src/modules/practice/practice.schema.ts\":*)",
+      "Bash(\"C:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/api/src/modules/practice/practice.controller.ts\":*)",
+      "Bash(\"C:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/api/src/modules/practice/practice.routes.ts\":*)",
+      "Bash(ls:*)",
+      "Bash(pnpm --filter web add:*)"
+    ]
+  }
+}

@@ -1,29 +1,131 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
 @import "tailwindcss";
-@import "@repo/tailwind-config";
-@plugin "daisyui"{
-  themes: all;
-};
 
+/* ── Design tokens ── */
 :root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+  --background:  #030D1B;
+  --foreground:  #E2E8F0;
+  --muted:       #94A3B8;
+  --card-bg:     rgba(255, 255, 255, 0.03);
+  --card-border: rgba(255, 255, 255, 0.06);
+  --card-hover:  rgba(255, 255, 255, 0.08);
+  --sidebar-bg:  rgba(3, 10, 22, 0.85);
+  --dropdown-bg: #071428;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
+[data-theme="light"] {
+  --background:  #F0EDE8;
+  --foreground:  #1A1A1A;
+  --muted:       #6B7280;
+  --card-bg:     rgba(235, 230, 222, 0.6);
+  --card-border: rgba(0, 0, 0, 0.08);
+  --card-hover:  rgba(0, 0, 0, 0.05);
+  --sidebar-bg:  rgba(235, 230, 222, 0.85);
+  --dropdown-bg: #E8E3DB;
+  color-scheme: light;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(37, 99, 235, 0.3) transparent;
 }
 
 body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
+  font-family: "Inter", sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  overflow-x: hidden;
+}
+
+/* ── Glassmorphism ── */
+.glass {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+.glass:hover {
+  background: var(--card-hover);
+}
+
+/* ── Gradient text ── */
+.gradient-text {
+  background: linear-gradient(135deg, #2563EB, #60A5FA, #BAE6FD);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Glow ── */
+.glow {
+  box-shadow: 0 0 20px rgba(37, 99, 235, 0.15),
+              0 0 40px rgba(96, 165, 250, 0.08);
+}
+
+/* ── Keyboard key style ── */
+.kbd-key-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.25rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--card-border);
+  background: linear-gradient(to bottom, var(--card-hover), var(--card-bg));
+  font-size: 0.625rem;
+  font-weight: 600;
+  font-family: "Inter", sans-serif;
+  color: var(--foreground);
+  box-shadow: 0 1px 0 0 var(--card-border), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ── Smooth transitions ── */
+.transition-smooth {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ── Markdown body overrides (github-markdown-css integration) ── */
+.markdown-body {
+  color-scheme: unset !important;
+  background-color: transparent !important;
+  color: var(--foreground) !important;
+  font-family: "Inter", sans-serif !important;
+  font-size: 0.9rem !important;
+  line-height: 1.7 !important;
+}
+
+.markdown-body pre,
+.markdown-body code {
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
+}
+
+.markdown-body table th,
+.markdown-body table td {
+  border-color: var(--card-border) !important;
+}
+
+.markdown-body table tr {
+  background-color: transparent !important;
+  border-color: var(--card-border) !important;
+}
+
+.markdown-body table tr:nth-child(2n) {
+  background-color: var(--card-bg) !important;
+}
+
+.markdown-body hr,
+.markdown-body blockquote {
+  border-color: var(--card-border) !important;
+}
+
+.markdown-body pre {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border: 1px solid var(--card-border) !important;
+}
+
+.markdown-body code:not(pre code) {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  color: var(--foreground) !important;
 }
