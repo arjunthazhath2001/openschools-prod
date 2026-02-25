@@ -83,24 +83,20 @@ export default function Footer() {
       </div>
 
       {/* ── Watermark wordmark ── */}
-      {/* Mask on the wrapper creates the top-to-bottom fade; */}
-      {/* solid fill on the text removes all stroke artifacts.  */}
-      <div
-        className="select-none pointer-events-none overflow-hidden"
-        aria-hidden
-        style={{
-          maskImage:
-            "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, transparent 80%)",
-          WebkitMaskImage:
-            "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, transparent 80%)",
-        }}
-      >
+      {/* overflow-hidden clips horizontal edges only — no mask so the full */}
+      {/* letter height (including descenders) is always visible.            */}
+      <div className="select-none pointer-events-none overflow-hidden" aria-hidden>
         <p
           className="text-center font-black leading-none whitespace-nowrap"
           style={{
-            fontSize: "clamp(80px, 18vw, 220px)",
+            fontSize: "clamp(72px, 12vw, 175px)",
             letterSpacing: "-0.035em",
-            color: "rgba(255,255,255,0.09)",
+            /* gradient: darker at top → slightly lighter at bottom */
+            backgroundImage:
+              "linear-gradient(to bottom, #030D1B 0%, rgba(255,255,255,0.18) 100%)",
+            WebkitBackgroundClip: "text",
+            backgroundClip: "text",
+            color: "transparent",
           }}
         >
           OpenSchools

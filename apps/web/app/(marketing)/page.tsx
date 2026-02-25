@@ -14,45 +14,53 @@ import {
   Layers,
 } from "lucide-react";
 
+/* ─── Replace with your image URL once hosted ───────────────── */
+const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
+
 /* ─── Section: Hero ─────────────────────────────────────────── */
 function Hero() {
   return (
-    <section className="relative overflow-hidden">
-      {/* Dot-grid background */}
+    <section className="relative min-h-[92vh] flex flex-col items-center justify-center overflow-hidden">
+
+      {/* ── Background image ── */}
+      {HERO_IMAGE && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={HERO_IMAGE}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+      )}
+
+      {/* ── Dark overlay ── */}
+      <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.55)" }} />
+
+      {/* ── Bottom fade into page background ── */}
       <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage:
-            "radial-gradient(circle, rgba(37,99,235,0.18) 1px, transparent 1px)",
-          backgroundSize: "28px 28px",
-          maskImage:
-            "radial-gradient(ellipse 80% 60% at 50% 50%, black 40%, transparent 100%)",
-          WebkitMaskImage:
-            "radial-gradient(ellipse 80% 60% at 50% 50%, black 40%, transparent 100%)",
-        }}
-      />
-      {/* Blue glow blob */}
-      <div
-        className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] pointer-events-none"
-        style={{
-          background:
-            "radial-gradient(ellipse, rgba(37,99,235,0.12) 0%, transparent 70%)",
-        }}
+        className="absolute inset-0"
+        style={{ background: "linear-gradient(to bottom, transparent 50%, #030D1B 100%)" }}
       />
 
-      <div className="relative max-w-3xl mx-auto px-4 pt-[86px] pb-20 flex flex-col items-center text-center gap-6">
-        {/* Headline */}
-        <h1 className="text-5xl sm:text-6xl font-bold tracking-tight leading-[1.1] text-[var(--foreground)]">
-          Practice Questions
-          <br />
-          <span className="gradient-text">for Every Student.</span>
+
+      {/* ── Content ── */}
+      <div className="relative z-10 max-w-4xl mx-auto px-4 pt-24 pb-28 flex flex-col items-center text-center gap-6">
+
+        {/* Headline — always 2 lines */}
+        <h1 className="text-5xl sm:text-6xl lg:text-7xl tracking-tight leading-[1.1]">
+          <span className="block font-normal text-white/85">
+            The future of question
+          </span>
+          <span className="block">
+            <span className="font-normal text-white/85">banks </span>
+            <span className="font-bold text-white">is here.</span>
+          </span>
         </h1>
 
         {/* Sub-headline */}
-        <p className="text-[17px] text-[var(--muted)] leading-relaxed max-w-xl">
-          From CBSE to JEE to university exams — access thousands of curated
-          practice questions, track your progress on the leaderboard, and
-          never miss a topic again.
+        <p className="text-[17px] text-white/60 leading-relaxed max-w-xl">
+          From CBSE to JEE to university exams — practice curated questions,
+          track your leaderboard rank, and never miss a topic again.
         </p>
 
         {/* CTAs */}
@@ -62,7 +70,7 @@ function Hero() {
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-semibold text-white"
             style={{
               background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-              boxShadow: "0 0 24px rgba(37,99,235,0.35)",
+              boxShadow: "0 0 24px rgba(37,99,235,0.45)",
             }}
           >
             Start Practicing
@@ -70,32 +78,17 @@ function Hero() {
           </Link>
           <Link
             href="#how-it-works"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-medium text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-medium text-white/70 hover:text-white transition-smooth"
             style={{
-              background: "var(--card-bg)",
-              border: "1px solid var(--card-border)",
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.14)",
+              backdropFilter: "blur(8px)",
             }}
           >
             How it works
           </Link>
         </div>
 
-        {/* Stats */}
-        <div
-          className="flex flex-wrap justify-center gap-x-8 gap-y-2 mt-6 pt-6"
-          style={{ borderTop: "1px solid var(--card-border)" }}
-        >
-          {[
-            { value: "10,000+", label: "Practice Questions" },
-            { value: "20+",     label: "Subjects"           },
-            { value: "Free",    label: "Always"             },
-          ].map(({ value, label }) => (
-            <div key={label} className="flex flex-col items-center gap-0.5">
-              <span className="text-[18px] font-bold text-[var(--foreground)]">{value}</span>
-              <span className="text-[12px] text-[var(--muted)]">{label}</span>
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

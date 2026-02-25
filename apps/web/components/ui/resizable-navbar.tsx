@@ -1,13 +1,13 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { Menu, X } from "lucide-react"; // lucide replaces @tabler/icons-react
+import { Menu, X } from "lucide-react";
 import {
   motion,
   AnimatePresence,
   useScroll,
   useMotionValueEvent,
-} from "framer-motion"; // framer-motion replaces motion/react
+} from "framer-motion";
 import React, { useRef, useState } from "react";
 
 /* ── Types ─────────────────────────────────────────────────── */
@@ -18,7 +18,7 @@ interface MobileNavProps   { children: React.ReactNode; className?: string; visi
 interface MobileNavHeaderProps { children: React.ReactNode; className?: string }
 interface MobileNavMenuProps   { children: React.ReactNode; className?: string; isOpen: boolean; onClose: () => void }
 
-/* ── Navbar (scroll detector + context) ────────────────────── */
+/* ── Navbar wrapper — detects scroll, passes `visible` down ─ */
 export const Navbar = ({ children, className }: NavbarProps) => {
   const ref = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -42,23 +42,26 @@ export const Navbar = ({ children, className }: NavbarProps) => {
   );
 };
 
-/* ── NavBody (desktop pill) ─────────────────────────────────── */
+/* ── NavBody — the desktop bar that shrinks into a pill ─────── */
 export const NavBody = ({ children, className, visible }: NavBodyProps) => {
   return (
     <motion.div
       animate={{
         backdropFilter: visible ? "blur(16px)" : "none",
         boxShadow: visible
-          ? "0 0 0 1px rgba(255,255,255,0.07), 0 8px 32px rgba(0,0,0,0.4)"
+          ? "0 0 0 1px rgba(255,255,255,0.07), 0 8px 32px rgba(0,0,0,0.5)"
           : "none",
-        width:  visible ? "fit-content" : "100%",
-        y:      visible ? 10 : 0,
+        // KEY: shrink to 40% (not fit-content!) so NavItems can sit in the middle
+        width: visible ? "40%" : "100%",
+        y:     visible ? 12 : 0,
       }}
       transition={{ type: "spring", stiffness: 200, damping: 50 }}
+      // KEY: minWidth ensures the pill is never too narrow for logo + links + buttons
+      style={{ minWidth: "860px" }}
       className={cn(
-        "relative z-[60] mx-auto hidden w-full max-w-6xl flex-row items-center justify-between self-start rounded-full px-4 py-2 lg:flex",
+        "relative z-[60] mx-auto hidden w-full max-w-6xl flex-row items-center justify-between self-start px-4 py-2 lg:flex",
         visible
-          ? "bg-[rgba(3,10,22,0.85)] border border-[rgba(255,255,255,0.08)]"
+          ? "rounded-full bg-[rgba(3,10,22,0.88)] border border-[rgba(255,255,255,0.08)]"
           : "bg-transparent",
         className,
       )}
@@ -68,15 +71,15 @@ export const NavBody = ({ children, className, visible }: NavBodyProps) => {
   );
 };
 
-/* ── NavItems (desktop links with hover pill) ───────────────── */
+/* ── NavItems — flex-1 centred, no absolute positioning ────── */
 export const NavItems = ({ items, className, onItemClick }: NavItemsProps) => {
   const [hovered, setHovered] = useState<number | null>(null);
 
   return (
-    <motion.div
+    <div
       onMouseLeave={() => setHovered(null)}
       className={cn(
-        "absolute inset-0 hidden flex-1 flex-row items-center justify-center space-x-1 lg:flex",
+        "hidden flex-1 flex-row items-center justify-center gap-0.5 lg:flex",
         className,
       )}
     >
@@ -86,7 +89,7 @@ export const NavItems = ({ items, className, onItemClick }: NavItemsProps) => {
           href={item.link}
           onMouseEnter={() => setHovered(idx)}
           onClick={onItemClick}
-          className="relative px-3 py-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth"
+          className="relative px-3 py-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth whitespace-nowrap"
         >
           {hovered === idx && (
             <motion.div
@@ -97,7 +100,7 @@ export const NavItems = ({ items, className, onItemClick }: NavItemsProps) => {
           <span className="relative z-20">{item.name}</span>
         </a>
       ))}
-    </motion.div>
+    </div>
   );
 };
 
@@ -108,20 +111,18 @@ export const MobileNav = ({ children, className, visible }: MobileNavProps) => {
       animate={{
         backdropFilter: visible ? "blur(16px)" : "none",
         boxShadow: visible
-          ? "0 0 0 1px rgba(255,255,255,0.07), 0 8px 32px rgba(0,0,0,0.4)"
+          ? "0 0 0 1px rgba(255,255,255,0.07), 0 8px 32px rgba(0,0,0,0.5)"
           : "none",
-        width:         visible ? "92%" : "100%",
-        borderRadius:  visible ? "16px" : "0px",
-        paddingLeft:   visible ? "12px" : "0px",
-        paddingRight:  visible ? "12px" : "0px",
-        y:             visible ? 10 : 0,
+        width:        visible ? "92%" : "100%",
+        borderRadius: visible ? "16px" : "0px",
+        paddingLeft:  visible ? "12px" : "0px",
+        paddingRight: visible ? "12px" : "0px",
+        y:            visible ? 12 : 0,
       }}
       transition={{ type: "spring", stiffness: 200, damping: 50 }}
       className={cn(
         "relative z-50 mx-auto flex w-full flex-col items-center justify-between px-0 py-2 lg:hidden",
-        visible
-          ? "bg-[rgba(3,10,22,0.85)] border border-[rgba(255,255,255,0.08)]"
-          : "bg-transparent",
+        visible ? "bg-[rgba(3,10,22,0.88)] border border-[rgba(255,255,255,0.08)]" : "bg-transparent",
         className,
       )}
     >
@@ -156,7 +157,13 @@ export const MobileNavMenu = ({ children, className, isOpen }: MobileNavMenuProp
   </AnimatePresence>
 );
 
-export const MobileNavToggle = ({ isOpen, onClick }: { isOpen: boolean; onClick: () => void }) =>
+export const MobileNavToggle = ({
+  isOpen,
+  onClick,
+}: {
+  isOpen: boolean;
+  onClick: () => void;
+}) =>
   isOpen
     ? <X size={20} className="text-[var(--foreground)] cursor-pointer" onClick={onClick} />
     : <Menu size={20} className="text-[var(--foreground)] cursor-pointer" onClick={onClick} />;
@@ -177,7 +184,7 @@ export const NavbarButton = ({
   variant?: "primary" | "secondary" | "dark" | "gradient";
 } & (React.ComponentPropsWithoutRef<"a"> | React.ComponentPropsWithoutRef<"button">)) => {
   const base =
-    "px-3.5 py-1.5 rounded-lg text-[13px] font-semibold relative cursor-pointer hover:-translate-y-0.5 transition duration-200 inline-block text-center";
+    "px-3.5 py-1.5 rounded-lg text-[13px] font-semibold cursor-pointer hover:-translate-y-0.5 transition duration-200 inline-block text-center whitespace-nowrap";
 
   const variants = {
     primary:   "bg-white text-black shadow-sm",
