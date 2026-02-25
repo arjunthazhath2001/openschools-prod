@@ -86,6 +86,12 @@ export const geographyController = {
     res.json(data);
   },
 
+  async searchPublicSchools(req: Request, res: Response) {
+    const search = String(req.query.search ?? "");
+    const data = await geographyService.searchPublicSchools(search);
+    res.json(data);
+  },
+
   async createDistrict(req: Request, res: Response) {
     const parsed = createDistrictSchema.parse(req.body);
     const result = await geographyService.createDistrict(parsed.state_id, parsed.name);

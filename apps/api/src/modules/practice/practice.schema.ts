@@ -10,4 +10,5 @@ export const addCommentSchema = z.object({
 export const reportSchema = z.object({
   report_type:   z.string().min(1).max(50),
   report_reason: z.string().min(1).max(1000),
+  reported_by:   z.coerce.number().int().positive().optional(),
 });

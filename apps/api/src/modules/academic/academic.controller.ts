@@ -100,6 +100,12 @@ export const academicController = {
     res.json(result);
   },
 
+  // ─── Grades (public) ──────────────────────────────────────────────────────
+  async getPublicGrades(_req: Request, res: Response) {
+    const data = await academicService.getPublicGrades();
+    res.json(data);
+  },
+
   // ─── Syllabi ──────────────────────────────────────────────────────────────
   async getSyllabi(req: Request, res: Response) {
     const filters = syllabusQuerySchema.parse(req.query);

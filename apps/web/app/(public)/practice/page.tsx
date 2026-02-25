@@ -10,11 +10,13 @@ import VideoPanel from "./components/VideoPanel";
 import InteractionBar from "./components/InteractionBar";
 import CommentsPanel from "./components/CommentsPanel";
 import AuthGateModal from "./components/AuthGateModal";
+import UserMenu from "./components/UserMenu";
+import OnboardingModal from "./components/OnboardingModal";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 const EMPTY_FILTERS: Filters = {
-  syllabusId: null, unitId: null, chapterId: null,
+  syllabusId: null, unitId: null, chapterId: null, subtopicId: null,
   markId: null, typeId: null, difficultyId: null,
 };
 
@@ -45,6 +47,34 @@ export default function PracticePage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
 
+  // Onboarding state
+  const [dbUserId, setDbUserId]               = useState<number | null>(null);
+  const [dbUsername, setDbUsername]           = useState<string | null>(null);
+  const [showOnboarding, setShowOnboarding]   = useState(false);
+
+  useEffect(() => {
+    // Read cached user immediately so dbUserId is available even if the
+    // usersync event already fired before this component mounted.
+    try {
+      const cached = localStorage.getItem("openschools_user");
+      if (cached) {
+        const u = JSON.parse(cached) as { id: number; username: string; onboarding_complete: boolean };
+        setDbUserId(u.id);
+        setDbUsername(u.username ?? null);
+      }
+    } catch { /* ignore */ }
+
+    function onUserSync(e: Event) {
+      const detail = (e as CustomEvent).detail as { id: number; username: string; onboarding_complete: boolean } | null;
+      if (!detail) return;
+      setDbUserId(detail.id);
+      setDbUsername(detail.username ?? null);
+      if (!detail.onboarding_complete) setShowOnboarding(true);
+    }
+    window.addEventListener("usersync", onUserSync);
+    return () => window.removeEventListener("usersync", onUserSync);
+  }, []);
+
   const current = questions[index] ?? null;
 
 
@@ -54,6 +84,7 @@ export default function PracticePage() {
     p.set("is_active",   "true");
     if (filters.syllabusId)   p.set("syllabus_id",         String(filters.syllabusId));
     if (filters.chapterId)    p.set("chapter_id",          String(filters.chapterId));
+    if (filters.subtopicId)   p.set("subtopic_id",         String(filters.subtopicId));
     if (filters.markId)       p.set("mark_id",             String(filters.markId));
     if (filters.typeId)       p.set("question_type_id",    String(filters.typeId));
     if (filters.difficultyId) p.set("difficulty_level_id", String(filters.difficultyId));
@@ -128,6 +159,9 @@ export default function PracticePage() {
               </div>
             )}
 
+            {/* ── User menu ── */}
+            <UserMenu />
+
             {/* ── Theme toggle ── */}
             <button
               onClick={toggleTheme}
@@ -200,7 +234,7 @@ export default function PracticePage() {
                       hasNext={index < questions.length - 1}
                       nav={
                         <div className="flex items-center gap-1">
-                          <InteractionBar questionId={current.id} onAuthRequired={() => setShowAuthGate(true)} />
+                          <InteractionBar questionId={current.id} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
                           <div className="w-px h-4 bg-[var(--card-border)] mx-1" />
                           <button
                             onClick={handlePrev}
@@ -225,7 +259,7 @@ export default function PracticePage() {
 
               <aside className="hidden xl:flex xl:flex-col w-80 shrink-0 gap-4 pt-2 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto">
                 <VideoPanel questionNumber={index + 1} />
-                <CommentsPanel questionId={current.id} onAuthRequired={() => setShowAuthGate(true)} />
+                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
             </div>
           ) : null}
@@ -233,6 +267,13 @@ export default function PracticePage() {
 
       </main>
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
+
+      {showOnboarding && dbUserId !== null && (
+        <OnboardingModal
+          userId={dbUserId}
+          onComplete={() => setShowOnboarding(false)}
+        />
+      )}
     </div>
   );
 }

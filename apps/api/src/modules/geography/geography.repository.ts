@@ -66,6 +66,24 @@ export const geographyRepository = {
       data,
     }),
 
+  // ─── SCHOOLS (public search) ──────────────────────────────────────────────
+
+  searchPublicSchools: (search: string, limit: number) =>
+    prisma.school.findMany({
+      where: {
+        is_active: true,
+        name: { contains: search, mode: "insensitive" },
+      },
+      select: {
+        id: true,
+        name: true,
+        board: { select: { id: true, name: true } },
+        district: { select: { id: true, name: true } },
+      },
+      orderBy: { name: "asc" },
+      take: limit,
+    }),
+
   // ─── CASCADE helpers ──────────────────────────────────────────────────────
 
   cascadeStatesByCountry: (country_id: number, is_active: boolean) =>

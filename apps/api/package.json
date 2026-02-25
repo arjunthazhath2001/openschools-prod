@@ -16,6 +16,7 @@
   "packageManager": "pnpm@10.19.0",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
+    "@clerk/backend": "^2.32.1",
     "@repo/database": "workspace:*",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",

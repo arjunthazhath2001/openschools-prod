@@ -23,6 +23,9 @@ router.get("/master-marks",                academicController.getAdminMarks);
 router.post("/master-marks",               academicController.createMark);
 router.patch("/master-marks/:id",          academicController.updateMark);
 
+// ─── Grades (public) ─────────────────────────────────────────────────────────
+router.get("/grades/public",               academicController.getPublicGrades);
+
 // ─── Syllabi ─────────────────────────────────────────────────────────────────
 router.post("/syllabi/bulk-upload",        upload.single("file"), academicController.bulkUploadSyllabi);
 router.get("/syllabi",                     academicController.getSyllabi);

@@ -9,6 +9,7 @@ import documentsRoutes          from "../modules/documents/documents.routes.js";
 import blogRoutes               from "../modules/blog/blog.routes.js";
 import questionGeneratorRoutes  from "../modules/question-generator/question-generator.routes.js";
 import practiceRoutes           from "../modules/practice/practice.routes.js";
+import authRoutes               from "../modules/auth/auth.routes.js";
 
 const router = Router();
 
@@ -22,5 +23,6 @@ router.use("/documents",          documentsRoutes);
 router.use("/blog",               blogRoutes);
 router.use("/question-generator", questionGeneratorRoutes);
 router.use("/practice",           practiceRoutes);
+router.use("/auth",               authRoutes);
 
 export const mainRouter = router;

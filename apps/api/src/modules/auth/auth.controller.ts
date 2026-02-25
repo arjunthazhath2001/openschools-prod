@@ -1,0 +1,55 @@
+import type { Request, Response } from "express";
+import { authService } from "./auth.service.js";
+
+export const authController = {
+  async sync(req: Request, res: Response) {
+    const { clerk_user_id, name, email } = req.body ?? {};
+    if (!clerk_user_id || !email) {
+      res.status(400).json({ error: "clerk_user_id and email are required" });
+      return;
+    }
+    try {
+      const user = await authService.syncUser({ clerk_user_id, name: name ?? email.split("@")[0], email });
+      res.json(user);
+    } catch (err: any) {
+      console.error("[auth/sync] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async onboarding(req: Request, res: Response) {
+    const { user_id, role, school_id, grade_id, subject_ids, school_grade_subjects } = req.body ?? {};
+    if (!user_id || !role || !["STUDENT", "TEACHER"].includes(role)) {
+      res.status(400).json({ error: "user_id and role (STUDENT|TEACHER) are required" });
+      return;
+    }
+    if (role === "STUDENT" && !Array.isArray(subject_ids)) {
+      res.status(400).json({ error: "subject_ids must be an array" });
+      return;
+    }
+    if (role === "TEACHER" && !Array.isArray(school_grade_subjects)) {
+      res.status(400).json({ error: "school_grade_subjects must be an array" });
+      return;
+    }
+    try {
+      const result = await authService.completeOnboarding({
+        user_id:               Number(user_id),
+        role,
+        school_id:             school_id ? Number(school_id) : undefined,
+        grade_id:              grade_id  ? Number(grade_id)  : undefined,
+        subject_ids:           Array.isArray(subject_ids) ? subject_ids.map(Number) : undefined,
+        school_grade_subjects: Array.isArray(school_grade_subjects)
+          ? school_grade_subjects.map((sgs: any) => ({
+              school_id:   Number(sgs.school_id),
+              grade_id:    Number(sgs.grade_id),
+              subject_ids: Array.isArray(sgs.subject_ids) ? sgs.subject_ids.map(Number) : [],
+            }))
+          : undefined,
+      });
+      res.json(result);
+    } catch (err: any) {
+      console.error("[auth/onboarding] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+};

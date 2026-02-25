@@ -469,13 +469,15 @@ model Avatar {
 
 // Pure identity — no school/grade here, those live in StudentProfile
 model User {
-  id        Int      @id @default(autoincrement())
-  name      String
-  email     String   @unique
-  username  String   @unique               // NOT NULL
-  avatar_id Int                            // NOT NULL
-  role      UserRole
-  is_active Boolean  @default(true)
+  id             Int      @id @default(autoincrement())
+  clerk_user_id       String?  @unique
+  name                String
+  email               String   @unique
+  username            String   @unique               // NOT NULL
+  avatar_id           Int                            // NOT NULL
+  role                UserRole
+  is_active           Boolean  @default(true)
+  onboarding_complete Boolean  @default(false)
 
   avatar Avatar @relation(fields: [avatar_id], references: [id])
 
@@ -840,6 +842,7 @@ model QuestionComment {
   parent_id    Int?
   comment_text String   @db.Text
   image_url    String?  @db.Text
+  like_count   Int      @default(0)
   is_active    Boolean  @default(true)
   created_at   DateTime @default(now())
   updated_at   DateTime @updatedAt
@@ -857,7 +860,7 @@ model QuestionComment {
 model QuestionReport {
   id            Int          @id @default(autoincrement())
   question_id   Int
-  reported_by   Int
+  reported_by   Int?
   report_type   String       @db.VarChar(50)
   report_reason String       @db.Text
   status        ReportStatus @default(PENDING)
@@ -866,9 +869,9 @@ model QuestionReport {
   created_at    DateTime     @default(now())
   reviewed_at   DateTime?
 
-  question Question @relation(fields: [question_id], references: [id])
-  reporter User     @relation("ReportedBy", fields: [reported_by], references: [id])
-  reviewer User?    @relation("ReviewedBy", fields: [reviewed_by], references: [id])
+  question Question  @relation(fields: [question_id], references: [id])
+  reporter User?     @relation("ReportedBy", fields: [reported_by], references: [id])
+  reviewer User?     @relation("ReviewedBy", fields: [reviewed_by], references: [id])
 
   @@map("question_reports")
 }

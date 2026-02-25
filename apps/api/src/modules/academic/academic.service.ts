@@ -143,14 +143,18 @@ export const academicService = {
   updateMark:     (id: number, data: any) => academicRepository.updateMark(id, data),
 
   // ─── Syllabi ───────────────────────────────────────────────────────────
-  getSyllabi: (filters: { institution_id?: number; country_id?: number }) => {
+  getSyllabi: (filters: { institution_id?: number; country_id?: number; board_id?: number; grade_id?: number }) => {
     const where: Record<string, unknown> = {};
     if (filters.institution_id !== undefined) where.institution_id = filters.institution_id;
     if (filters.country_id     !== undefined) where.country_id     = filters.country_id;
+    if (filters.board_id       !== undefined) where.board_id       = filters.board_id;
+    if (filters.grade_id       !== undefined) where.grade_id       = filters.grade_id;
     return academicRepository.getSyllabi(where);
   },
 
   getSyllabusById: (id: number) => academicRepository.getSyllabusById(id),
+
+  getPublicGrades: () => academicRepository.getActiveGrades(),
 
   createSyllabus: async (data: any) => {
     const slug = await generateSlug(data);

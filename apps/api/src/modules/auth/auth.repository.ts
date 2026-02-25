@@ -1,0 +1,164 @@
+import { prisma } from "@repo/database";
+
+export const authRepository = {
+  /** Returns the first avatar id, creating a placeholder if the table is empty. */
+  async getDefaultAvatarId(): Promise<number> {
+    const existing = await prisma.avatar.findFirst({ select: { id: true } });
+    if (existing) return existing.id;
+    const created = await prisma.avatar.create({
+      data: { animal_name: "Default", svg_path: "/avatars/default.svg" },
+      select: { id: true },
+    });
+    return created.id;
+  },
+
+  upsertUser: (data: {
+    clerk_user_id: string;
+    name:          string;
+    email:         string;
+    username:      string;
+    avatar_id:     number;
+  }) =>
+    prisma.user.upsert({
+      where:  { clerk_user_id: data.clerk_user_id },
+      update: { name: data.name, email: data.email },
+      create: {
+        clerk_user_id: data.clerk_user_id,
+        name:          data.name,
+        email:         data.email,
+        username:      data.username,
+        avatar_id:     data.avatar_id,
+        role:          "STUDENT",
+      },
+      select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
+    }),
+
+  getUserById: (id: number) =>
+    prisma.user.findUnique({
+      where:  { id },
+      select: { id: true, role: true, onboarding_complete: true },
+    }),
+
+  completeStudentOnboarding: async (data: {
+    user_id:     number;
+    school_id:   number;
+    grade_id:    number;
+    subject_ids: number[];
+  }) => {
+    // Find the school's board to look up matching syllabi
+    const school = await prisma.school.findUnique({
+      where:  { id: data.school_id },
+      select: { board_id: true },
+    });
+
+    const syllabi = school && data.subject_ids.length > 0
+      ? await prisma.syllabus.findMany({
+          where: {
+            is_active:  true,
+            board_id:   school.board_id,
+            grade_id:   data.grade_id,
+            subject_id: { in: data.subject_ids },
+          },
+          select: { id: true },
+        })
+      : [];
+
+    return prisma.$transaction(async (tx) => {
+      // Upsert StudentProfile
+      const profile = await tx.studentProfile.upsert({
+        where:  { user_id: data.user_id },
+        update: { school_id: data.school_id, grade_id: data.grade_id },
+        create: { user_id: data.user_id, school_id: data.school_id, grade_id: data.grade_id },
+      });
+
+      // Replace StudentSyllabus entries
+      await tx.studentSyllabus.deleteMany({ where: { user_id: data.user_id } });
+      if (syllabi.length > 0) {
+        await tx.studentSyllabus.createMany({
+          data:           syllabi.map((s) => ({ user_id: data.user_id, syllabus_id: s.id })),
+          skipDuplicates: true,
+        });
+      }
+
+      // Mark onboarding complete + set role STUDENT
+      const user = await tx.user.update({
+        where:  { id: data.user_id },
+        data:   { onboarding_complete: true, role: "STUDENT" },
+        select: { id: true, role: true, onboarding_complete: true },
+      });
+
+      return { user, profile };
+    });
+  },
+
+  completeTeacherOnboarding: async (data: {
+    user_id:              number;
+    school_grade_subjects: { school_id: number; grade_id: number; subject_ids: number[] }[];
+  }) => {
+    return prisma.$transaction(async (tx) => {
+      // Remove old assignments
+      const oldAssignments = await tx.teacherSchoolAssignment.findMany({
+        where:  { user_id: data.user_id },
+        select: { id: true },
+      });
+      const oldIds = oldAssignments.map((a) => a.id);
+      if (oldIds.length > 0) {
+        await tx.teacherSyllabusAssignment.deleteMany({ where: { teacher_school_id: { in: oldIds } } });
+        await tx.teacherSchoolAssignment.deleteMany({ where: { user_id: data.user_id } });
+      }
+
+      // Group entries by school so we create one TeacherSchoolAssignment per school
+      const bySchool = new Map<number, { grade_id: number; subject_ids: number[] }[]>();
+      for (const sgs of data.school_grade_subjects) {
+        if (!bySchool.has(sgs.school_id)) bySchool.set(sgs.school_id, []);
+        bySchool.get(sgs.school_id)!.push({ grade_id: sgs.grade_id, subject_ids: sgs.subject_ids });
+      }
+
+      for (const [school_id, gradeSubjects] of bySchool) {
+        const school = await prisma.school.findUnique({
+          where:  { id: school_id },
+          select: { board_id: true },
+        });
+
+        // Collect all matching syllabi across every (grade, subject) pair for this school
+        const syllabi: { id: number }[] = [];
+        if (school) {
+          for (const gs of gradeSubjects) {
+            if (gs.subject_ids.length > 0) {
+              const found = await prisma.syllabus.findMany({
+                where: {
+                  is_active:  true,
+                  board_id:   school.board_id,
+                  grade_id:   gs.grade_id,
+                  subject_id: { in: gs.subject_ids },
+                },
+                select: { id: true },
+              });
+              syllabi.push(...found);
+            }
+          }
+        }
+
+        const assignment = await tx.teacherSchoolAssignment.create({
+          data: { user_id: data.user_id, school_id },
+        });
+
+        if (syllabi.length > 0) {
+          await tx.teacherSyllabusAssignment.createMany({
+            data:           syllabi.map((s) => ({ teacher_school_id: assignment.id, syllabus_id: s.id })),
+            skipDuplicates: true,
+          });
+        }
+      }
+
+      // Mark onboarding complete + set role TEACHER
+      const user = await tx.user.update({
+        where:  { id: data.user_id },
+        data:   { onboarding_complete: true, role: "TEACHER" },
+        select: { id: true, role: true, onboarding_complete: true },
+      });
+
+      return { user };
+    });
+  },
+};

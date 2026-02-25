@@ -44,6 +44,8 @@ export const syllabusIdParamSchema = z.object({ id: z.coerce.number().int().posi
 export const syllabusQuerySchema   = z.object({
   institution_id: z.coerce.number().int().positive().optional(),
   country_id:     z.coerce.number().int().positive().optional(),
+  board_id:       z.coerce.number().int().positive().optional(),
+  grade_id:       z.coerce.number().int().positive().optional(),
 });
 
 // ─── Syllabus Allowed Marks ───────────────────────────────────────────────────

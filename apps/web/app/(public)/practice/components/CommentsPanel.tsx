@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { MessageCircle, CornerDownRight, ChevronDown, ChevronUp, Send, ImagePlus, X, Search } from "lucide-react";
+import { MessageCircle, CornerDownRight, ChevronDown, ChevronUp, Send, ImagePlus, X, Search, Trash2, ThumbsUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser } from "@clerk/nextjs";
 
@@ -16,6 +16,7 @@ interface Comment {
   parent_id:    number | null;
   created_at:   string;
   image_url?:   string | null;
+  like_count:   number;
   replies?:     Comment[];
 }
 
@@ -113,7 +114,7 @@ function GifPicker({ onSelect }: { onSelect: (url: string) => void }) {
             {gifs.map((gif) => (
               <button
                 key={gif.id}
-                onClick={() => onSelect(gif.images.fixed_height.url)}
+                onClick={() => onSelect(`https://media.giphy.com/media/${gif.id}/giphy.gif`)}
                 className="rounded-lg overflow-hidden cursor-pointer hover:opacity-75 transition-smooth bg-[var(--card-bg)]"
                 style={{ aspectRatio: "4/3" }}
               >
@@ -139,10 +140,10 @@ function GifPicker({ onSelect }: { onSelect: (url: string) => void }) {
 
 /* ─── CommentForm ────────────────────────────────────────── */
 function CommentForm({
-  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…",
+  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…", username,
 }: {
   questionId: number; parentId?: number | null;
-  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string;
+  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string; username?: string;
 }) {
   const { isSignedIn } = useUser();
   const [text,      setText]     = useState("");
@@ -167,8 +168,9 @@ function CommentForm({
     setSub(true); setError("");
     try {
       const body: Record<string, unknown> = { comment_text: text.trim() || " " };
-      if (parentId) body.parent_id = parentId;
-      if (imageUrl) body.image_url = imageUrl;
+      if (username)  body.guest_name = username;
+      if (parentId)  body.parent_id  = parentId;
+      if (imageUrl)  body.image_url  = imageUrl;
       const res = await fetch(`${API}/practice/questions/${questionId}/comments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -250,12 +252,38 @@ function CommentForm({
 }
 
 /* ─── CommentNode ────────────────────────────────────────── */
-function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
-  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void;
+function CommentNode({ comment, questionId, onRefresh, onImageClick, username }: {
+  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; username?: string;
 }) {
   const [replying,    setReplying] = useState(false);
   const [showReplies, setShow]     = useState(false);
-  const name = comment.guest_name || "Anonymous";
+  const [likes,       setLikes]    = useState(comment.like_count ?? 0);
+  const [liked,       setLiked]    = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem(`liked_comment_${comment.id}`) === "1";
+  });
+  const name    = comment.guest_name || "Anonymous";
+  const isOwner = !!username && username === comment.guest_name;
+
+  async function handleDelete() {
+    if (!username) return;
+    await fetch(`${API}/practice/comments/${comment.id}`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guest_name: username }),
+    });
+    onRefresh();
+  }
+
+  async function handleLike() {
+    if (liked) return;
+    const res = await fetch(`${API}/practice/comments/${comment.id}/like`, { method: "POST" });
+    if (res.ok) {
+      const data = await res.json();
+      setLikes(data.like_count);
+      setLiked(true);
+      localStorage.setItem(`liked_comment_${comment.id}`, "1");
+    }
+  }
 
   return (
     <div className="space-y-1.5">
@@ -265,7 +293,14 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
           <div className="glass rounded-xl px-2.5 py-2 space-y-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-semibold text-blue-300 truncate">{name}</span>
-              <span className="text-[9px] text-[var(--muted)] shrink-0">{timeAgo(comment.created_at)}</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[9px] text-[var(--muted)]">{timeAgo(comment.created_at)}</span>
+                {isOwner && (
+                  <button onClick={handleDelete} className="text-[var(--muted)] hover:text-red-400 transition-colors cursor-pointer" title="Delete">
+                    <Trash2 size={10} />
+                  </button>
+                )}
+              </div>
             </div>
             {comment.comment_text.trim() && (
               <p className="text-[11px] text-[var(--foreground)] leading-relaxed whitespace-pre-wrap">{comment.comment_text}</p>
@@ -274,12 +309,22 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
               <img
                 src={comment.image_url}
                 alt="attachment"
+                referrerPolicy="no-referrer"
                 className="mt-1 max-h-48 w-full rounded-lg border border-[var(--card-border)] object-contain cursor-pointer"
                 onClick={() => onImageClick(comment.image_url!)}
+                onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }}
               />
             )}
           </div>
           <div className="flex items-center gap-2 mt-1 ml-0.5">
+            <button
+              onClick={handleLike}
+              disabled={liked}
+              className={`text-[10px] flex items-center gap-0.5 transition-smooth cursor-pointer ${liked ? "text-blue-400" : "text-[var(--muted)] hover:text-blue-400"}`}
+            >
+              <ThumbsUp size={9} />
+              {likes > 0 && <span>{likes}</span>}
+            </button>
             <button
               onClick={() => setReplying((v) => !v)}
               className="text-[10px] text-[var(--muted)] hover:text-blue-400 transition-smooth cursor-pointer flex items-center gap-0.5"
@@ -309,6 +354,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
                 <CommentForm
                   questionId={questionId} parentId={comment.id}
                   placeholder={`Reply to ${name}…`}
+                  username={username}
                   onSubmitted={() => { setReplying(false); setShow(true); onRefresh(); }}
                   onCancel={() => setReplying(false)}
                 />
@@ -326,7 +372,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
                 className="overflow-hidden mt-1.5 ml-2 pl-2.5 border-l border-[var(--card-border)] space-y-2"
               >
                 {comment.replies!.map((r) => (
-                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} />
+                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} username={username} />
                 ))}
               </motion.div>
             )}
@@ -338,7 +384,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick }: {
 }
 
 /* ─── CommentsPanel ──────────────────────────────────────── */
-export default function CommentsPanel({ questionId, onAuthRequired }: { questionId: number; onAuthRequired?: () => void }) {
+export default function CommentsPanel({ questionId, username, onAuthRequired }: { questionId: number; username?: string; onAuthRequired?: () => void }) {
   const [comments,    setComments]    = useState<Comment[]>([]);
   const [count,       setCount]       = useState(0);
   const [loading,     setLoading]     = useState(false);
@@ -386,6 +432,7 @@ export default function CommentsPanel({ questionId, onAuthRequired }: { question
             <motion.img
               src={lightboxUrl}
               alt="full size"
+              referrerPolicy="no-referrer"
               initial={{ scale: 0.88, opacity: 0 }}
               animate={{ scale: 1,    opacity: 1 }}
               exit={{ scale: 0.88,    opacity: 0 }}
@@ -403,7 +450,7 @@ export default function CommentsPanel({ questionId, onAuthRequired }: { question
           Discussion {count > 0 && `(${count})`}
         </p>
 
-        <CommentForm questionId={questionId} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
+        <CommentForm questionId={questionId} username={username} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
 
         {loading ? (
           <div className="py-3 flex justify-center">
@@ -412,7 +459,7 @@ export default function CommentsPanel({ questionId, onAuthRequired }: { question
         ) : (
           <div className="space-y-3">
             {comments.map((c) => (
-              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} />
+              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} username={username} />
             ))}
           </div>
         )}

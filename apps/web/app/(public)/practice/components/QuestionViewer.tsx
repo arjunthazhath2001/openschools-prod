@@ -52,21 +52,25 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
       <div className="flex items-center justify-between flex-wrap gap-2">
         {/* Left: badges */}
         <div className="flex items-center gap-1.5">
-          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums bg-blue-500 text-white">
+          <span className="px-2.5 py-0.5 rounded-md text-[11px] font-semibold tabular-nums text-[var(--muted)]"
+            style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
             #{questionNumber}
           </span>
           {question.mark && (
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium glass text-blue-400">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
+              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.mark.value}M
             </span>
           )}
           {question.question_type && (
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium glass text-sky-300">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
+              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.question_type.name}
             </span>
           )}
           {question.difficulty_level && (
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-medium glass text-[var(--muted)]">
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
+              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.difficulty_level.level}
             </span>
           )}

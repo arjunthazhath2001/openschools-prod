@@ -1,0 +1,627 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, X, ChevronRight } from "lucide-react";
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type School  = { id: number; name: string; board: { id: number; name: string }; district: { id: number; name: string } };
+type Grade   = { id: number; name: string };
+type Subject = { id: number; name: string };
+
+type Step =
+  | "teaser"
+  | "role"
+  | "student-school"
+  | "student-grade"
+  | "student-subjects"
+  | "teacher-schools"
+  | "teacher-grades"
+  | "teacher-subjects";
+
+interface Props {
+  userId: number;
+  onComplete: () => void;
+}
+
+// ─── Shared UI atoms ──────────────────────────────────────────────────────────
+
+function BlueBtn({
+  onClick,
+  disabled = false,
+  children,
+  className = "",
+}: {
+  onClick?: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-white transition-all ${
+        disabled
+          ? "opacity-40 cursor-not-allowed bg-blue-700"
+          : "bg-blue-600 hover:bg-blue-500 active:scale-[0.98] cursor-pointer"
+      } ${className}`}
+      style={
+        disabled
+          ? {}
+          : {
+              border: "1px solid rgba(255,255,255,0.22)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.18)",
+            }
+      }
+    >
+      {children}
+    </button>
+  );
+}
+
+function Pill({
+  label,
+  selected,
+  onClick,
+}: {
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
+        selected ? "text-white" : "text-gray-700 hover:border-blue-400"
+      }`}
+      style={
+        selected
+          ? {
+              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+              border: "1px solid rgba(255,255,255,0.28)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 5px rgba(0,0,0,0.15)",
+            }
+          : {
+              background: "#f3f4f6",
+              border: "1px solid #e5e7eb",
+            }
+      }
+    >
+      {label}
+    </button>
+  );
+}
+
+function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
+  const [query, setQuery]     = useState("");
+  const [results, setResults] = useState<School[]>([]);
+  const [loading, setLoading] = useState(false);
+  const debounce              = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (debounce.current) clearTimeout(debounce.current);
+    if (query.trim().length < 1) { setResults([]); return; }
+    debounce.current = setTimeout(async () => {
+      setLoading(true);
+      try {
+        const r = await fetch(`${API}/geography/public/schools?search=${encodeURIComponent(query)}`);
+        setResults(await r.json());
+      } finally { setLoading(false); }
+    }, 280);
+  }, [query]);
+
+  return (
+    <div className="relative w-full">
+      <div
+        className="flex items-center gap-2 px-3 py-2.5 rounded-xl"
+        style={{
+          background:   "#f9fafb",
+          border:       "1px solid #e5e7eb",
+          boxShadow:    "inset 0 1px 3px rgba(0,0,0,0.06)",
+        }}
+      >
+        <Search size={14} className="text-gray-400 shrink-0" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search your school…"
+          className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+          autoFocus
+        />
+        {loading && (
+          <div className="w-3 h-3 rounded-full border border-blue-400 border-t-transparent animate-spin shrink-0" />
+        )}
+      </div>
+
+      <AnimatePresence>
+        {results.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            className="absolute z-50 mt-1.5 w-full rounded-xl overflow-hidden"
+            style={{
+              background:  "#ffffff",
+              border:      "1px solid #e5e7eb",
+              boxShadow:   "0 12px 32px rgba(0,0,0,0.12)",
+            }}
+          >
+            {results.map((s) => (
+              <button
+                key={s.id}
+                onClick={() => { onSelect(s); setQuery(""); setResults([]); }}
+                className="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                <p className="text-[13px] font-medium text-gray-900">{s.name}</p>
+                <p className="text-[11px] text-gray-500">{s.board.name} · {s.district.name}</p>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ─── Main component ───────────────────────────────────────────────────────────
+
+export default function OnboardingModal({ userId, onComplete }: Props) {
+  const [step, setStep]     = useState<Step>("teaser");
+  const [role, setRole]     = useState<"STUDENT" | "TEACHER" | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const [grades, setGrades]     = useState<Grade[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+
+  // ── Student state ──
+  const [studentSchool, setStudentSchool]         = useState<School | null>(null);
+  const [studentGradeId, setStudentGradeId]       = useState<number | null>(null);
+  const [studentSubjectIds, setStudentSubjectIds] = useState<Set<number>>(new Set());
+
+  // ── Teacher state ──
+  const [teacherSchools, setTeacherSchools] = useState<School[]>([]);
+
+  // Grades per school: Map<schoolId, Set<gradeId>>
+  const [teacherSchoolGrades, setTeacherSchoolGrades] = useState<Map<number, Set<number>>>(new Map());
+
+  // Subjects per (school, grade): Map<"schoolId_gradeId", Set<subjectId>>
+  const [teacherSchoolGradeSubjects, setTeacherSchoolGradeSubjects] = useState<Map<string, Set<number>>>(new Map());
+
+  // Which school we're selecting grades for (teacher-grades step)
+  const [teacherGradeSchoolIndex, setTeacherGradeSchoolIndex] = useState(0);
+
+  // Which grade (within current school) we're selecting subjects for (teacher-subjects step)
+  const [teacherSubjectGradeIndex, setTeacherSubjectGradeIndex] = useState(0);
+
+  useEffect(() => {
+    fetch(`${API}/academic/grades/public`).then((r) => r.json()).then(setGrades).catch(() => {});
+    fetch(`${API}/academic/subjects/public`).then((r) => r.json()).then(setSubjects).catch(() => {});
+  }, []);
+
+  // ── Toggle helpers ──
+
+  function toggleStudentSubject(id: number) {
+    setStudentSubjectIds((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  }
+
+  function toggleTeacherGrade(schoolId: number, gradeId: number) {
+    setTeacherSchoolGrades((prev) => {
+      const next = new Map(prev);
+      const s = new Set(next.get(schoolId) ?? []);
+      s.has(gradeId) ? s.delete(gradeId) : s.add(gradeId);
+      next.set(schoolId, s);
+      return next;
+    });
+  }
+
+  function toggleTeacherGradeSubject(schoolId: number, gradeId: number, subjectId: number) {
+    const key = `${schoolId}_${gradeId}`;
+    setTeacherSchoolGradeSubjects((prev) => {
+      const next = new Map(prev);
+      const s = new Set(next.get(key) ?? []);
+      s.has(subjectId) ? s.delete(subjectId) : s.add(subjectId);
+      next.set(key, s);
+      return next;
+    });
+  }
+
+  // ── Save ──
+
+  async function save() {
+    setSaving(true);
+    try {
+      const body: Record<string, unknown> = { user_id: userId, role };
+      if (role === "STUDENT") {
+        body.school_id   = studentSchool!.id;
+        body.grade_id    = studentGradeId;
+        body.subject_ids = [...studentSubjectIds];
+      } else {
+        // Flatten to [{school_id, grade_id, subject_ids}] for each (school, grade) pair
+        body.school_grade_subjects = teacherSchools.flatMap((s) => {
+          const schoolGrades = Array.from(teacherSchoolGrades.get(s.id) ?? new Set<number>());
+          return schoolGrades.map((gradeId) => ({
+            school_id:   s.id,
+            grade_id:    gradeId,
+            subject_ids: Array.from(teacherSchoolGradeSubjects.get(`${s.id}_${gradeId}`) ?? new Set<number>()),
+          }));
+        });
+      }
+
+      const res = await fetch(`${API}/auth/onboarding`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify(body),
+      });
+      if (!res.ok) { console.error("[Onboarding]", await res.json().catch(() => ({}))); return; }
+      onComplete();
+    } finally { setSaving(false); }
+  }
+
+  // ── Step renderers ──────────────────────────────────────────────────────────
+
+  function renderTeaser() {
+    return (
+      <div className="flex flex-col gap-8">
+        <div>
+          <h2 className="text-[18px] font-bold text-gray-900 leading-snug mb-3 text-center">
+            Your school might be on the leaderboard!
+          </h2>
+          <p className="text-[13px] text-gray-500 leading-relaxed text-center">
+            Students from your school could already be practising here. Set up your profile to see where you stand.
+          </p>
+        </div>
+        <BlueBtn onClick={() => setStep("role")} className="w-full">
+          Let's get started <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderRole() {
+    return (
+      <div className="flex flex-col gap-8">
+        <h2 className="text-[17px] font-bold text-gray-900 text-center">I am a…</h2>
+        <div className="flex gap-3 w-full">
+          {(["STUDENT", "TEACHER"] as const).map((r) => (
+            <button
+              key={r}
+              onClick={() => setRole(r)}
+              className="flex-1 flex flex-col items-center gap-2.5 py-5 rounded-2xl transition-all cursor-pointer font-semibold text-[13px]"
+              style={
+                role === r
+                  ? {
+                      background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                      border:     "1px solid rgba(255,255,255,0.25)",
+                      boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 12px rgba(37,99,235,0.25)",
+                      color:      "#ffffff",
+                    }
+                  : {
+                      background: "#f3f4f6",
+                      border:     "1px solid #e5e7eb",
+                      color:      "#374151",
+                    }
+              }
+            >
+              {r === "STUDENT"
+                ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              }
+              {r === "STUDENT" ? "Student" : "Teacher"}
+            </button>
+          ))}
+        </div>
+        <BlueBtn
+          disabled={!role}
+          onClick={() => setStep(role === "STUDENT" ? "student-school" : "teacher-schools")}
+          className="w-full"
+        >
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderStudentSchool() {
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 className="text-[17px] font-bold text-gray-900 text-center">Find your school</h2>
+        <SchoolSearch onSelect={(s) => { setStudentSchool(s); setStudentGradeId(null); }} />
+        {studentSchool && (
+          <div
+            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl"
+            style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}
+          >
+            <div>
+              <p className="text-[13px] font-medium text-gray-900">{studentSchool.name}</p>
+              <p className="text-[11px] text-gray-500">{studentSchool.board.name} · {studentSchool.district.name}</p>
+            </div>
+            <button onClick={() => setStudentSchool(null)} className="text-gray-400 hover:text-red-400 transition-colors cursor-pointer">
+              <X size={14} />
+            </button>
+          </div>
+        )}
+        <BlueBtn disabled={!studentSchool} onClick={() => setStep("student-grade")} className="w-full">
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderStudentGrade() {
+    return (
+      <div className="flex flex-col gap-4">
+        <h2 className="text-[17px] font-bold text-gray-900 text-center">What grade are you in?</h2>
+        <div className="flex flex-wrap gap-2 justify-center">
+          {grades.map((g) => (
+            <Pill key={g.id} label={g.name} selected={studentGradeId === g.id} onClick={() => setStudentGradeId(g.id)} />
+          ))}
+        </div>
+        <BlueBtn disabled={!studentGradeId} onClick={() => setStep("student-subjects")} className="w-full">
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderStudentSubjects() {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-[17px] font-bold text-gray-900">What subjects are you studying?</h2>
+          <p className="text-[12px] text-gray-500 mt-0.5">Pick all that apply</p>
+        </div>
+        {subjects.length === 0 ? (
+          <div className="flex items-center justify-center py-6">
+            <div className="w-4 h-4 rounded-full border border-blue-400 border-t-transparent animate-spin" />
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 max-h-52 overflow-y-auto pr-1">
+            {subjects.map((s) => (
+              <Pill key={s.id} label={s.name} selected={studentSubjectIds.has(s.id)} onClick={() => toggleStudentSubject(s.id)} />
+            ))}
+          </div>
+        )}
+        <BlueBtn disabled={saving} onClick={save} className="w-full">
+          {saving ? "Saving…" : "Finish setup"}
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderTeacherSchools() {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-[17px] font-bold text-gray-900">Add your school(s)</h2>
+          <p className="text-[12px] text-gray-500 mt-0.5">You can add multiple schools</p>
+        </div>
+        <SchoolSearch onSelect={(s) => setTeacherSchools((prev) => prev.find((p) => p.id === s.id) ? prev : [...prev, s])} />
+        {teacherSchools.length > 0 && (
+          <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+            {teacherSchools.map((s) => (
+              <div
+                key={s.id}
+                className="flex items-center justify-between px-3.5 py-2 rounded-xl"
+                style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}
+              >
+                <div>
+                  <p className="text-[13px] font-medium text-gray-900">{s.name}</p>
+                  <p className="text-[11px] text-gray-500">{s.board.name} · {s.district.name}</p>
+                </div>
+                <button onClick={() => setTeacherSchools((prev) => prev.filter((p) => p.id !== s.id))} className="text-gray-400 hover:text-red-400 transition-colors cursor-pointer">
+                  <X size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <BlueBtn
+          disabled={teacherSchools.length === 0}
+          onClick={() => { setTeacherGradeSchoolIndex(0); setTeacherSubjectGradeIndex(0); setStep("teacher-grades"); }}
+          className="w-full"
+        >
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderTeacherGrades() {
+    const school         = teacherSchools[teacherGradeSchoolIndex];
+    const selectedGrades = teacherSchoolGrades.get(school.id) ?? new Set<number>();
+
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-[17px] font-bold text-gray-900">Which classes do you teach at</h2>
+          <p className="text-[15px] font-semibold text-blue-600 mt-0.5 truncate">{school.name}?</p>
+          <p className="text-[11px] text-gray-500 mt-1">
+            School {teacherGradeSchoolIndex + 1} of {teacherSchools.length} · pick all that apply
+          </p>
+        </div>
+        {grades.length === 0 ? (
+          <div className="flex items-center justify-center py-6">
+            <div className="w-4 h-4 rounded-full border border-blue-400 border-t-transparent animate-spin" />
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 justify-center">
+            {grades.map((g) => (
+              <Pill key={g.id} label={g.name} selected={selectedGrades.has(g.id)} onClick={() => toggleTeacherGrade(school.id, g.id)} />
+            ))}
+          </div>
+        )}
+        <BlueBtn
+          disabled={selectedGrades.size === 0}
+          onClick={() => { setTeacherSubjectGradeIndex(0); setStep("teacher-subjects"); }}
+          className="w-full"
+        >
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderTeacherSubjects() {
+    const school       = teacherSchools[teacherGradeSchoolIndex];
+    const schoolGrades = Array.from(teacherSchoolGrades.get(school.id) ?? new Set<number>());
+    const gradeId      = schoolGrades[teacherSubjectGradeIndex];
+    const grade        = grades.find((g) => g.id === gradeId);
+    const key          = `${school.id}_${gradeId}`;
+    const selectedSubs = teacherSchoolGradeSubjects.get(key) ?? new Set<number>();
+
+    const isLastGrade  = teacherSubjectGradeIndex === schoolGrades.length - 1;
+    const isLastSchool = teacherGradeSchoolIndex  === teacherSchools.length - 1;
+    const isLastStep   = isLastGrade && isLastSchool;
+
+    function handleNext() {
+      if (!isLastGrade) {
+        setTeacherSubjectGradeIndex((i) => i + 1);
+      } else if (!isLastSchool) {
+        setTeacherGradeSchoolIndex((i) => i + 1);
+        setTeacherSubjectGradeIndex(0);
+        setStep("teacher-grades");
+      } else {
+        save();
+      }
+    }
+
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-[17px] font-bold text-gray-900">
+            What do you teach in <span className="text-blue-600">{grade?.name}</span> at
+          </h2>
+          <p className="text-[15px] font-semibold text-blue-600 mt-0.5 truncate">{school.name}?</p>
+          <p className="text-[11px] text-gray-500 mt-1">Pick all that apply</p>
+        </div>
+        {subjects.length === 0 ? (
+          <div className="flex items-center justify-center py-6">
+            <div className="w-4 h-4 rounded-full border border-blue-400 border-t-transparent animate-spin" />
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
+            {subjects.map((s) => (
+              <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => toggleTeacherGradeSubject(school.id, gradeId, s.id)} />
+            ))}
+          </div>
+        )}
+        <BlueBtn disabled={saving} onClick={handleNext} className="w-full">
+          {isLastStep ? (saving ? "Saving…" : "Finish setup") : <>Next <ChevronRight size={14} /></>}
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  const stepContent: Record<Step, () => React.ReactNode> = {
+    "teaser":            renderTeaser,
+    "role":              renderRole,
+    "student-school":    renderStudentSchool,
+    "student-grade":     renderStudentGrade,
+    "student-subjects":  renderStudentSubjects,
+    "teacher-schools":   renderTeacherSchools,
+    "teacher-grades":    renderTeacherGrades,
+    "teacher-subjects":  renderTeacherSubjects,
+  };
+
+  // ── Back navigation ──
+
+  function canGoBack() { return step !== "teaser"; }
+
+  function goBack() {
+    if (step === "role")             { setStep("teaser"); return; }
+    if (step === "student-school")   { setStep("role"); return; }
+    if (step === "student-grade")    { setStep("student-school"); return; }
+    if (step === "student-subjects") { setStep("student-grade"); return; }
+    if (step === "teacher-schools")  { setStep("role"); return; }
+    if (step === "teacher-grades") {
+      if (teacherGradeSchoolIndex > 0) {
+        // Go back to the last subject step of the previous school
+        const prevSchoolIdx   = teacherGradeSchoolIndex - 1;
+        const prevSchool      = teacherSchools[prevSchoolIdx];
+        const prevGradeCount  = (teacherSchoolGrades.get(prevSchool.id) ?? new Set()).size;
+        setTeacherGradeSchoolIndex(prevSchoolIdx);
+        setTeacherSubjectGradeIndex(Math.max(0, prevGradeCount - 1));
+        setStep("teacher-subjects");
+      } else {
+        setStep("teacher-schools");
+      }
+      return;
+    }
+    if (step === "teacher-subjects") {
+      if (teacherSubjectGradeIndex > 0) {
+        setTeacherSubjectGradeIndex((i) => i - 1);
+      } else {
+        setStep("teacher-grades");
+      }
+      return;
+    }
+  }
+
+  // ── Step dots ──
+
+  const studentSteps: Step[] = ["teaser", "role", "student-school", "student-grade", "student-subjects"];
+  const teacherSteps: Step[] = ["teaser", "role", "teacher-schools", "teacher-grades", "teacher-subjects"];
+  const dotSteps = role === "TEACHER" ? teacherSteps : studentSteps;
+
+  // ── Motion key (unique per animated step) ──
+
+  function motionKey() {
+    if (step === "teacher-grades")   return `teacher-grades-${teacherGradeSchoolIndex}`;
+    if (step === "teacher-subjects") return `teacher-subjects-${teacherGradeSchoolIndex}-${teacherSubjectGradeIndex}`;
+    return step;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center"
+      style={{ background: "rgba(3,13,27,0.88)", backdropFilter: "blur(8px)" }}
+    >
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={motionKey()}
+          initial={{ opacity: 0, y: 10, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0,  scale: 1 }}
+          exit={{ opacity: 0, y: -8,  scale: 0.97 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
+          className="relative w-full max-w-sm mx-4 rounded-3xl p-6"
+          style={{
+            background: "#ffffff",
+            border:     "1px solid #e5e7eb",
+            boxShadow:  "0 24px 60px rgba(0,0,0,0.25)",
+          }}
+        >
+          {/* Back button */}
+          {canGoBack() && (
+            <button
+              onClick={goBack}
+              className="absolute top-4 left-4 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+            >
+              <ChevronRight size={18} className="rotate-180" />
+            </button>
+          )}
+
+          {/* Step dots */}
+          <div className="flex justify-center gap-1.5 mb-5">
+            {dotSteps.map((s) => (
+              <div
+                key={s}
+                className="rounded-full transition-all"
+                style={{
+                  width:      step === s ? "16px" : "6px",
+                  height:     "6px",
+                  background: step === s ? "#3B82F6" : "#d1d5db",
+                }}
+              />
+            ))}
+          </div>
+
+          {stepContent[step]?.()}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}

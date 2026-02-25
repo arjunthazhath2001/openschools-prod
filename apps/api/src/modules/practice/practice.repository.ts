@@ -52,18 +52,61 @@ export const practiceRepository = {
       },
     }),
 
+  deleteComment: (id: number, guestName: string) =>
+    prisma.questionComment.updateMany({
+      where: { id, guest_name: guestName, is_active: true },
+      data:  { is_active: false },
+    }),
+
+  likeComment: (id: number) =>
+    prisma.questionComment.update({
+      where: { id },
+      data:  { like_count: { increment: 1 } },
+      select: { id: true, like_count: true },
+    }),
+
+  // ─── Question likes (toggle) ─────────────────────────────────────────────
+  getQuestionLikeStatus: async (question_id: number, user_id: number) => {
+    const row = await prisma.questionLike.findFirst({
+      where:  { question_id, user_id, is_active: true },
+      select: { id: true },
+    });
+    return { liked: !!row };
+  },
+
+  toggleQuestionLike: async (question_id: number, user_id: number) => {
+    const existing = await prisma.questionLike.findFirst({
+      where:  { question_id, user_id },
+      select: { id: true, is_active: true },
+    });
+    if (existing) {
+      await prisma.questionLike.update({
+        where: { id: existing.id },
+        data:  { is_active: !existing.is_active },
+      });
+    } else {
+      await prisma.questionLike.create({
+        data: { question_id, user_id, is_active: true },
+      });
+    }
+    const liked = existing ? !existing.is_active : true;
+    const count = await prisma.questionLike.count({ where: { question_id, is_active: true } });
+    return { liked, count };
+  },
+
   // ─── Reports ─────────────────────────────────────────────────────────────
   createReport: (data: {
     question_id:   number;
     report_type:   string;
     report_reason: string;
+    reported_by?:  number;
   }) =>
     prisma.questionReport.create({
       data: {
         question_id:   data.question_id,
         report_type:   data.report_type,
         report_reason: data.report_reason,
-        reported_by:   1,
+        reported_by:   data.reported_by ?? null,
       },
     }),
 };

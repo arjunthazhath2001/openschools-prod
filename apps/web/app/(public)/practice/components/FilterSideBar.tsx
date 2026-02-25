@@ -1,9 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RotateCcw, X } from "lucide-react";
+import { RotateCcw, X, Trophy } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { Inter } from "next/font/google";
+import Link from "next/link";
 import Dropdown from "./Dropdown";
+
+const inter = Inter({ subsets: ["latin"], weight: ["700"] });
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -37,6 +41,7 @@ export type Filters = {
   syllabusId:   number | null;
   unitId:       number | null;
   chapterId:    number | null;
+  subtopicId:   number | null;
   markId:       number | null;
   typeId:       number | null;
   difficultyId: number | null;
@@ -76,6 +81,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
   const [chapters, setChapters]         = useState<Option[]>([]);
+  const [subtopics, setSubtopics]       = useState<Option[]>([]);
   const [allowedMarks, setAllowedMarks] = useState<AllowedMark[]>([]);
   const [types, setTypes]               = useState<Option[]>([]);
   const [difficulties, setDifficulties] = useState<Option[]>([]);
@@ -85,7 +91,6 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   const [boardId,        setBoardId]        = useState<number | null>(null);
   const [gradeId,        setGradeId]        = useState<number | null>(null);
   const [syllabusId,     setSyllabusId]     = useState<number | null>(null);
-  const [logoLightbox,   setLogoLightbox]   = useState(false);
 
   // ── Load static data ──
   useEffect(() => {
@@ -107,9 +112,15 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
 
   // ── Load chapters when unit chosen ──
   useEffect(() => {
-    if (!filters.unitId) { setChapters([]); return; }
+    if (!filters.unitId) { setChapters([]); setSubtopics([]); return; }
     fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`).then((r) => r.json()).then(setChapters);
   }, [filters.unitId]);
+
+  // ── Load subtopics when chapter chosen ──
+  useEffect(() => {
+    if (!filters.chapterId) { setSubtopics([]); return; }
+    fetch(`${API}/academic/subtopics?chapter_id=${filters.chapterId}`).then((r) => r.json()).then(setSubtopics);
+  }, [filters.chapterId]);
 
   // ── Derived lists (client-side from syllabi) ──
   const schoolSyllabi      = allSyllabi.filter((s) => s.board_id !== null);
@@ -167,7 +178,8 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   // ── Filter set helper ──
   function set(key: keyof Filters, value: number | null) {
     const next = { ...filters, [key]: value };
-    if (key === "unitId")  { next.chapterId = null; }
+    if (key === "unitId")    { next.chapterId = null; next.subtopicId = null; }
+    if (key === "chapterId") { next.subtopicId = null; }
     onChange(next);
   }
 
@@ -175,7 +187,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   function onSubjectSelect(subjectIdStr: string) {
     if (!subjectIdStr) {
       setSyllabusId(null);
-      onChange({ ...filters, unitId: null, chapterId: null, markId: null, typeId: null });
+      onChange({ ...filters, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null });
       return;
     }
     const subjectId = Number(subjectIdStr);
@@ -189,6 +201,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
       syllabusId:   found?.id ?? null,
       unitId:       null,
       chapterId:    null,
+      subtopicId:   null,
       markId:       null,
       typeId:       null,
       difficultyId: filters.difficultyId,
@@ -202,10 +215,10 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   // ── Reset ──
   function resetAll() {
     setInstType(""); setBoardId(null); setGradeId(null); setSyllabusId(null);
-    onChange({ syllabusId: null, unitId: null, chapterId: null, markId: null, typeId: null, difficultyId: null });
+    onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
 
-  const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.markId, filters.typeId, filters.difficultyId].filter(Boolean).length;
+  const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.subtopicId, filters.markId, filters.typeId, filters.difficultyId].filter(Boolean).length;
 
   // ── Second-level label ──
   const boardLabel = instType === "school" ? "Board" : instType === "college" ? "University" : instType === "competitive" ? "Exam" : "Board";
@@ -214,23 +227,38 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
 
   return (
     <div className="flex flex-col h-full">
+      {/* ── Shimmer keyframe (stroke only) ── */}
+      <style>{`
+        @keyframes stroke-shimmer {
+          0%   { background-position: 0% 50%; }
+          100% { background-position: 200% 50%; }
+        }
+        .dashboard-stroke {
+          background: linear-gradient(
+            90deg,
+            rgba(255,255,255,0.25),
+            rgba(255,255,255,0.90),
+            rgba(255,255,255,0.25)
+          );
+          background-size: 200% auto;
+          animation: stroke-shimmer 2s linear infinite;
+          border-radius: 13px;
+        }
+      `}</style>
+
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--card-border)]">
-        <div className="flex items-center gap-2">
+      <div className="relative flex items-center justify-center px-4 py-2.5 border-b border-[var(--card-border)]">
+        <div className="flex items-center gap-1">
           <img
             src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
             alt="OpenSchools logo"
-            className="h-10 w-10 object-contain shrink-0 cursor-pointer"
-            onClick={() => setLogoLightbox(true)}
+            className="h-9 w-9 object-contain shrink-0"
           />
-          <span
-            className="text-sm font-semibold text-[var(--foreground)]"
-            style={{ fontFamily: "Georgia, 'Times New Roman', serif", letterSpacing: "-0.01em" }}
-          >
+          <span className={`${inter.className} text-sm font-bold text-[var(--foreground)]`}>
             OpenSchools
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="absolute right-3 flex items-center gap-1">
           {activeCount > 0 && (
             <button onClick={resetAll} className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer" title="Reset filters">
               <RotateCcw size={14} className="text-[var(--muted)]" />
@@ -241,6 +269,20 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
               <X size={16} className="text-[var(--muted)]" />
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Leaderboard CTA */}
+      <div className="px-3 pt-3 pb-1">
+        <div className="dashboard-stroke p-[1px] rounded-xl">
+          <Link
+            href="/dashboard/leaderboard"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[11px] text-[13px] font-semibold text-white cursor-pointer"
+            style={{ background: "linear-gradient(to bottom, #3B82F6, #2563EB)" }}
+          >
+            <Trophy size={14} className="shrink-0" />
+            Leaderboard
+          </Link>
         </div>
       </div>
 
@@ -262,7 +304,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           onChange={(v) => {
             setInstType(v as InstitutionType);
             setBoardId(null); setGradeId(null); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
@@ -275,7 +317,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           onChange={(v) => {
             const id = v ? Number(v) : null;
             setBoardId(id); setGradeId(null); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
@@ -288,7 +330,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           onChange={(v) => {
             const id = v ? Number(v) : null;
             setGradeId(id); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
@@ -320,6 +362,14 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           onChange={(v) => set("chapterId", v ? Number(v) : null)}
         />
 
+        <Dropdown
+          label="Subtopic"
+          value={filters.subtopicId?.toString() ?? ""}
+          options={subtopics.map((s) => ({ value: s.id.toString(), label: s.name ?? "" }))}
+          disabled={!filters.chapterId}
+          onChange={(v) => set("subtopicId", v ? Number(v) : null)}
+        />
+
         {/* ── QUESTION ── */}
         <SectionLabel>Question</SectionLabel>
 
@@ -349,30 +399,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
 
       </div>
 
-      {/* Logo lightbox */}
-      <AnimatePresence>
-        {logoLightbox && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-8"
-            style={{ background: "rgba(0,0,0,0.85)", backdropFilter: "blur(6px)" }}
-            onClick={() => setLogoLightbox(false)}
-          >
-            <motion.img
-              src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
-              alt="OpenSchools logo"
-              initial={{ scale: 0.88, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.88, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 28 }}
-              className="max-w-xs max-h-xs rounded-2xl object-contain shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
+
     </div>
   );
 }
@@ -384,7 +411,7 @@ export default function FilterSidebar(props: Props) {
     <>
       {/* Desktop */}
       <aside
-        className="hidden lg:flex flex-col w-60 h-screen sticky top-0 border-r border-[var(--card-border)]"
+        className="hidden lg:flex flex-col w-64 h-screen sticky top-0 border-r border-[var(--card-border)]"
         style={{ background: "var(--sidebar-bg)" }}
       >
         <SidebarContent {...props} isMobile={false} />
@@ -402,7 +429,7 @@ export default function FilterSidebar(props: Props) {
             <motion.aside
               initial={{ x: "-100%" }} animate={{ x: 0 }} exit={{ x: "-100%" }}
               transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              className="fixed left-0 top-0 bottom-0 w-80 z-50 lg:hidden border-r border-[var(--card-border)]"
+              className="fixed left-0 top-0 bottom-0 w-64 z-50 lg:hidden border-r border-[var(--card-border)]"
               style={{ background: "var(--background)" }}
             >
               <SidebarContent {...props} isMobile />

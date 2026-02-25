@@ -27,5 +27,6 @@ router.post("/bulk-upload", upload.single("file"), geographyController.bulkUploa
 router.get("/public/countries", geographyController.getPublicCountries);
 router.get("/public/states", geographyController.getPublicStates);
 router.get("/public/districts", geographyController.getPublicDistricts);
+router.get("/public/schools", geographyController.searchPublicSchools);
 
 export default router;

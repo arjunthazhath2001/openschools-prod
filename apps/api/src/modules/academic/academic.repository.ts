@@ -19,6 +19,14 @@ export const academicRepository = {
   createMark:        (value: number) => prisma.masterMark.create({ data: { value } }),
   updateMark:        (id: number, data: any) => prisma.masterMark.update({ where: { id }, data }),
 
+  // ─── Grades (public) ─────────────────────────────────────────────────────
+  getActiveGrades: () =>
+    prisma.grade.findMany({
+      where: { is_active: true },
+      select: { id: true, name: true },
+      orderBy: { id: "asc" },
+    }),
+
   // ─── Slug lookup helpers ─────────────────────────────────────────────────
   getInstitutionById:          (id: number) => prisma.institution.findUnique({ where: { id } }),
   getBoardById:                (id: number) => prisma.board.findUnique({ where: { id } }),

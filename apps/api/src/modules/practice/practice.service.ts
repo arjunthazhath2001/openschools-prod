@@ -7,6 +7,14 @@ export const practiceService = {
     return { count };
   },
 
+  async getQuestionLikeStatus(question_id: number, user_id: number) {
+    return practiceRepository.getQuestionLikeStatus(question_id, user_id);
+  },
+
+  async toggleQuestionLike(question_id: number, user_id: number) {
+    return practiceRepository.toggleQuestionLike(question_id, user_id);
+  },
+
   async getComments(question_id: number) {
     return practiceRepository.getComments(question_id);
   },
@@ -20,7 +28,17 @@ export const practiceService = {
     return practiceRepository.createComment({ question_id, ...body });
   },
 
-  async reportQuestion(question_id: number, body: { report_type: string; report_reason: string }) {
+  async deleteComment(comment_id: number, guest_name: string) {
+    const result = await practiceRepository.deleteComment(comment_id, guest_name);
+    if (result.count === 0) throw new Error("Comment not found or not authorised");
+    return { success: true };
+  },
+
+  async likeComment(comment_id: number) {
+    return practiceRepository.likeComment(comment_id);
+  },
+
+  async reportQuestion(question_id: number, body: { report_type: string; report_reason: string; reported_by?: number }) {
     return practiceRepository.createReport({ question_id, ...body });
   },
 };

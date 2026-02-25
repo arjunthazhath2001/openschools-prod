@@ -10,6 +10,26 @@ export const practiceController = {
     res.json(result);
   },
 
+  async getQuestionLikeStatus(req: Request, res: Response) {
+    const question_id = Number(req.params.questionId);
+    const user_id     = Number(req.query.user_id);
+    if (!user_id) { res.json({ liked: false }); return; }
+    const result = await practiceService.getQuestionLikeStatus(question_id, user_id);
+    res.json(result);
+  },
+
+  async toggleQuestionLike(req: Request, res: Response) {
+    const question_id = Number(req.params.questionId);
+    const { user_id } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    try {
+      const result = await practiceService.toggleQuestionLike(question_id, Number(user_id));
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   async getComments(req: Request, res: Response) {
     const id = Number(req.params.questionId);
     const comments = await practiceService.getComments(id);
@@ -28,6 +48,28 @@ export const practiceController = {
     if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return; }
     const comment = await practiceService.addComment(id, parsed.data);
     res.status(201).json(comment);
+  },
+
+  async deleteComment(req: Request, res: Response) {
+    const id = Number(req.params.commentId);
+    const { guest_name } = req.body ?? {};
+    if (!guest_name) { res.status(400).json({ error: "guest_name required" }); return; }
+    try {
+      const result = await practiceService.deleteComment(id, guest_name);
+      res.json(result);
+    } catch (err: any) {
+      res.status(403).json({ error: err.message });
+    }
+  },
+
+  async likeComment(req: Request, res: Response) {
+    const id = Number(req.params.commentId);
+    try {
+      const result = await practiceService.likeComment(id);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   },
 
   async reportQuestion(req: Request, res: Response) {

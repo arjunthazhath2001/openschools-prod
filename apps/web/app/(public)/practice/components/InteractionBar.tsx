@@ -10,7 +10,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const REPORT_TYPES = ["Wrong Answer", "Incorrect Question", "Duplicate", "Irrelevant", "Other"];
 
 /* ─── ReportModal ────────────────────────────────────────── */
-function ReportModal({ questionId, onClose }: { questionId: number; onClose: () => void }) {
+function ReportModal({ questionId, userId, onClose }: { questionId: number; userId?: number | null; onClose: () => void }) {
   const [type,   setType]   = useState("");
   const [reason, setReason] = useState("");
   const [done,   setDone]   = useState(false);
@@ -22,7 +22,7 @@ function ReportModal({ questionId, onClose }: { questionId: number; onClose: () 
       const res = await fetch(`${API}/practice/questions/${questionId}/report`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ report_type: type, report_reason: reason.trim() }),
+        body:    JSON.stringify({ report_type: type, report_reason: reason.trim(), reported_by: userId }),
       });
       if (!res.ok) throw new Error();
       setDone(true);
@@ -42,12 +42,13 @@ function ReportModal({ questionId, onClose }: { questionId: number; onClose: () 
         initial={{ scale: 0.92, opacity: 0 }}
         animate={{ scale: 1,    opacity: 1 }}
         exit={{ scale: 0.92,    opacity: 0 }}
-        className="glass rounded-2xl p-6 w-full max-w-sm space-y-4 border border-[var(--card-border)]"
+        className="rounded-2xl p-6 w-full max-w-sm space-y-4 border border-[var(--card-border)]"
+        style={{ background: "var(--dropdown-bg)" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-[var(--foreground)] flex items-center gap-2">
-            <Flag size={14} className="text-red-400" /> Report Question
+            <Flag size={14} className="text-blue-500" /> Report Question
           </h3>
           <button onClick={onClose} className="p-1 rounded-lg glass transition-smooth cursor-pointer">
             <X size={14} />
@@ -70,11 +71,16 @@ function ReportModal({ questionId, onClose }: { questionId: number; onClose: () 
                   <button
                     key={t}
                     onClick={() => setType(t)}
-                    className={`px-3 py-1.5 rounded-xl text-[11px] transition-smooth cursor-pointer border ${
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-medium transition-smooth cursor-pointer ${
                       type === t
-                        ? "border-blue-500 bg-blue-500/20 text-blue-300"
-                        : "border-[var(--card-border)] glass text-[var(--muted)] hover:text-[var(--foreground)]"
+                        ? "text-white"
+                        : "border border-[var(--card-border)] glass text-[var(--muted)] hover:text-[var(--foreground)]"
                     }`}
+                    style={type === t ? {
+                      background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                      border: "1px solid rgba(255,255,255,0.22)",
+                      boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.2)",
+                    } : {}}
                   >
                     {t}
                   </button>
@@ -98,7 +104,8 @@ function ReportModal({ questionId, onClose }: { questionId: number; onClose: () 
 
             <button
               onClick={submit}
-              className="w-full py-2.5 rounded-xl text-xs font-semibold text-white bg-red-500/80 hover:bg-red-500 transition-smooth cursor-pointer"
+              className="w-full py-2.5 rounded-xl text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 transition-smooth cursor-pointer"
+              style={{ border: "1px solid rgba(255,255,255,0.22)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(0,0,0,0.2)" }}
             >
               Submit Report
             </button>
@@ -110,7 +117,7 @@ function ReportModal({ questionId, onClose }: { questionId: number; onClose: () 
 }
 
 /* ─── InteractionBar — compact inline icon buttons ──────── */
-export default function InteractionBar({ questionId, onAuthRequired }: { questionId: number; onAuthRequired?: () => void }) {
+export default function InteractionBar({ questionId, userId, onAuthRequired }: { questionId: number; userId?: number | null; onAuthRequired?: () => void }) {
   const { isSignedIn } = useUser();
   const [likeCount,  setLikeCount] = useState(0);
   const [liked,      setLiked]     = useState(false);
@@ -124,18 +131,34 @@ export default function InteractionBar({ questionId, onAuthRequired }: { questio
       .then((r) => r.json())
       .then((d) => setLikeCount(d.count ?? 0))
       .catch(() => {});
-  }, [questionId]);
+    if (userId) {
+      fetch(`${API}/practice/questions/${questionId}/likes/status?user_id=${userId}`)
+        .then((r) => r.json())
+        .then((d) => setLiked(d.liked ?? false))
+        .catch(() => {});
+    }
+  }, [questionId, userId]);
 
   async function handleLike() {
-    if (!isSignedIn) { onAuthRequired?.(); return; }
+    if (!isSignedIn || !userId) { onAuthRequired?.(); return; }
     const next = !liked;
     setLiked(next);
     setLikeCount((c) => next ? c + 1 : c - 1);
     if (next) {
-      await heartAnim.start({ scale: [1, 1.5, 0.85, 1.15, 1], transition: { duration: 0.4 } });
+      heartAnim.start({ scale: [1, 1.5, 0.85, 1.15, 1], transition: { duration: 0.4 } });
     } else {
-      await heartAnim.start({ scale: [1, 0.7, 1], transition: { duration: 0.25 } });
+      heartAnim.start({ scale: [1, 0.7, 1], transition: { duration: 0.25 } });
     }
+    try {
+      const res  = await fetch(`${API}/practice/questions/${questionId}/like`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ user_id: userId }),
+      });
+      const data = await res.json();
+      setLiked(data.liked);
+      setLikeCount(data.count);
+    } catch { /* keep optimistic state on network error */ }
   }
 
   function handleShare() {
@@ -210,7 +233,7 @@ export default function InteractionBar({ questionId, onAuthRequired }: { questio
       </div>
 
       <AnimatePresence>
-        {showReport && <ReportModal questionId={questionId} onClose={() => setShowReport(false)} />}
+        {showReport && <ReportModal questionId={questionId} userId={userId} onClose={() => setShowReport(false)} />}
       </AnimatePresence>
     </>
   );

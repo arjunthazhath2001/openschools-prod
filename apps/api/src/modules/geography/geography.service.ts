@@ -59,6 +59,12 @@ export const geographyService = {
     return geographyRepository.getActiveDistricts(state_id);
   },
 
+  async searchPublicSchools(search: string) {
+    const trimmed = search?.trim() ?? "";
+    if (trimmed.length < 2) return [];
+    return geographyRepository.searchPublicSchools(trimmed, 20);
+  },
+
   async createDistrict(state_id: number, name: string) {
     const trimmed = name?.trim();
     if (!trimmed) throw new Error("Name required");
