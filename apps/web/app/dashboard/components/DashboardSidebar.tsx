@@ -53,10 +53,8 @@ export default function DashboardSidebar() {
       `}</style>
 
       {/* ── Logo ── */}
-      <div
-        className="relative flex items-center justify-center px-4 py-2.5 border-b border-[var(--card-border)]"
-      >
-        <div className="flex items-center gap-1">
+      <div className="relative flex items-center justify-center px-4 py-2.5 border-b border-[var(--card-border)]">
+        <Link href="/" className="flex items-center gap-1">
           <img
             src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
             alt="OpenSchools"
@@ -65,7 +63,7 @@ export default function DashboardSidebar() {
           <span className={`text-sm font-bold text-[var(--foreground)] ${inter.className}`}>
             OpenSchools
           </span>
-        </div>
+        </Link>
       </div>
 
       {/* ── Practice CTA ── */}

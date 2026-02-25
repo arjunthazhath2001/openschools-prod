@@ -1,18 +1,17 @@
 import Link from "next/link";
 import {
   BookOpen,
-  Trophy,
-  Heart,
   Zap,
-  Target,
   Users,
   PenTool,
   BarChart3,
   ArrowRight,
   CheckCircle,
   GraduationCap,
-  Layers,
 } from "lucide-react";
+import { AsciiArt } from "@/components/ui/ascii-art";
+import { CanvasText } from "@/components/ui/canvas-text";
+import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
 const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
@@ -94,81 +93,27 @@ function Hero() {
   );
 }
 
-/* ─── Section: For Students ─────────────────────────────────── */
-const STUDENT_FEATURES = [
-  {
-    icon: Layers,
-    title:  "Practice by Board & Subject",
-    body:   "Choose your board (CBSE, ICSE, state boards), grade, subject, and chapter — then dive straight into relevant questions.",
-    color:  "#3B82F6",
-  },
-  {
-    icon: Target,
-    title:  "Multiple Question Types",
-    body:   "MCQ, short answer, long answer — with marks, difficulty level, and chapter tags so you always know what you're practising.",
-    color:  "#8B5CF6",
-  },
-  {
-    icon: Trophy,
-    title:  "Leaderboard & Progress",
-    body:   "Track your performance and see how you stack up against other students on a live leaderboard.",
-    color:  "#F59E0B",
-  },
-  {
-    icon: Heart,
-    title:  "Save Favourite Questions",
-    body:   "Like and save questions you want to revisit. Build your own personalised revision list.",
-    color:  "#EF4444",
-  },
-];
-
-function ForStudents() {
+/* ─── Section: ASCII + Content ──────────────────────────────── */
+function AsciiSection() {
   return (
-    <section className="max-w-6xl mx-auto px-4 py-20">
-      {/* Header */}
-      <div className="flex flex-col gap-2 mb-10">
-        <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
-          For Students
-        </span>
-        <h2 className="text-3xl font-bold text-[var(--foreground)]">
-          Everything you need to ace your exams.
-        </h2>
-        <p className="text-[15px] text-[var(--muted)] max-w-xl">
-          Structured practice that matches your exact curriculum — no
-          irrelevant content, no wasted time.
-        </p>
-      </div>
+    <section className="max-w-6xl mx-auto px-4 py-20 overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
 
-      {/* Feature grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {STUDENT_FEATURES.map(({ icon: Icon, title, body, color }) => (
-          <div
-            key={title}
-            className="glass rounded-2xl p-5 flex flex-col gap-3 hover:scale-[1.02] transition-smooth"
-          >
-            <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: `${color}18`, border: `1px solid ${color}28` }}
-            >
-              <Icon size={16} style={{ color }} />
-            </div>
-            <h3 className="text-[14px] font-semibold text-[var(--foreground)]">{title}</h3>
-            <p className="text-[13px] text-[var(--muted)] leading-relaxed">{body}</p>
-          </div>
-        ))}
-      </div>
+        {/* Left — binary ASCII art of the logo */}
+        <AsciiArt
+          src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
+          resolution={80}
+          charset="binary"
+          color="#2563EB"
+          inverted
+          animated={false}
+          objectFit="contain"
+          className="mx-auto w-full aspect-square rounded-xl bg-neutral-950"
+        />
 
-      {/* CTA */}
-      <div className="mt-8 flex items-center gap-4">
-        <Link
-          href="/practice"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold text-white"
-          style={{ background: "linear-gradient(to bottom, #3B82F6, #2563EB)" }}
-        >
-          <BookOpen size={13} />
-          Start Practising Free
-        </Link>
-        <span className="text-[12px] text-[var(--muted)]">No sign-up required to browse</span>
+        {/* Right — three vertical scrolling feature columns */}
+        <VerticalFeatureColumns />
+
       </div>
     </section>
   );
@@ -190,35 +135,55 @@ const EXAMS = [
 
 function ExamCoverage() {
   return (
-    <section
-      className="py-16"
-      style={{ background: "rgba(37,99,235,0.03)", borderTop: "1px solid var(--card-border)", borderBottom: "1px solid var(--card-border)" }}
-    >
-      <div className="max-w-6xl mx-auto px-4 flex flex-col items-center gap-8 text-center">
-        <div className="flex flex-col gap-2">
-          <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
+    <section className="py-20" style={{ background: "#000000" }}>
+      <div className="max-w-6xl mx-auto px-4 flex flex-col items-center gap-10 text-center">
+
+        {/* Heading with canvas-animated "Every exam." */}
+        <div className="flex flex-col gap-3">
+          <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-500">
             Exam Coverage
           </span>
-          <h2 className="text-3xl font-bold text-[var(--foreground)]">
-            One platform. Every exam.
+          <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white">
+            One platform.{" "}
+            <CanvasText
+              text="Every exam."
+              backgroundClassName="bg-blue-600 dark:bg-blue-700"
+              colors={[
+                "rgba(0,153,255,1)",
+                "rgba(0,153,255,0.9)",
+                "rgba(0,153,255,0.8)",
+                "rgba(0,153,255,0.7)",
+                "rgba(0,153,255,0.6)",
+                "rgba(0,153,255,0.5)",
+                "rgba(0,153,255,0.4)",
+                "rgba(0,153,255,0.3)",
+                "rgba(0,153,255,0.2)",
+                "rgba(0,153,255,0.1)",
+              ]}
+              lineGap={4}
+              animationDuration={20}
+              curveIntensity={55}
+            />
           </h2>
         </div>
 
+        {/* Exam tags */}
         <div className="flex flex-wrap justify-center gap-2.5">
           {EXAMS.map(({ label, sub }) => (
             <div
               key={label}
               className="flex flex-col items-center px-4 py-2.5 rounded-xl"
               style={{
-                background: "var(--card-bg)",
-                border: "1px solid var(--card-border)",
+                background: "rgba(255,255,255,0.05)",
+                border: "1px solid rgba(255,255,255,0.10)",
               }}
             >
-              <span className="text-[13px] font-semibold text-[var(--foreground)]">{label}</span>
-              <span className="text-[11px] text-[var(--muted)]">{sub}</span>
+              <span className="text-[13px] font-semibold text-white">{label}</span>
+              <span className="text-[11px]" style={{ color: "rgba(255,255,255,0.45)" }}>{sub}</span>
             </div>
           ))}
         </div>
+
       </div>
     </section>
   );
@@ -428,7 +393,7 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <ForStudents />
+      <AsciiSection />
       <ExamCoverage />
       <ForTeachers />
       <HowItWorks />

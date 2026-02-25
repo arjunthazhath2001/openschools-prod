@@ -248,7 +248,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
 
       {/* Header */}
       <div className="relative flex items-center justify-center px-4 py-2.5 border-b border-[var(--card-border)]">
-        <div className="flex items-center gap-1">
+        <Link href="/" className="flex items-center gap-1">
           <img
             src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
             alt="OpenSchools logo"
@@ -257,7 +257,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           <span className={`${inter.className} text-sm font-bold text-[var(--foreground)]`}>
             OpenSchools
           </span>
-        </div>
+        </Link>
         <div className="absolute right-3 flex items-center gap-1">
           {activeCount > 0 && (
             <button onClick={resetAll} className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer" title="Reset filters">
