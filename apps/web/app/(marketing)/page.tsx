@@ -1,17 +1,9 @@
 import Link from "next/link";
-import {
-  BookOpen,
-  Zap,
-  Users,
-  PenTool,
-  BarChart3,
-  ArrowRight,
-  CheckCircle,
-  GraduationCap,
-} from "lucide-react";
+import { Zap, ArrowRight, CheckCircle } from "lucide-react";
 import { AsciiArt } from "@/components/ui/ascii-art";
 import { CanvasText } from "@/components/ui/canvas-text";
 import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
+import TeacherCarousel from "./components/TeacherCarousel";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
 const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
@@ -140,10 +132,7 @@ function ExamCoverage() {
 
         {/* Heading with canvas-animated "Every exam." */}
         <div className="flex flex-col gap-3">
-          <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-500">
-            Exam Coverage
-          </span>
-          <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white">
+<h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-tight text-white">
             One platform.{" "}
             <CanvasText
               text="Every exam."
@@ -190,98 +179,58 @@ function ExamCoverage() {
 }
 
 /* ─── Section: For Teachers ─────────────────────────────────── */
-const TEACHER_FEATURES = [
-  {
-    icon: PenTool,
-    title: "Create & Upload Questions",
-    body:  "Write and submit practice questions for any subject, grade, or exam type. Your content reaches thousands of students.",
-  },
-  {
-    icon: BarChart3,
-    title: "Track Engagement",
-    body:  "See how many students are practising your questions, which ones they love, and where they struggle.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Build Your Reputation",
-    body:  "Get credited for every question. Build a profile that showcases your teaching expertise.",
-  },
-  {
-    icon: Users,
-    title: "Earn Rewards",
-    body:  "Quality contributions are rewarded. The more students benefit from your questions, the more you earn.",
-  },
-];
-
 function ForTeachers() {
   return (
-    <section className="max-w-6xl mx-auto px-4 py-20">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-        {/* Left: text */}
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <span className="text-[12px] font-semibold uppercase tracking-widest text-purple-400">
-              For Teachers
-            </span>
-            <h2 className="text-3xl font-bold text-[var(--foreground)]">
-              Share your knowledge.
-              <br />
-              Earn while you teach.
-            </h2>
-            <p className="text-[15px] text-[var(--muted)] leading-relaxed">
-              Join educators who are already creating high-quality practice
-              content and making a real difference for students across India.
-            </p>
+    <section className="py-20" style={{ background: "#030D1B" }}>
+      <div className="max-w-6xl mx-auto px-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
+
+          {/* Left: text */}
+          <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-3">
+              <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
+                For Teachers
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-bold leading-tight text-white">
+                Share your knowledge,
+                <br />
+                get featured, and earn.
+              </h2>
+            </div>
+
+            <ul className="flex flex-col gap-3">
+              {[
+                "Teach in your language of choice",
+                "Get featured and earn rewards based on student engagement",
+                "Get opportunities for personal home tutoring & online classes",
+                "Conduct last-minute doubt sessions with students of your choice",
+                "Help students across India prepare smarter",
+              ].map((item) => (
+                <li key={item} className="flex items-start gap-3">
+                  <CheckCircle size={15} className="text-blue-400 mt-0.5 shrink-0" />
+                  <span className="text-[14px]" style={{ color: "rgba(255,255,255,0.65)" }}>{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              href="/teach-earn"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[13px] font-semibold w-fit text-white"
+              style={{
+                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                boxShadow: "0 1px 0 rgba(255,255,255,0.25) inset, 0 -1px 0 rgba(0,0,0,0.2) inset, 0 4px 12px rgba(37,99,235,0.35)",
+              }}
+            >
+              Learn about Teach &amp; Earn
+              <ArrowRight size={13} />
+            </Link>
           </div>
 
-          <ul className="flex flex-col gap-2.5">
-            {[
-              "Submit questions for any board, grade, or exam",
-              "Get credited and build your teaching profile",
-              "Earn rewards based on student engagement",
-              "Help students across India prepare smarter",
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle size={15} className="text-purple-400 mt-0.5 shrink-0" />
-                <span className="text-[14px] text-[var(--muted)]">{item}</span>
-              </li>
-            ))}
-          </ul>
+          {/* Right: teacher journey carousel */}
+          <div className="overflow-hidden">
+            <TeacherCarousel />
+          </div>
 
-          <Link
-            href="/teach-earn"
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-[13px] font-semibold w-fit"
-            style={{
-              background: "rgba(139,92,246,0.10)",
-              border: "1px solid rgba(139,92,246,0.25)",
-              color: "#C4B5FD",
-            }}
-          >
-            Learn about Teach & Earn
-            <ArrowRight size={13} />
-          </Link>
-        </div>
-
-        {/* Right: feature cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {TEACHER_FEATURES.map(({ icon: Icon, title, body }) => (
-            <div
-              key={title}
-              className="glass rounded-2xl p-4 flex flex-col gap-2"
-            >
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{
-                  background: "rgba(139,92,246,0.12)",
-                  border: "1px solid rgba(139,92,246,0.2)",
-                }}
-              >
-                <Icon size={14} className="text-purple-400" />
-              </div>
-              <h3 className="text-[13px] font-semibold text-[var(--foreground)]">{title}</h3>
-              <p className="text-[12px] text-[var(--muted)] leading-relaxed">{body}</p>
-            </div>
-          ))}
         </div>
       </div>
     </section>

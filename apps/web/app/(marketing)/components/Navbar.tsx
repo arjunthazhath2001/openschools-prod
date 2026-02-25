@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import {
   Navbar,
   NavBody,
@@ -46,9 +46,7 @@ export default function MarketingNavbar() {
         <NavItems items={NAV_ITEMS} />
         <div className="relative z-20 flex items-center gap-2">
           <SignedOut>
-            <SignInButton mode="modal">
-              <NavbarButton as="button" variant="secondary">Sign In</NavbarButton>
-            </SignInButton>
+            <NavbarButton href="/sign-in" variant="secondary">Sign In</NavbarButton>
             <NavbarButton href="/practice" variant="gradient">Get Started</NavbarButton>
           </SignedOut>
           <SignedIn>
@@ -78,11 +76,13 @@ export default function MarketingNavbar() {
           ))}
           <div className="w-full pt-3 mt-1 border-t border-[var(--card-border)] flex gap-2">
             <SignedOut>
-              <SignInButton mode="modal">
-                <button className="flex-1 px-3 py-2 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] rounded-lg hover:bg-[var(--card-hover)] transition-smooth text-center">
-                  Sign In
-                </button>
-              </SignInButton>
+              <Link
+                href="/sign-in"
+                onClick={() => setMobileOpen(false)}
+                className="flex-1 px-3 py-2 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] rounded-lg hover:bg-[var(--card-hover)] transition-smooth text-center"
+              >
+                Sign In
+              </Link>
               <Link
                 href="/practice"
                 onClick={() => setMobileOpen(false)}
