@@ -13,7 +13,19 @@
       "Bash(PGPASSWORD=arjunomia \"/c/Program Files/PostgreSQL/18/bin/pg_dump.exe\":*)",
       "Bash(echo:*)",
       "Bash(PGPASSWORD='Anilkumartk111###' \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h db.euldiqnpkiuczvhjfjid.supabase.co -U postgres -d postgres -f \"C:\\\\Users\\\\arjun\\\\OneDrive\\\\Desktop\\\\openschools_dump.sql\")",
-      "Bash(pnpm --filter database exec prisma db pull:*)"
+      "Bash(pnpm --filter database exec prisma db pull:*)",
+      "Bash(pnpm --filter web exec tsc:*)",
+      "Bash(netstat:*)",
+      "Bash(pnpm dlx shadcn@latest add:*)",
+      "Bash(pnpm dlx prisma generate:*)",
+      "Bash(pnpm dlx prisma migrate:*)",
+      "Bash(DATABASE_URL=\"postgresql://postgres:Anilkumartk111%23%23%23@db.euldiqnpkiuczvhjfjid.supabase.co:5432/postgres?sslmode=require\" pnpm dlx prisma migrate deploy:*)",
+      "Bash(curl:*)",
+      "Bash(DATABASE_URL=\"postgresql://postgres.euldiqnpkiuczvhjfjid:Anilkumartk111%23%23%23@aws-0-ap-south-1.pooler.supabase.com:6543/postgres\" pnpm dlx prisma migrate deploy:*)",
+      "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_Kt74RnLEAmlT@ep-steep-art-ai7rkkr0-pooler.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" pnpm dlx prisma migrate deploy:*)",
+      "Bash(node migrate-neon.mjs:*)",
+      "Bash(node apply-lang-migration.mjs:*)",
+      "Bash(node:*)"
     ]
   }
 }

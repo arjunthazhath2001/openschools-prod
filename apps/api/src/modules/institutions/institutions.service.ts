@@ -84,51 +84,51 @@ export const institutionsService = {
   // ─── BULK UPLOAD (schools) ────────────────────────────────────────────────
 
   async bulkUploadSchools(
-    rows: Array<{ school: string; board_id: number; district_id: number }>
+    rows: Array<{ school: string; board: string; district: string }>
   ) {
     const stats: {
-      schools:       { inserted: number; skipped: number };
-      skippedRows:   number;
-      invalidIds:    Array<{ row: number; reason: string }>;
+      schools:     { inserted: number; skipped: number };
+      skippedRows: number;
+      errors:      Array<{ row: number; reason: string }>;
     } = {
       schools:     { inserted: 0, skipped: 0 },
       skippedRows: 0,
-      invalidIds:  [],
+      errors:      [],
     };
 
     for (let i = 0; i < rows.length; i++) {
-      const row        = rows[i]!;
-      const schoolName = row.school?.trim();
-      const boardId    = row.board_id;
-      const districtId = row.district_id;
+      const row          = rows[i]!;
+      const schoolName   = row.school?.trim();
+      const boardName    = row.board?.trim();
+      const districtName = row.district?.trim();
 
-      if (!schoolName || !boardId || !districtId) {
+      if (!schoolName || !boardName || !districtName) {
         stats.skippedRows++;
         continue;
       }
 
       const [board, district] = await Promise.all([
-        institutionsRepository.findBoardById(boardId),
-        institutionsRepository.findDistrictById(districtId),
+        institutionsRepository.findBoardByName(boardName),
+        institutionsRepository.findDistrictByName(districtName),
       ]);
 
       if (!board && !district) {
-        stats.invalidIds.push({ row: i + 1, reason: `board_id ${boardId} and district_id ${districtId} not found` });
+        stats.errors.push({ row: i + 1, reason: `Board "${boardName}" and district "${districtName}" not found` });
         stats.skippedRows++;
         continue;
       }
       if (!board) {
-        stats.invalidIds.push({ row: i + 1, reason: `board_id ${boardId} not found` });
+        stats.errors.push({ row: i + 1, reason: `Board "${boardName}" not found` });
         stats.skippedRows++;
         continue;
       }
       if (!district) {
-        stats.invalidIds.push({ row: i + 1, reason: `district_id ${districtId} not found` });
+        stats.errors.push({ row: i + 1, reason: `District "${districtName}" not found` });
         stats.skippedRows++;
         continue;
       }
 
-      const { created } = await institutionsRepository.findOrCreateSchool(schoolName, boardId, districtId);
+      const { created } = await institutionsRepository.findOrCreateSchool(schoolName, board.id, district.id);
       if (created) stats.schools.inserted++;
       else stats.schools.skipped++;
     }

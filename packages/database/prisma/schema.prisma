@@ -63,6 +63,23 @@ model DifficultyLevel {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// LANGUAGE / MEDIUM OF INSTRUCTION
+// ─────────────────────────────────────────────────────────────────────────────
+
+model Language {
+  id          Int     @id @default(autoincrement())
+  name        String  // "English", "Tamil"
+  native_name String  // "English", "தமிழ்"
+  code        String  @unique // ISO 639-1: "en", "ta"
+  is_active   Boolean @default(true)
+
+  student_profiles           StudentProfile[]
+  teacher_school_assignments TeacherSchoolAssignment[]
+
+  @@map("languages")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // 1. CORE GEOGRAPHY
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -119,6 +136,7 @@ model Institution {
 model Board {
   id        Int     @id @default(autoincrement())
   name      String
+  slug      String  @unique
   is_active Boolean @default(true)
 
   schools School[]
@@ -146,6 +164,7 @@ model School {
 model Grade {
   id        Int     @id @default(autoincrement())
   name      String
+  slug      String  @unique
   is_active Boolean @default(true)
 
   student_profiles StudentProfile[]
@@ -222,6 +241,7 @@ model CompetitiveExam {
 model Subject {
   id        Int     @id @default(autoincrement())
   name      String
+  slug      String  @unique
   is_active Boolean @default(true)
 
   syllabi Syllabus[]
@@ -505,14 +525,16 @@ model User {
 
 // One row per student — holds school + grade
 model StudentProfile {
-  id        Int @id @default(autoincrement())
-  user_id   Int @unique          // 1:1 with User
-  school_id Int
-  grade_id  Int
+  id                 Int  @id @default(autoincrement())
+  user_id            Int  @unique          // 1:1 with User
+  school_id          Int
+  grade_id           Int
+  medium_language_id Int?
 
-  user   User   @relation(fields: [user_id], references: [id])
-  school School @relation(fields: [school_id], references: [id])
-  grade  Grade  @relation(fields: [grade_id], references: [id])
+  user            User      @relation(fields: [user_id], references: [id])
+  school          School    @relation(fields: [school_id], references: [id])
+  grade           Grade     @relation(fields: [grade_id], references: [id])
+  medium_language Language? @relation(fields: [medium_language_id], references: [id])
 
   student_syllabi StudentSyllabus[]
 
@@ -521,12 +543,14 @@ model StudentProfile {
 
 // Teacher → School (many-to-many bridge)
 model TeacherSchoolAssignment {
-  id        Int @id @default(autoincrement())
-  user_id   Int
-  school_id Int
+  id                 Int  @id @default(autoincrement())
+  user_id            Int
+  school_id          Int
+  medium_language_id Int?
 
-  user   User   @relation(fields: [user_id], references: [id])
-  school School @relation(fields: [school_id], references: [id])
+  user            User      @relation(fields: [user_id], references: [id])
+  school          School    @relation(fields: [school_id], references: [id])
+  medium_language Language? @relation(fields: [medium_language_id], references: [id])
 
   teacher_syllabus_assignments TeacherSyllabusAssignment[]
 

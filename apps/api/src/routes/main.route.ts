@@ -10,6 +10,7 @@ import blogRoutes               from "../modules/blog/blog.routes.js";
 import questionGeneratorRoutes  from "../modules/question-generator/question-generator.routes.js";
 import practiceRoutes           from "../modules/practice/practice.routes.js";
 import authRoutes               from "../modules/auth/auth.routes.js";
+import languagesRoutes          from "../modules/languages/languages.routes.js";
 
 const router = Router();
 
@@ -24,5 +25,6 @@ router.use("/blog",               blogRoutes);
 router.use("/question-generator", questionGeneratorRoutes);
 router.use("/practice",           practiceRoutes);
 router.use("/auth",               authRoutes);
+router.use("/languages",          languagesRoutes);
 
 export const mainRouter = router;

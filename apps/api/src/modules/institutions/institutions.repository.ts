@@ -1,5 +1,8 @@
 import { prisma } from "@repo/database";
 
+const toSlug = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+
 export const institutionsRepository = {
   // ─── INSTITUTION ──────────────────────────────────────────────────────────────
 
@@ -19,7 +22,7 @@ export const institutionsRepository = {
   getActiveBoards: () =>
     prisma.board.findMany({ where: { is_active: true }, select: { id: true, name: true } }),
 
-  createBoard: (name: string) => prisma.board.create({ data: { name } }),
+  createBoard: (name: string) => prisma.board.create({ data: { name, slug: toSlug(name) } }),
 
   updateBoard: (id: number, data: any) => prisma.board.update({ where: { id }, data }),
 
@@ -30,7 +33,7 @@ export const institutionsRepository = {
   getActiveGrades: () =>
     prisma.grade.findMany({ where: { is_active: true }, select: { id: true, name: true } }),
 
-  createGrade: (name: string) => prisma.grade.create({ data: { name } }),
+  createGrade: (name: string) => prisma.grade.create({ data: { name, slug: toSlug(name) } }),
 
   updateGrade: (id: number, data: any) => prisma.grade.update({ where: { id }, data }),
 
@@ -70,9 +73,15 @@ export const institutionsRepository = {
 
   // ─── BULK UPLOAD helpers ──────────────────────────────────────────────────
 
-  findBoardById: (id: number) => prisma.board.findUnique({ where: { id } }),
+  findBoardById:   (id: number)   => prisma.board.findUnique({ where: { id } }),
+  findBoardByName: (name: string) => prisma.board.findFirst({
+    where: { name: { equals: name, mode: "insensitive" } },
+  }),
 
-  findDistrictById: (id: number) => prisma.district.findUnique({ where: { id } }),
+  findDistrictById:   (id: number)   => prisma.district.findUnique({ where: { id } }),
+  findDistrictByName: (name: string) => prisma.district.findFirst({
+    where: { name: { equals: name, mode: "insensitive" } },
+  }),
 
   findOrCreateSchool: async (name: string, board_id: number, district_id: number) => {
     const existing = await prisma.school.findFirst({ where: { name, board_id, district_id } });

@@ -40,10 +40,11 @@ export const authRepository = {
     }),
 
   completeStudentOnboarding: async (data: {
-    user_id:     number;
-    school_id:   number;
-    grade_id:    number;
-    subject_ids: number[];
+    user_id:             number;
+    school_id:           number;
+    grade_id:            number;
+    subject_ids:         number[];
+    medium_language_id?: number;
   }) => {
     // Find the school's board to look up matching syllabi
     const school = await prisma.school.findUnique({
@@ -65,10 +66,11 @@ export const authRepository = {
 
     return prisma.$transaction(async (tx) => {
       // Upsert StudentProfile
+      const mediumField = data.medium_language_id ? { medium_language_id: data.medium_language_id } : {};
       const profile = await tx.studentProfile.upsert({
         where:  { user_id: data.user_id },
-        update: { school_id: data.school_id, grade_id: data.grade_id },
-        create: { user_id: data.user_id, school_id: data.school_id, grade_id: data.grade_id },
+        update: { school_id: data.school_id, grade_id: data.grade_id, ...mediumField },
+        create: { user_id: data.user_id, school_id: data.school_id, grade_id: data.grade_id, ...mediumField },
       });
 
       // Replace StudentSyllabus entries
@@ -92,8 +94,9 @@ export const authRepository = {
   },
 
   completeTeacherOnboarding: async (data: {
-    user_id:              number;
+    user_id:               number;
     school_grade_subjects: { school_id: number; grade_id: number; subject_ids: number[] }[];
+    medium_language_id?:   number;
   }) => {
     return prisma.$transaction(async (tx) => {
       // Remove old assignments
@@ -140,7 +143,11 @@ export const authRepository = {
         }
 
         const assignment = await tx.teacherSchoolAssignment.create({
-          data: { user_id: data.user_id, school_id },
+          data: {
+            user_id:  data.user_id,
+            school_id,
+            ...(data.medium_language_id ? { medium_language_id: data.medium_language_id } : {}),
+          },
         });
 
         if (syllabi.length > 0) {

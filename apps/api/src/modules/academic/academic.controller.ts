@@ -106,6 +106,53 @@ export const academicController = {
     res.json(data);
   },
 
+  // ─── Public school browsing ────────────────────────────────────────────────
+  async getSchoolBoards(_req: Request, res: Response) {
+    try {
+      const data = await academicService.getPublicSchoolBoards();
+      res.json(data);
+    } catch (err: any) {
+      console.error("[academic/school/boards] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async getSchoolBoardGrades(req: Request, res: Response) {
+    try {
+      const { boardSlug } = req.params as { boardSlug: string };
+      const data = await academicService.getGradesForBoardSlug(boardSlug);
+      if (!data.length) { res.status(404).json({ message: "Board not found or has no grades" }); return; }
+      res.json(data);
+    } catch (err: any) {
+      console.error("[academic/school/boards/:boardSlug/grades] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async getSchoolBoardGradeSubjects(req: Request, res: Response) {
+    try {
+      const { boardSlug, gradeSlug } = req.params as { boardSlug: string; gradeSlug: string };
+      const data = await academicService.getSubjectsForBoardAndGradeSlug(boardSlug, gradeSlug);
+      if (!data.length) { res.status(404).json({ message: "No subjects found for this board and grade" }); return; }
+      res.json(data);
+    } catch (err: any) {
+      console.error("[academic/school/boards/:boardSlug/grades/:gradeSlug/subjects] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async getSchoolSubjectSyllabus(req: Request, res: Response) {
+    try {
+      const { boardSlug, gradeSlug, subjectSlug } = req.params as { boardSlug: string; gradeSlug: string; subjectSlug: string };
+      const data = await academicService.getSyllabusForBoardGradeSubject(boardSlug, gradeSlug, subjectSlug);
+      if (!data) { res.status(404).json({ message: "Syllabus not found" }); return; }
+      res.json(data);
+    } catch (err: any) {
+      console.error("[academic/school/boards/.../:subjectSlug] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   // ─── Syllabi ──────────────────────────────────────────────────────────────
   async getSyllabi(req: Request, res: Response) {
     const filters = syllabusQuerySchema.parse(req.query);

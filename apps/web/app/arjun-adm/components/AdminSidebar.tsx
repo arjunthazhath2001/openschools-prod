@@ -39,6 +39,7 @@ const NAV = [
       { label: "Higher Education",     href: "/arjun-adm/higher-education" },
       { label: "Competitive Exams",    href: "/arjun-adm/competitive-exams" },
       { label: "Academic Structure",   href: "/arjun-adm/academic-structure" },
+      { label: "Languages",            href: "/arjun-adm/languages" },
       { label: "Syllabi",              href: "/arjun-adm/syllabi" },
       { label: "Questions",            href: "/arjun-adm/questions" },
     ],

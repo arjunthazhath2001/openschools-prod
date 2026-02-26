@@ -26,6 +26,12 @@ router.patch("/master-marks/:id",          academicController.updateMark);
 // ─── Grades (public) ─────────────────────────────────────────────────────────
 router.get("/grades/public",               academicController.getPublicGrades);
 
+// ─── Public school browsing (no auth) ────────────────────────────────────────
+router.get("/school/boards",                                                     academicController.getSchoolBoards);
+router.get("/school/boards/:boardSlug/grades",                                   academicController.getSchoolBoardGrades);
+router.get("/school/boards/:boardSlug/grades/:gradeSlug/subjects",               academicController.getSchoolBoardGradeSubjects);
+router.get("/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug",  academicController.getSchoolSubjectSyllabus);
+
 // ─── Syllabi ─────────────────────────────────────────────────────────────────
 router.post("/syllabi/bulk-upload",        upload.single("file"), academicController.bulkUploadSyllabi);
 router.get("/syllabi",                     academicController.getSyllabi);

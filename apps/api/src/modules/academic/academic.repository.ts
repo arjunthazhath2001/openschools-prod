@@ -1,10 +1,13 @@
 import { prisma } from "@repo/database";
 
+const toSlug = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+
 export const academicRepository = {
   // ─── Subjects ────────────────────────────────────────────────────────────
   getSubjects:       () => prisma.subject.findMany({ orderBy: { name: "asc" } }),
   getActiveSubjects: () => prisma.subject.findMany({ where: { is_active: true }, orderBy: { name: "asc" } }),
-  createSubject:     (name: string) => prisma.subject.create({ data: { name } }),
+  createSubject:     (name: string) => prisma.subject.create({ data: { name, slug: toSlug(name) } }),
   updateSubject:     (id: number, data: any) => prisma.subject.update({ where: { id }, data }),
   findSubjectByName: (name: string) => prisma.subject.findFirst({ where: { name } }),
 
@@ -27,7 +30,82 @@ export const academicRepository = {
       orderBy: { id: "asc" },
     }),
 
-  // ─── Slug lookup helpers ─────────────────────────────────────────────────
+  // ─── Public school browsing ───────────────────────────────────────────────
+  getPublicSchoolBoards: () =>
+    prisma.board.findMany({
+      where: { is_active: true },
+      select: { slug: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+
+  getGradesForBoardSlug: (boardSlug: string) =>
+    prisma.grade.findMany({
+      where: {
+        is_active: true,
+        syllabi: { some: { board: { slug: boardSlug }, is_active: true } },
+      },
+      select: { slug: true, name: true },
+      orderBy: { id: "asc" },
+    }),
+
+  getSubjectsForBoardAndGradeSlug: (boardSlug: string, gradeSlug: string) =>
+    prisma.subject.findMany({
+      where: {
+        is_active: true,
+        syllabi: {
+          some: {
+            board: { slug: boardSlug },
+            grade: { slug: gradeSlug },
+            is_active: true,
+          },
+        },
+      },
+      select: { slug: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+
+  getSyllabusForBoardGradeSubject: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
+    prisma.syllabus.findFirst({
+      where: {
+        board:   { slug: boardSlug },
+        grade:   { slug: gradeSlug },
+        subject: { slug: subjectSlug },
+        is_active: true,
+      },
+      select: {
+        container_slug:   true,
+        title:            true,
+        meta_title:       true,
+        meta_description: true,
+        content:          true,
+        board:   { select: { name: true, slug: true } },
+        grade:   { select: { name: true, slug: true } },
+        subject: { select: { name: true, slug: true } },
+        units: {
+          where: { is_active: true },
+          orderBy: { id: "asc" },
+          select: {
+            id:   true,
+            name: true,
+            chapters: {
+              where: { is_active: true },
+              orderBy: { id: "asc" },
+              select: {
+                id:       true,
+                name:     true,
+                subtopics: {
+                  where: { is_active: true },
+                  orderBy: { id: "asc" },
+                  select: { id: true, name: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+
+  // ─── Slug lookup helpers (by ID) ─────────────────────────────────────────
   getInstitutionById:          (id: number) => prisma.institution.findUnique({ where: { id } }),
   getBoardById:                (id: number) => prisma.board.findUnique({ where: { id } }),
   getCountryById:              (id: number) => prisma.country.findUnique({ where: { id } }),
@@ -39,6 +117,19 @@ export const academicRepository = {
   getSemesterById:             (id: number) => prisma.semester.findUnique({ where: { id } }),
   getCompetitiveExamById:      (id: number) => prisma.competitiveExam.findUnique({ where: { id } }),
   getSubjectById:              (id: number) => prisma.subject.findUnique({ where: { id } }),
+
+  // ─── Name-based lookups (for bulk upload) ────────────────────────────────
+  findInstitutionByName:    (name: string) => prisma.institution.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findBoardByName:          (name: string) => prisma.board.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findCountryByName:        (name: string) => prisma.country.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findStateByName:          (name: string) => prisma.state.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findGradeByName:          (name: string) => prisma.grade.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findSubjectBySlug:        (slug: string) => prisma.subject.findUnique({ where: { slug } }),
+  findUniversityByName:     (name: string) => prisma.affiliatedUniversity.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findProgramByName:        (name: string) => prisma.program.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findSpecializationByName: (name: string) => prisma.specialization.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findSemesterByNumber:     (number: number) => prisma.semester.findFirst({ where: { number } }),
+  findCompetitiveExamByName:(name: string) => prisma.competitiveExam.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
 
   // ─── Syllabi ─────────────────────────────────────────────────────────────
   getSyllabi: (where: Record<string, unknown>) =>
@@ -76,7 +167,29 @@ export const academicRepository = {
       },
     }),
 
-  createSyllabus:     (data: any) => prisma.syllabus.create({ data }),
+  createSyllabus: (data: any) => {
+    const conn = (id: number | undefined | null) => id ? { connect: { id } } : undefined;
+    return prisma.syllabus.create({
+      data: {
+        institution:           { connect: { id: data.institution_id } },
+        country:               { connect: { id: data.country_id } },
+        subject:               { connect: { id: data.subject_id } },
+        state:                 conn(data.state_id),
+        board:                 conn(data.board_id),
+        affiliated_university: conn(data.affiliated_university_id),
+        program:               conn(data.program_id),
+        specialization:        conn(data.specialization_id),
+        semester:              conn(data.semester_id),
+        grade:                 conn(data.grade_id),
+        competitive_exam:      conn(data.competitive_exam_id),
+        container_slug:        data.container_slug,
+        title:                 data.title            ?? "",
+        meta_title:            data.meta_title       ?? "",
+        meta_description:      data.meta_description ?? "",
+        content:               data.content          ?? "",
+      },
+    });
+  },
   updateSyllabus:     (id: number, data: any) => prisma.syllabus.update({ where: { id }, data }),
   findSyllabusBySlug: (slug: string) => prisma.syllabus.findUnique({ where: { container_slug: slug } }),
 

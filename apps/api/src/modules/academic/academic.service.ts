@@ -156,6 +156,18 @@ export const academicService = {
 
   getPublicGrades: () => academicRepository.getActiveGrades(),
 
+  // ─── Public school browsing ─────────────────────────────────────────────
+  getPublicSchoolBoards: () => academicRepository.getPublicSchoolBoards(),
+
+  getGradesForBoardSlug: (boardSlug: string) =>
+    academicRepository.getGradesForBoardSlug(boardSlug),
+
+  getSubjectsForBoardAndGradeSlug: (boardSlug: string, gradeSlug: string) =>
+    academicRepository.getSubjectsForBoardAndGradeSlug(boardSlug, gradeSlug),
+
+  getSyllabusForBoardGradeSubject: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
+    academicRepository.getSyllabusForBoardGradeSubject(boardSlug, gradeSlug, subjectSlug),
+
   createSyllabus: async (data: any) => {
     const slug = await generateSlug(data);
     return academicRepository.createSyllabus({ ...data, container_slug: slug });
@@ -167,38 +179,100 @@ export const academicService = {
     return result;
   },
 
+  // ─── Syllabi bulk upload (names, not IDs) ──────────────────────────────────
+  // Required columns:  institution, country, subject
+  // Conditional:       board + grade (School) | university + program + semester (UG/PG) | competitive_exam (Competitive Exams)
+  // Optional columns:  state, specialization, title, meta_title, meta_description, content
   bulkUploadSyllabi: async (rows: any[]) => {
     const stats = { inserted: 0, skipped: 0, skippedRows: 0, errors: [] as string[] };
+
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!;
-      const institution_id = Number(row.institution_id);
-      const country_id     = Number(row.country_id);
-      const subject_id     = Number(row.subject_id);
-      const title          = String(row.title          ?? "").trim();
-      const meta_title     = String(row.meta_title     ?? "").trim();
-      const meta_description = String(row.meta_description ?? "").trim();
+      const s   = (k: string) => String(row[k] ?? "").trim();
+      const n   = (k: string) => { const v = s(k); return v ? Number(v) : null; };
 
-      if (!institution_id || !country_id || !subject_id || !title || !meta_title || !meta_description) {
+      const institutionName = s("institution");
+      const countryName     = s("country");
+      const subjectName     = s("subject");
+
+      if (!institutionName || !countryName || !subjectName) {
         stats.skippedRows++;
-        stats.errors.push(`Row ${i + 2}: missing required field(s)`);
+        stats.errors.push(`Row ${i + 2}: institution, country, and subject are required`);
         continue;
       }
 
-      const data: any = {
-        institution_id, country_id, subject_id,
-        title, meta_title, meta_description,
-        content: String(row.content ?? ""),
-      };
-      if (row.state_id)                 data.state_id                 = Number(row.state_id);
-      if (row.board_id)                 data.board_id                 = Number(row.board_id);
-      if (row.grade_id)                 data.grade_id                 = Number(row.grade_id);
-      if (row.affiliated_university_id) data.affiliated_university_id = Number(row.affiliated_university_id);
-      if (row.program_id)               data.program_id               = Number(row.program_id);
-      if (row.specialization_id)        data.specialization_id        = Number(row.specialization_id);
-      if (row.semester_id)              data.semester_id              = Number(row.semester_id);
-      if (row.competitive_exam_id)      data.competitive_exam_id      = Number(row.competitive_exam_id);
-
       try {
+        // ── Resolve required IDs ──
+        const [institution, country, subject] = await Promise.all([
+          academicRepository.findInstitutionByName(institutionName),
+          academicRepository.findCountryByName(countryName),
+          academicRepository.findSubjectByName(subjectName),
+        ]);
+        if (!institution) throw new Error(`Institution "${institutionName}" not found`);
+        if (!country)     throw new Error(`Country "${countryName}" not found`);
+        if (!subject)     throw new Error(`Subject "${subjectName}" not found`);
+
+        const data: any = {
+          institution_id: institution.id,
+          country_id:     country.id,
+          subject_id:     subject.id,
+          title:          s("title")            || null,
+          meta_title:     s("meta_title")       || null,
+          meta_description: s("meta_description") || null,
+          content:        s("content")          || null,
+        };
+
+        // ── Resolve optional IDs by name ──
+        const boardName     = s("board");
+        const gradeName     = s("grade");
+        const stateName     = s("state");
+        const univName      = s("affiliated_university");
+        const programName   = s("program");
+        const specName      = s("specialization");
+        const semNumber     = n("semester");
+        const examName      = s("competitive_exam");
+
+        if (boardName) {
+          const board = await academicRepository.findBoardByName(boardName);
+          if (!board) throw new Error(`Board "${boardName}" not found`);
+          data.board_id = board.id;
+        }
+        if (gradeName) {
+          const grade = await academicRepository.findGradeByName(gradeName);
+          if (!grade) throw new Error(`Grade "${gradeName}" not found`);
+          data.grade_id = grade.id;
+        }
+        if (stateName) {
+          const state = await academicRepository.findStateByName(stateName);
+          if (!state) throw new Error(`State "${stateName}" not found`);
+          data.state_id = state.id;
+        }
+        if (univName) {
+          const univ = await academicRepository.findUniversityByName(univName);
+          if (!univ) throw new Error(`University "${univName}" not found`);
+          data.affiliated_university_id = univ.id;
+        }
+        if (programName) {
+          const prog = await academicRepository.findProgramByName(programName);
+          if (!prog) throw new Error(`Program "${programName}" not found`);
+          data.program_id = prog.id;
+        }
+        if (specName) {
+          const spec = await academicRepository.findSpecializationByName(specName);
+          if (!spec) throw new Error(`Specialization "${specName}" not found`);
+          data.specialization_id = spec.id;
+        }
+        if (semNumber !== null) {
+          const sem = await academicRepository.findSemesterByNumber(semNumber);
+          if (!sem) throw new Error(`Semester ${semNumber} not found`);
+          data.semester_id = sem.id;
+        }
+        if (examName) {
+          const exam = await academicRepository.findCompetitiveExamByName(examName);
+          if (!exam) throw new Error(`Competitive exam "${examName}" not found`);
+          data.competitive_exam_id = exam.id;
+        }
+
         const slug = await generateSlug(data);
         const existing = await academicRepository.findSyllabusBySlug(slug);
         if (existing) { stats.skipped++; continue; }

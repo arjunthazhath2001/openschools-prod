@@ -183,6 +183,9 @@ export default function AcademicStructurePage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  // Subject search
+  const [subjectSearch, setSubjectSearch] = useState("");
+
   // Add forms
   const [newSubject,    setNewSubject]    = useState("");
   const [addingSubject, setAddingSubject] = useState(false);
@@ -381,12 +384,22 @@ export default function AcademicStructurePage() {
       {/* ── Subjects tab ── */}
       {tab === "subjects" && (
         <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex-1 min-h-0">
+          <div className="px-3 pt-3 pb-2 border-b border-gray-800 flex-shrink-0">
+            <input
+              value={subjectSearch}
+              onChange={(e) => setSubjectSearch(e.target.value)}
+              placeholder="Search subjects..."
+              className={`${inputCls} w-full`}
+            />
+          </div>
           <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
             {loadingSub ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
             ) : subjects.length === 0 ? (
               <li className="flex items-center justify-center h-20 text-xs text-gray-600">No subjects yet.</li>
-            ) : subjects.map((x) => (
+            ) : subjects.filter((x) => x.name.toLowerCase().includes(subjectSearch.toLowerCase())).length === 0 ? (
+              <li className="flex items-center justify-center h-20 text-xs text-gray-600">No results for "{subjectSearch}"</li>
+            ) : subjects.filter((x) => x.name.toLowerCase().includes(subjectSearch.toLowerCase())).map((x) => (
               <SubjectRow key={x.id} item={x}
                 editingId={editingId} editValue={editValue} savingEdit={savingEdit} togglingId={togglingId}
                 onEditStart={(k, n) => { setEditingId(k); setEditValue(n); }}

@@ -149,9 +149,9 @@ export const institutionsController = {
           normalized[key.toLowerCase().trim()] = String(row[key] ?? "").trim();
         }
         return {
-          school:      normalized["school"]      ?? "",
-          board_id:    Number(normalized["board_id"]    ?? 0),
-          district_id: Number(normalized["district_id"] ?? 0),
+          school:   normalized["school"]   ?? "",
+          board:    normalized["board"]    ?? "",
+          district: normalized["district"] ?? "",
         };
       });
 

@@ -92,6 +92,16 @@ body {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* ── Background ripple grid animation ── */
+@keyframes cell-ripple {
+  0%   { opacity: 0.4; background-color: transparent; }
+  40%  { opacity: 1;   background-color: rgba(37, 99, 235, 0.25); }
+  100% { opacity: 0.4; background-color: transparent; }
+}
+.animate-cell-ripple {
+  animation: cell-ripple var(--duration, 300ms) var(--delay, 0ms) ease-out both;
+}
+
 /* ── Page fade-in ── */
 @keyframes page-fade-in {
   from { opacity: 0; }

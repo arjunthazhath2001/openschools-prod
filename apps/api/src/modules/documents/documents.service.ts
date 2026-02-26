@@ -64,7 +64,7 @@ export const documentsService = {
     if (!apiKey) throw new Error("SUPERMEMORY_API_KEY is not configured");
 
     const form = new FormData();
-    form.append("file", new Blob([buffer], { type: mimeType }), filename);
+    form.append("file", new Blob([buffer as BlobPart], { type: mimeType }), filename);
     form.append("containerTags", containerTag);
 
     const res = await fetch(`${SUPERMEMORY_BASE}/documents/file`, {

@@ -18,7 +18,7 @@ export const authController = {
   },
 
   async onboarding(req: Request, res: Response) {
-    const { user_id, role, school_id, grade_id, subject_ids, school_grade_subjects } = req.body ?? {};
+    const { user_id, role, medium_language_id, school_id, grade_id, subject_ids, school_grade_subjects } = req.body ?? {};
     if (!user_id || !role || !["STUDENT", "TEACHER"].includes(role)) {
       res.status(400).json({ error: "user_id and role (STUDENT|TEACHER) are required" });
       return;
@@ -35,6 +35,7 @@ export const authController = {
       const result = await authService.completeOnboarding({
         user_id:               Number(user_id),
         role,
+        medium_language_id:    medium_language_id ? Number(medium_language_id) : undefined,
         school_id:             school_id ? Number(school_id) : undefined,
         grade_id:              grade_id  ? Number(grade_id)  : undefined,
         subject_ids:           Array.isArray(subject_ids) ? subject_ids.map(Number) : undefined,

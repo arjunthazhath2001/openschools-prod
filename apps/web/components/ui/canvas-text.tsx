@@ -14,6 +14,15 @@ interface CanvasTextProps {
   overlay?: boolean;
 }
 
+const DEFAULT_COLORS = [
+  "rgba(37,99,235,1)",
+  "rgba(59,130,246,1)",
+  "rgba(96,165,250,1)",
+  "rgba(37,99,235,0.8)",
+  "rgba(59,130,246,0.7)",
+  "rgba(96,165,250,0.5)",
+];
+
 function resolveColor(color: string): string {
   if (color.startsWith("var(")) {
     const varName = color.slice(4, -1).trim();
@@ -29,14 +38,7 @@ export function CanvasText({
   text,
   className = "",
   backgroundClassName = "bg-black",
-  colors = [
-    "rgba(37,99,235,1)",
-    "rgba(59,130,246,1)",
-    "rgba(96,165,250,1)",
-    "rgba(37,99,235,0.8)",
-    "rgba(59,130,246,0.7)",
-    "rgba(96,165,250,0.5)",
-  ],
+  colors = DEFAULT_COLORS,
   animationDuration = 20,
   lineWidth = 1.5,
   lineGap = 4,
