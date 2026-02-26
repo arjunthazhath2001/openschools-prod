@@ -101,7 +101,7 @@ export default function TeacherCarousel() {
       <div
         ref={scrollRef}
         onScroll={checkScroll}
-        className="comet-scroll flex gap-3 overflow-x-auto pb-2"
+        className="comet-scroll flex gap-3 overflow-x-auto py-6 px-1"
         style={{ scrollbarWidth: "none" }}
       >
         {SLIDES.map((s) => (

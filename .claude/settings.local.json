@@ -9,7 +9,11 @@
       "Bash(ls:*)",
       "Bash(pnpm --filter web add:*)",
       "Bash(npx prisma db push:*)",
-      "Bash(npx prisma generate:*)"
+      "Bash(npx prisma generate:*)",
+      "Bash(PGPASSWORD=arjunomia \"/c/Program Files/PostgreSQL/18/bin/pg_dump.exe\":*)",
+      "Bash(echo:*)",
+      "Bash(PGPASSWORD='Anilkumartk111###' \"/c/Program Files/PostgreSQL/18/bin/psql.exe\" -h db.euldiqnpkiuczvhjfjid.supabase.co -U postgres -d postgres -f \"C:\\\\Users\\\\arjun\\\\OneDrive\\\\Desktop\\\\openschools_dump.sql\")",
+      "Bash(pnpm --filter database exec prisma db pull:*)"
     ]
   }
 }

@@ -31,7 +31,7 @@ export const Navbar = ({ children, className }: NavbarProps) => {
   return (
     <motion.div
       ref={ref}
-      className={cn("sticky inset-x-0 top-0 z-50 w-full", className)}
+      className={cn("fixed inset-x-0 top-0 z-50 w-full", className)}
     >
       {React.Children.map(children, (child) =>
         React.isValidElement(child)
@@ -89,7 +89,7 @@ export const NavItems = ({ items, className, onItemClick }: NavItemsProps) => {
           href={item.link}
           onMouseEnter={() => setHovered(idx)}
           onClick={onItemClick}
-          className="relative px-3 py-1.5 text-[13px] text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth whitespace-nowrap"
+          className="relative px-3 py-1.5 text-[13px] text-white/80 hover:text-white transition-smooth whitespace-nowrap"
         >
           {hovered === idx && (
             <motion.div

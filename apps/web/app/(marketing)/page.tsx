@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Zap, ArrowRight, CheckCircle } from "lucide-react";
+import { ArrowRight, CheckCircle } from "lucide-react";
 import { AsciiArt } from "@/components/ui/ascii-art";
 import { CanvasText } from "@/components/ui/canvas-text";
 import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
 import TeacherCarousel from "./components/TeacherCarousel";
+import { ContainerScroll } from "@/components/ui/container-scroll-animation";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
 const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
@@ -181,7 +182,7 @@ function ExamCoverage() {
 /* ─── Section: For Teachers ─────────────────────────────────── */
 function ForTeachers() {
   return (
-    <section className="py-20" style={{ background: "#030D1B" }}>
+    <section className="py-20" style={{ background: "#000000" }}>
       <div className="max-w-6xl mx-auto px-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
 
@@ -227,7 +228,7 @@ function ForTeachers() {
           </div>
 
           {/* Right: teacher journey carousel */}
-          <div className="overflow-hidden">
+          <div>
             <TeacherCarousel />
           </div>
 
@@ -238,102 +239,71 @@ function ForTeachers() {
 }
 
 /* ─── Section: How It Works ─────────────────────────────────── */
-function HowItWorks() {
-  const steps = [
-    {
-      n: "01",
-      title: "Choose your exam",
-      body:  "Pick your board, grade, subject, and chapter — or jump straight to a competitive exam like JEE or NEET.",
-    },
-    {
-      n: "02",
-      title: "Practice questions",
-      body:  "Work through curated questions with full details: marks, difficulty, type, and chapter tagging.",
-    },
-    {
-      n: "03",
-      title: "Track & improve",
-      body:  "Save favourites, climb the leaderboard, and build a consistent practice habit that actually works.",
-    },
-  ];
+/* ─── Section: Product Demo ─────────────────────────────────── */
+/* Replace PRODUCT_SCREENSHOT with your real screenshot URL     */
+const PRODUCT_SCREENSHOT = "https://i.ibb.co/s9RwvNtW/hjj.png";
 
+function ProductDemo() {
   return (
-    <section id="how-it-works" className="py-20" style={{ borderTop: "1px solid var(--card-border)" }}>
-      <div className="max-w-4xl mx-auto px-4 flex flex-col items-center gap-10 text-center">
-        <div className="flex flex-col gap-2">
+    <ContainerScroll
+      titleComponent={
+        <div className="flex flex-col items-center gap-4 mb-10">
           <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
-            How It Works
+            See It In Action
           </span>
-          <h2 className="text-3xl font-bold text-[var(--foreground)]">
-            Simple. Focused. Effective.
+          <h2 className="text-4xl sm:text-5xl font-bold text-white leading-tight">
+            Practice the way{" "}
+            <CanvasText
+              text="toppers do."
+              backgroundClassName="bg-blue-600 dark:bg-blue-700"
+              colors={[
+                "rgba(0,153,255,1)",
+                "rgba(0,153,255,0.9)",
+                "rgba(0,153,255,0.8)",
+                "rgba(0,153,255,0.7)",
+                "rgba(0,153,255,0.6)",
+                "rgba(0,153,255,0.5)",
+                "rgba(0,153,255,0.4)",
+                "rgba(0,153,255,0.3)",
+                "rgba(0,153,255,0.2)",
+                "rgba(0,153,255,0.1)",
+              ]}
+              lineGap={4}
+              animationDuration={20}
+              curveIntensity={55}
+            />
           </h2>
+          <Link
+            href="/practice"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-semibold text-white mt-2"
+            style={{
+              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+              boxShadow: "0 0 24px rgba(37,99,235,0.4)",
+            }}
+          >
+            Start for free
+            <ArrowRight size={14} />
+          </Link>
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 w-full">
-          {steps.map(({ n, title, body }) => (
-            <div
-              key={n}
-              className="glass rounded-2xl p-6 flex flex-col gap-3 text-left"
-            >
-              <span
-                className="text-[11px] font-bold tabular-nums"
-                style={{ color: "#3B82F6" }}
-              >
-                {n}
-              </span>
-              <h3 className="text-[15px] font-semibold text-[var(--foreground)]">{title}</h3>
-              <p className="text-[13px] text-[var(--muted)] leading-relaxed">{body}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ─── Section: Final CTA ────────────────────────────────────── */
-function FinalCTA() {
-  return (
-    <section className="max-w-6xl mx-auto px-4 py-20">
-      <div
-        className="relative overflow-hidden rounded-3xl px-8 py-14 flex flex-col items-center text-center gap-5"
-        style={{
-          background: "linear-gradient(135deg, rgba(37,99,235,0.15) 0%, rgba(37,99,235,0.05) 100%)",
-          border: "1px solid rgba(37,99,235,0.2)",
-        }}
-      >
-        {/* Background glow */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle, rgba(37,99,235,0.12) 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-            maskImage: "radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%)",
-            WebkitMaskImage: "radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%)",
-          }}
+      }
+    >
+      {PRODUCT_SCREENSHOT ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={PRODUCT_SCREENSHOT}
+          alt="OpenSchools product screenshot"
+          className="w-full h-full object-cover object-top"
         />
-
-        <h2 className="relative text-4xl font-bold text-[var(--foreground)]">
-          Ready to practise smarter?
-        </h2>
-        <p className="relative text-[16px] text-[var(--muted)] max-w-md">
-          Join students across India who are already using OpenSchools to
-          prepare better — for free.
-        </p>
-        <Link
-          href="/practice"
-          className="relative inline-flex items-center gap-2 px-6 py-3 rounded-xl text-[14px] font-semibold text-white mt-2"
-          style={{
-            background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-            boxShadow: "0 0 28px rgba(37,99,235,0.4)",
-          }}
-        >
-          <Zap size={14} fill="white" />
-          Get Started — It&apos;s Free
-        </Link>
-      </div>
-    </section>
+      ) : (
+        /* Placeholder until screenshot is provided */
+        <div className="w-full h-full flex items-center justify-center rounded-2xl"
+          style={{ background: "#111" }}>
+          <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.15)" }}>
+            — screenshot goes here —
+          </p>
+        </div>
+      )}
+    </ContainerScroll>
   );
 }
 
@@ -345,8 +315,7 @@ export default function HomePage() {
       <AsciiSection />
       <ExamCoverage />
       <ForTeachers />
-      <HowItWorks />
-      <FinalCTA />
+      <ProductDemo />
     </>
   );
 }
