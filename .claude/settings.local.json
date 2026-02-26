@@ -25,7 +25,14 @@
       "Bash(DATABASE_URL=\"postgresql://neondb_owner:npg_Kt74RnLEAmlT@ep-steep-art-ai7rkkr0-pooler.c-4.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require\" pnpm dlx prisma migrate deploy:*)",
       "Bash(node migrate-neon.mjs:*)",
       "Bash(node apply-lang-migration.mjs:*)",
-      "Bash(node:*)"
+      "Bash(node:*)",
+      "Bash(__NEW_LINE_250865bd7f1a5b10__ cat)",
+      "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(marketing\\)/teach-earn/page.tsx\":*)",
+      "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(marketing\\)/what-we-do/page.tsx\":*)",
+      "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(marketing\\)/blog/[slug]/page.tsx\":*)",
+      "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(public\\)/login/page.tsx\":*)",
+      "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/onboarding/page.tsx\":*)",
+      "Bash(__NEW_LINE_250865bd7f1a5b10__ echo \"Done\")"
     ]
   }
 }
