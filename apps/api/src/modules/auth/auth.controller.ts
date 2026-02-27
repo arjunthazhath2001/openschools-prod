@@ -2,6 +2,23 @@ import type { Request, Response } from "express";
 import { authService } from "./auth.service.js";
 
 export const authController = {
+  async listUsers(_req: Request, res: Response) {
+    const users = await authService.listUsers();
+    res.json(users);
+  },
+
+  async updateUser(req: Request, res: Response) {
+    const id = Number(req.params["id"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid user id" }); return; }
+    const { role, name } = req.body ?? {};
+    const validRoles = ["STUDENT", "TEACHER", "ADMIN"];
+    if (role !== undefined && !validRoles.includes(role)) {
+      res.status(400).json({ error: "Invalid role" }); return;
+    }
+    const updated = await authService.updateUser(id, { role, name });
+    res.json(updated);
+  },
+
   async sync(req: Request, res: Response) {
     const { clerk_user_id, name, email } = req.body ?? {};
     if (!clerk_user_id || !email) {

@@ -33,6 +33,20 @@ export const authRepository = {
       select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
     }),
 
+  listUsers: () =>
+    prisma.user.findMany({
+      orderBy: { id: "desc" },
+      select: { id: true, name: true, email: true, username: true, role: true, created_at: true },
+      take: 200,
+    }),
+
+  updateUser: (id: number, data: { role?: string; name?: string }) =>
+    prisma.user.update({
+      where:  { id },
+      data,
+      select: { id: true, name: true, email: true, username: true, role: true, created_at: true },
+    }),
+
   getUserById: (id: number) =>
     prisma.user.findUnique({
       where:  { id },
