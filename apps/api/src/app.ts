@@ -1,6 +1,11 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import { mainRouter } from "./routes/main.route.js";
+import {
+  generalLimiter,
+  authLimiter,
+  questionGeneratorLimiter,
+} from "./middleware/rate-limit.js";
 
 const app = express();
 
@@ -21,6 +26,11 @@ const corsOptions: cors.CorsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.json());
+
+// Rate limiting — applied before any route handlers
+app.use(generalLimiter);
+app.use("/auth", authLimiter);
+app.use("/question-generator", questionGeneratorLimiter);
 
 app.use("/", mainRouter);
 
