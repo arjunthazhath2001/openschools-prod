@@ -19,7 +19,6 @@ const corsOptions: cors.CorsOptions = {
   credentials: true,
 };
 
-app.options("*", cors(corsOptions)); // handle preflight before everything
 app.use(cors(corsOptions));
 app.use(express.json());
 
