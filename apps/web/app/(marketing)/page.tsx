@@ -323,9 +323,9 @@ export default function HomePage() {
   return (
     <>
       <Hero />
-      <AsciiSection />
-      <ExamCoverage />
       <PricingSection />
+      <ExamCoverage />
+      <AsciiSection />
       <ForTeachers />
       <ProductDemo />
     </>
