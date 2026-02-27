@@ -49,7 +49,10 @@ export const authRepository = {
   updateUser: (id: number, data: { role?: string; name?: string }) =>
     prisma.user.update({
       where:  { id },
-      data,
+      data:   {
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.role !== undefined ? { role: data.role as "STUDENT" | "TEACHER" | "ADMIN" } : {}),
+      },
       select: { id: true, name: true, email: true, username: true, role: true },
     }),
 
