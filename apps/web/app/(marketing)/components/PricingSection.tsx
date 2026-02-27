@@ -5,27 +5,27 @@ import { StarsBackground } from "@/components/ui/stars-background";
 type QBItem = { name: string; subject: string; price: string; img: string };
 
 const QB_COLUMN_1: QBItem[] = [
-  { name: "Arihant",       subject: "Mathematics",   price: "₹399", img: "https://i.ibb.co/pBxgD2z9/81-Ny-Ypj-D-KL-AC-UF1000-1000-QL80.jpg" },
-  { name: "Oswaal",        subject: "Physics",        price: "₹449", img: "" },
-  { name: "S Chand",       subject: "Chemistry",      price: "₹349", img: "" },
-  { name: "MTG",           subject: "Biology",        price: "₹499", img: "" },
-  { name: "Full Marks",    subject: "English",        price: "₹299", img: "" },
+  { name: "Book 1",  subject: "", price: "", img: "https://i.ibb.co/pBxgD2z9/81-Ny-Ypj-D-KL-AC-UF1000-1000-QL80.jpg" },
+  { name: "Book 2",  subject: "", price: "", img: "https://i.ibb.co/Kxrzv95D/71-Xm6-AWn59-L.jpg" },
+  { name: "Book 3",  subject: "", price: "", img: "https://i.ibb.co/6JWJJfyC/71dk-IU1-AGWL-AC-UF1000-1000-QL80.jpg" },
+  { name: "Book 4",  subject: "", price: "", img: "https://i.ibb.co/cK8RsnH9/Untitled-3-4.jpg" },
+  { name: "Book 5",  subject: "", price: "", img: "https://i.ibb.co/YBXHy4sM/drishti-upsc-civil-services-examination-previous-years-994178-s.jpg" },
 ];
 
 const QB_COLUMN_2: QBItem[] = [
-  { name: "Oswaal",        subject: "Social Science", price: "₹425", img: "" },
-  { name: "Arihant",       subject: "Physics",        price: "₹375", img: "" },
-  { name: "MTG",           subject: "Mathematics",    price: "₹550", img: "" },
-  { name: "S Chand",       subject: "Biology",        price: "₹320", img: "" },
-  { name: "Lakhmir Singh", subject: "Chemistry",      price: "₹480", img: "" },
+  { name: "Book 6",  subject: "", price: "", img: "https://i.ibb.co/PGrKVJm8/2021-ncert-ques-bank-maths-9789355550361-scaled.jpg" },
+  { name: "Book 7",  subject: "", price: "", img: "https://i.ibb.co/kVGvPM6W/1-Title-Front-c5287768-76f5-4262-a82a-371a429858c5-1024x.webp" },
+  { name: "Book 8",  subject: "", price: "", img: "https://i.ibb.co/1JrBqsdd/81nwqv-TZt-L-SL1500.webp" },
+  { name: "Book 9",  subject: "", price: "", img: "https://i.ibb.co/60p5XbRg/71-Ct5-KJIua-L-AC-UL900-SR615-900.jpg" },
+  { name: "Book 10", subject: "", price: "", img: "https://i.ibb.co/nVYkjpG/errorless-45-previous-years-iit-jee-advanced-1978-2022-jee-main-2013-2022-mathematics-chapterwise-to.webp" },
 ];
 
 const QB_COLUMN_3: QBItem[] = [
-  { name: "Full Marks",    subject: "Mathematics",    price: "₹350", img: "" },
-  { name: "R D Sharma",    subject: "Mathematics",    price: "₹599", img: "" },
-  { name: "Arihant",       subject: "Chemistry",      price: "₹425", img: "" },
-  { name: "Oswaal",        subject: "Biology",        price: "₹399", img: "" },
-  { name: "MTG",           subject: "Physics",        price: "₹475", img: "" },
+  { name: "Book 11", subject: "", price: "", img: "https://i.ibb.co/Kxrzv95D/71-Xm6-AWn59-L.jpg" },
+  { name: "Book 12", subject: "", price: "", img: "https://i.ibb.co/cK8RsnH9/Untitled-3-4.jpg" },
+  { name: "Book 13", subject: "", price: "", img: "https://i.ibb.co/PGrKVJm8/2021-ncert-ques-bank-maths-9789355550361-scaled.jpg" },
+  { name: "Book 14", subject: "", price: "", img: "https://i.ibb.co/1JrBqsdd/81nwqv-TZt-L-SL1500.webp" },
+  { name: "Book 15", subject: "", price: "", img: "https://i.ibb.co/nVYkjpG/errorless-45-previous-years-iit-jee-advanced-1978-2022-jee-main-2013-2022-mathematics-chapterwise-to.webp" },
 ];
 
 function QBCard({ name, img }: Pick<QBItem, "name" | "img">) {
