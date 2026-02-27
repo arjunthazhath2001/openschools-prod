@@ -19,6 +19,7 @@ interface ShootingStarsProps {
   maxDelay?: number;
   starColor?: string;
   trailColor?: string;
+  count?: number;
   className?: string;
 }
 
@@ -34,6 +35,7 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
   maxDelay = 4200,
   starColor = "#9E00FF",
   trailColor = "#2EB9DF",
+  count = 20,
   className = "",
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -147,11 +149,11 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
       frameRef.current = requestAnimationFrame(moveStars);
     };
 
-    starsRef.current = Array.from({ length: 20 }, createStar);
+    starsRef.current = Array.from({ length: count }, createStar);
     frameRef.current = requestAnimationFrame(moveStars);
 
     return () => cancelAnimationFrame(frameRef.current);
-  }, [minSpeed, maxSpeed, minDelay, maxDelay, starColor, trailColor]);
+  }, [minSpeed, maxSpeed, minDelay, maxDelay, starColor, trailColor, count]);
 
   return (
     <svg
