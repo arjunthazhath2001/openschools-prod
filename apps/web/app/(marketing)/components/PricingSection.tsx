@@ -21,7 +21,7 @@ const QB_COLUMN_2: QBItem[] = [
 ];
 
 const QB_COLUMN_3: QBItem[] = [
-  { name: "Book 11", subject: "", price: "", img: "https://i.ibb.co/Kxrzv95D/71-Xm6-AWn59-L.jpg" },
+  { name: "Book 11", subject: "", price: "", img: "https://i.ibb.co/Q71PB0Jp/images.jpg" },
   { name: "Book 12", subject: "", price: "", img: "https://i.ibb.co/cK8RsnH9/Untitled-3-4.jpg" },
   { name: "Book 13", subject: "", price: "", img: "https://i.ibb.co/PGrKVJm8/2021-ncert-ques-bank-maths-9789355550361-scaled.jpg" },
   { name: "Book 14", subject: "", price: "", img: "https://i.ibb.co/1JrBqsdd/81nwqv-TZt-L-SL1500.webp" },
