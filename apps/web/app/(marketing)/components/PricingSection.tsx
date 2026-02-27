@@ -34,6 +34,8 @@ function QBCard({ name, img }: Pick<QBItem, "name" | "img">) {
     <img
       src={img}
       alt={name}
+      loading="eager"
+      fetchPriority="high"
       className="w-full h-44 object-cover object-top rounded-2xl mb-3 shrink-0"
       style={{ boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}
     />

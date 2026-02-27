@@ -12,6 +12,9 @@ export const metadata: Metadata = {
 export default function MarketingLayout({ children }: { children: ReactNode }) {
   return (
     <>
+      {/* Warm up the connection to the image CDN before any image requests */}
+      <link rel="preconnect" href="https://i.ibb.co" />
+      <link rel="dns-prefetch" href="https://i.ibb.co" />
       <Navbar />
       <main>{children}</main>
       <Footer />
