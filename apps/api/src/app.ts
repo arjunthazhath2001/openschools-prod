@@ -4,7 +4,23 @@ import { mainRouter } from "./routes/main.route.js";
 
 const app = express();
 
-app.use(cors());
+const corsOptions: cors.CorsOptions = {
+  origin: (origin, callback) => {
+    const allowed = [
+      "http://localhost:3002",
+      "https://openschools.space",
+      "https://www.openschools.space",
+    ];
+    if (!origin || allowed.includes(origin)) callback(null, true);
+    else callback(new Error(`CORS: origin ${origin} not allowed`));
+  },
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+  credentials: true,
+};
+
+app.options("*", cors(corsOptions)); // handle preflight before everything
+app.use(cors(corsOptions));
 app.use(express.json());
 
 app.use("/", mainRouter);

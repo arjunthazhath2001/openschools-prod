@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 
-const API       = "http://localhost:5000";
+const API       = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const inputCls  = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
 const selectCls = `${inputCls} cursor-pointer`;
 
