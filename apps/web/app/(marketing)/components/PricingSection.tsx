@@ -22,9 +22,9 @@ const QB_COLUMN_2: QBItem[] = [
 
 const QB_COLUMN_3: QBItem[] = [
   { name: "Book 11", subject: "", price: "", img: "https://i.ibb.co/Q71PB0Jp/images.jpg" },
-  { name: "Book 12", subject: "", price: "", img: "https://i.ibb.co/cK8RsnH9/Untitled-3-4.jpg" },
-  { name: "Book 13", subject: "", price: "", img: "https://i.ibb.co/PGrKVJm8/2021-ncert-ques-bank-maths-9789355550361-scaled.jpg" },
-  { name: "Book 14", subject: "", price: "", img: "https://i.ibb.co/1JrBqsdd/81nwqv-TZt-L-SL1500.webp" },
+  { name: "Book 12", subject: "", price: "", img: "https://i.ibb.co/vxzt0DXS/Psychology-Question-Bank-Cover.webp" },
+  { name: "Book 13", subject: "", price: "", img: "https://i.ibb.co/rRTLDC5G/9789360231101-question-bank-maths-cl-12.webp" },
+  { name: "Book 14", subject: "", price: "", img: "https://i.ibb.co/My2c8927/2867-5343.jpg" },
   { name: "Book 15", subject: "", price: "", img: "https://i.ibb.co/nVYkjpG/errorless-45-previous-years-iit-jee-advanced-1978-2022-jee-main-2013-2022-mathematics-chapterwise-to.webp" },
 ];
 
