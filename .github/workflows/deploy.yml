@@ -29,6 +29,9 @@ jobs:
             echo "→ Installing dependencies..."
             pnpm install
 
+            echo "→ Running database migrations..."
+            pnpm --filter @repo/database exec prisma migrate deploy
+
             echo "→ Generating Prisma client..."
             pnpm --filter @repo/database run generate
 

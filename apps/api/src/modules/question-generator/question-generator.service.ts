@@ -103,17 +103,15 @@ ${args.context || "No reference material available — use general academic know
 
 export const questionGeneratorService = {
   async generate(params: GenerateParams) {
-    const apiKey          = process.env.ANTHROPIC_API_KEY;
-    const supermemoryKey  = process.env.SUPERMEMORY_API_KEY;
-    if (!apiKey)         throw new Error("ANTHROPIC_API_KEY is not configured");
-    if (!supermemoryKey) throw new Error("SUPERMEMORY_API_KEY is not configured");
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
     // ── 1. Fetch all metadata in parallel ──────────────────────────────────
     const [syllabus, chapter, subtopic, mark, difficulty, mode, syllabusPrompt, syllabusConfig] =
       await Promise.all([
         prisma.syllabus.findUnique({
           where: { id: params.syllabus_id },
-          select: { id: true, container_slug: true, title: true },
+          select: { id: true, container_slug: true, title: true, supermemory_api_key: true },
         }),
         prisma.chapter.findUnique({
           where: { id: params.chapter_id },
@@ -160,9 +158,12 @@ export const questionGeneratorService = {
       : null;
 
     // ── 2. Search Supermemory — three parallel queries ──────────────────────
+    const supermemoryKey = syllabus.supermemory_api_key ?? process.env.SUPERMEMORY_API_KEY;
+
     let context   = "";
     let templates = "";
     try {
+      if (!supermemoryKey) throw new Error("No Supermemory key available");
       const sm = new Supermemory({ apiKey: supermemoryKey });
       const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
 

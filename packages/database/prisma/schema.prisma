@@ -263,6 +263,7 @@ model Syllabus {
   competitive_exam_id      Int?
   subject_id               Int
   container_slug           String   @unique
+  supermemory_api_key      String?
   is_active                Boolean  @default(true)
   title                    String
   meta_title               String
