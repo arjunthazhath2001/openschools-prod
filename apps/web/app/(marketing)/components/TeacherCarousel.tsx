@@ -43,7 +43,7 @@ function StepCard({ step, title }: { step: string; title: React.ReactNode }) {
     <CometCard rotateDepth={14} translateDepth={16}>
       <div
         className="w-52 cursor-pointer select-none rounded-2xl p-2"
-        style={{ background: "#0A1628" }}
+        style={{ background: "#ffffff" }}
       >
         {/* Image area */}
         <div className="relative aspect-[3/4] w-full overflow-hidden rounded-xl">
@@ -70,7 +70,7 @@ function StepCard({ step, title }: { step: string; title: React.ReactNode }) {
 
         {/* Slim footer — just the step number */}
         <div className="flex items-center justify-end px-2 py-2">
-          <span className="text-[10px] font-mono text-white/20">
+          <span className="text-[10px] font-mono text-gray-400">
             {step.replace("Step ", "#")}
           </span>
         </div>
