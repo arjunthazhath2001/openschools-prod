@@ -65,11 +65,11 @@ export default function PracticePage() {
     } catch { /* ignore */ }
 
     function onUserSync(e: Event) {
-      const detail = (e as CustomEvent).detail as { id: number; username: string; onboarding_complete: boolean } | null;
+      const detail = (e as CustomEvent).detail as { id: number; username: string; onboarding_complete: boolean; role: string } | null;
       if (!detail) return;
       setDbUserId(detail.id);
       setDbUsername(detail.username ?? null);
-      if (!detail.onboarding_complete) setShowOnboarding(true);
+      if (!detail.onboarding_complete && detail.role !== "ADMIN") setShowOnboarding(true);
     }
     window.addEventListener("usersync", onUserSync);
     return () => window.removeEventListener("usersync", onUserSync);
