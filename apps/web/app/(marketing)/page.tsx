@@ -5,6 +5,7 @@ import { CanvasText } from "@/components/ui/canvas-text";
 import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
 import TeacherCarousel from "./components/TeacherCarousel";
 import { ContainerScroll } from "@/components/ui/container-scroll-animation";
+import PricingSection from "./components/PricingSection";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
 const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
@@ -314,6 +315,7 @@ export default function HomePage() {
       <Hero />
       <AsciiSection />
       <ExamCoverage />
+      <PricingSection />
       <ForTeachers />
       <ProductDemo />
     </>
