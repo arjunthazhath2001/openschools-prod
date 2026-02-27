@@ -18,13 +18,18 @@ function Hero() {
 
       {/* ── Background image ── */}
       {HERO_IMAGE && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={HERO_IMAGE}
-          alt=""
-          aria-hidden
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
+        <>
+          {/* Preload kicks off the fetch before CSS/JS even runs */}
+          <link rel="preload" as="image" href={HERO_IMAGE} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={HERO_IMAGE}
+            alt=""
+            aria-hidden
+            fetchPriority="high"
+            className="absolute inset-0 w-full h-full object-cover object-center"
+          />
+        </>
       )}
 
       {/* ── Dark overlay ── */}
