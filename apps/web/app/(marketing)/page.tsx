@@ -5,6 +5,7 @@ import { CanvasText } from "@/components/ui/canvas-text";
 import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
 import TeacherCarousel from "./components/TeacherCarousel";
 import { ContainerScroll } from "@/components/ui/container-scroll-animation";
+import { StarsBackground } from "@/components/ui/stars-background";
 import PricingSection from "./components/PricingSection";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
@@ -90,24 +91,27 @@ function Hero() {
 /* ─── Section: ASCII + Content ──────────────────────────────── */
 function AsciiSection() {
   return (
-    <section className="max-w-6xl mx-auto px-4 py-20 overflow-hidden">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
+    <section className="relative py-20 overflow-hidden" style={{ background: "#060d2e" }}>
+      <StarsBackground />
+      <div className="relative z-10 max-w-6xl mx-auto px-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
 
-        {/* Left — binary ASCII art of the logo */}
-        <AsciiArt
-          src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
-          resolution={80}
-          charset="binary"
-          color="#2563EB"
-          inverted
-          animated={false}
-          objectFit="contain"
-          className="mx-auto w-full aspect-square rounded-xl bg-neutral-950"
-        />
+          {/* Left — binary ASCII art of the logo */}
+          <AsciiArt
+            src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
+            resolution={80}
+            charset="binary"
+            color="#2563EB"
+            inverted
+            animated={false}
+            objectFit="contain"
+            className="mx-auto w-full aspect-square rounded-xl bg-neutral-950"
+          />
 
-        {/* Right — three vertical scrolling feature columns */}
-        <VerticalFeatureColumns />
+          {/* Right — three vertical scrolling feature columns */}
+          <VerticalFeatureColumns />
 
+        </div>
       </div>
     </section>
   );
