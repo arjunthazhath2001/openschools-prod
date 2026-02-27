@@ -5,6 +5,11 @@ import { usePathname } from "next/navigation";
 
 const NAV = [
   {
+    label: "Users",
+    href: "/arjun-adm/users",
+    soon: false,
+  },
+  {
     label: "Documents",
     href: "/arjun-adm/documents",
     soon: false,

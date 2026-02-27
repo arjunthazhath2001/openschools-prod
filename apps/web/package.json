@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^6.38.2",
+    "@repo/database": "workspace:*",
     "@repo/ui": "workspace:*",
     "@tabler/icons-react": "^3.37.1",
     "clsx": "^2.1.1",
