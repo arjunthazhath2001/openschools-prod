@@ -88,6 +88,7 @@ export function CanvasText({
     const numLines = Math.floor(height / lineGap) + 10;
     startTimeRef.current = performance.now();
 
+    let frameCount = 0;
     const animate = (currentTime: number) => {
       const elapsed = (currentTime - startTimeRef.current) / 1000;
       const phase = (elapsed / animationDuration) * Math.PI * 2;
@@ -108,8 +109,13 @@ export function CanvasText({
         ctx.stroke();
       }
 
-      textEl.style.backgroundImage = `url(${canvas.toDataURL()})`;
-      textEl.style.backgroundSize = `${width}px ${height}px`;
+      // Only call toDataURL every 3rd frame (~20fps) instead of every frame (60fps)
+      frameCount++;
+      if (frameCount % 3 === 0) {
+        textEl.style.backgroundImage = `url(${canvas.toDataURL()})`;
+        textEl.style.backgroundSize = `${width}px ${height}px`;
+      }
+
       animationRef.current = requestAnimationFrame(animate);
     };
 
