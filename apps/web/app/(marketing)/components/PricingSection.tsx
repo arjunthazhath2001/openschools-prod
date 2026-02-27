@@ -1,4 +1,6 @@
 import { InfiniteMarquee } from "@/components/ui/infinite-marquee";
+import { ShootingStars } from "@/components/ui/shooting-stars";
+import { StarsBackground } from "@/components/ui/stars-background";
 import Link from "next/link";
 
 // ─── Swap img URLs once you have the actual subject images ───────────────────
@@ -57,16 +59,18 @@ function SubjectCard({ subject, board, img }: { subject: string; board: string; 
 
 export default function PricingSection() {
   return (
-    <section className="py-24 overflow-hidden" style={{ background: "#060d2e" }}>
+    <section className="py-24 overflow-hidden relative" style={{ background: "#060d2e" }}>
+      <StarsBackground />
+      <ShootingStars />
 
       {/* ── Heading ── */}
-      <div className="max-w-3xl mx-auto px-4 text-center mb-12">
+      <div className="relative z-10 max-w-3xl mx-auto px-4 text-center mb-12">
         <p className="text-xs font-bold uppercase tracking-widest mb-3" style={{ color: "rgba(96,165,250,0.7)" }}>
           Affordable · Comprehensive · Exam-Ready
         </p>
         <h2 className="text-4xl sm:text-5xl font-bold tracking-tight leading-tight text-white mb-5">
           Say No to{" "}
-          <span style={{ color: "#f87171" }}>Expensive</span>{" "}
+          <span style={{ color: "#60a5fa" }}>Expensive</span>{" "}
           Question Banks
         </h2>
         <p className="text-base" style={{ color: "rgba(147,197,253,0.7)" }}>
@@ -75,14 +79,16 @@ export default function PricingSection() {
       </div>
 
       {/* ── Marquee ── */}
+      <div className="relative z-10">
       <InfiniteMarquee speed={30} pauseOnHover={false}>
         {SUBJECT_CARDS.map((c, i) => (
           <SubjectCard key={i} {...c} />
         ))}
       </InfiniteMarquee>
+      </div>
 
       {/* ── Pricing strip ── */}
-      <div className="max-w-2xl mx-auto px-4 mt-12 flex flex-col sm:flex-row items-center justify-between gap-6"
+      <div className="relative z-10 max-w-2xl mx-auto px-4 mt-12 flex flex-col sm:flex-row items-center justify-between gap-6"
         style={{
           background: "rgba(255,255,255,0.04)",
           border: "1px solid rgba(59,130,246,0.2)",
