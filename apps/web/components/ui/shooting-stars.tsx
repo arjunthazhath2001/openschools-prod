@@ -10,7 +10,6 @@ interface ShootingStar {
   waitTime: number;
   active: boolean;
   activatedAt: number;
-  color: string;
 }
 
 interface ShootingStarsProps {
@@ -20,18 +19,13 @@ interface ShootingStarsProps {
   maxDelay?: number;
   starColor?: string;
   trailColor?: string;
-  starWidth?: number;
-  starHeight?: number;
   className?: string;
 }
 
-const getRandomStartPoint = (width: number, height: number, angle: number) => {
-  const slope = Math.tan((angle * Math.PI) / 180);
-  const b = height / 2 - slope * (width / 2);
-  const startX = -b / slope;
-  const startY = 0;
-  return { startX, startY };
-};
+// 45° = top-left → bottom-right
+const ANGLE_RAD = (45 * Math.PI) / 180;
+const COS = Math.cos(ANGLE_RAD); // ~0.707
+const SIN = Math.sin(ANGLE_RAD); // ~0.707
 
 export const ShootingStars: React.FC<ShootingStarsProps> = ({
   minSpeed = 10,
@@ -40,8 +34,6 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
   maxDelay = 4200,
   starColor = "#9E00FF",
   trailColor = "#2EB9DF",
-  starWidth = 10,
-  starHeight = 1,
   className = "",
 }) => {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -53,23 +45,29 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
     if (!svg) return;
 
     const createStar = (): ShootingStar => {
-      const angle = -45;
-      const { startX, startY } = getRandomStartPoint(svg.clientWidth, svg.clientHeight, angle);
+      const w = svg.clientWidth;
+      const h = svg.clientHeight;
+      // Randomise starting x across the full top edge (some start off-screen left)
+      const startX = Math.random() * (w + h) - h;
       return {
         x: startX,
-        y: startY,
+        y: -10,
         len: Math.random() * 80 + 40,
         speed: Math.random() * (maxSpeed - minSpeed) + minSpeed,
         size: Math.random() * 1 + 0.5,
         waitTime: Date.now() + Math.random() * (maxDelay - minDelay) + minDelay,
         active: false,
         activatedAt: 0,
-        color: starColor,
       };
     };
 
     const moveStars = () => {
       const now = Date.now();
+      const svgEl = svgRef.current;
+      if (!svgEl) return;
+
+      const w = svgEl.clientWidth;
+      const h = svgEl.clientHeight;
       const stars = starsRef.current;
 
       // Activate waiting stars
@@ -80,47 +78,39 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
         }
       });
 
-      // Update SVG elements
-      const svgEl = svgRef.current;
-      if (!svgEl) return;
-
-      // Clear existing lines
+      // Clear SVG
       while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
 
       const toRemove: number[] = [];
+
       stars.forEach((star, i) => {
         if (!star.active) return;
 
         const elapsed = (now - star.activatedAt) / 1000;
-        const dx = Math.cos(-45 * (Math.PI / 180)) * star.speed * elapsed * 60;
-        const dy = Math.sin(-45 * (Math.PI / 180)) * star.speed * elapsed * 60;
+        const dist = star.speed * elapsed * 60;
 
-        const x1 = star.x + dx;
-        const y1 = star.y + dy;
-        const x2 = x1 - Math.cos(-45 * (Math.PI / 180)) * star.len;
-        const y2 = y1 - Math.sin(-45 * (Math.PI / 180)) * star.len;
+        // Tip of the shooting star (leading point)
+        const x1 = star.x + COS * dist;
+        const y1 = star.y + SIN * dist;
+        // Tail (trailing point)
+        const x2 = x1 - COS * star.len;
+        const y2 = y1 - SIN * star.len;
 
-        if (x1 > svgEl.clientWidth + 100 || y1 > svgEl.clientHeight + 100) {
+        if (x1 > w + 200 || y1 > h + 200) {
           toRemove.push(i);
           return;
         }
 
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-        line.setAttribute("x1", String(x1));
-        line.setAttribute("y1", String(y1));
-        line.setAttribute("x2", String(x2));
-        line.setAttribute("y2", String(y2));
-        line.setAttribute("stroke", `url(#grad-${i})`);
-        line.setAttribute("stroke-width", String(star.size));
-        line.setAttribute("stroke-linecap", "round");
-
+        // gradientUnits="userSpaceOnUse" so gradient follows the actual line direction
+        const gradId = `sg-${i}`;
         const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
         const grad = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
-        grad.setAttribute("id", `grad-${i}`);
-        grad.setAttribute("x1", "0%");
-        grad.setAttribute("y1", "0%");
-        grad.setAttribute("x2", "100%");
-        grad.setAttribute("y2", "100%");
+        grad.setAttribute("id", gradId);
+        grad.setAttribute("gradientUnits", "userSpaceOnUse");
+        grad.setAttribute("x1", String(x2));
+        grad.setAttribute("y1", String(y2));
+        grad.setAttribute("x2", String(x1));
+        grad.setAttribute("y2", String(y1));
 
         const stop1 = document.createElementNS("http://www.w3.org/2000/svg", "stop");
         stop1.setAttribute("offset", "0%");
@@ -136,10 +126,19 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
         grad.appendChild(stop2);
         defs.appendChild(grad);
         svgEl.appendChild(defs);
+
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", String(x1));
+        line.setAttribute("y1", String(y1));
+        line.setAttribute("x2", String(x2));
+        line.setAttribute("y2", String(y2));
+        line.setAttribute("stroke", `url(#${gradId})`);
+        line.setAttribute("stroke-width", String(star.size));
+        line.setAttribute("stroke-linecap", "round");
         svgEl.appendChild(line);
       });
 
-      // Remove off-screen stars and replace
+      // Replace off-screen stars
       toRemove.reverse().forEach((i) => {
         starsRef.current.splice(i, 1);
         starsRef.current.push(createStar());
@@ -148,7 +147,6 @@ export const ShootingStars: React.FC<ShootingStarsProps> = ({
       frameRef.current = requestAnimationFrame(moveStars);
     };
 
-    // Initialize 20 stars
     starsRef.current = Array.from({ length: 20 }, createStar);
     frameRef.current = requestAnimationFrame(moveStars);
 

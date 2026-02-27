@@ -1,7 +1,6 @@
 import { InfiniteMarquee } from "@/components/ui/infinite-marquee";
 import { ShootingStars } from "@/components/ui/shooting-stars";
 import { StarsBackground } from "@/components/ui/stars-background";
-import Link from "next/link";
 
 // ─── Swap img URLs once you have the actual subject images ───────────────────
 const SUBJECT_CARDS = [
@@ -87,31 +86,6 @@ export default function PricingSection() {
       </InfiniteMarquee>
       </div>
 
-      {/* ── Pricing strip ── */}
-      <div className="relative z-10 max-w-2xl mx-auto px-4 mt-12 flex flex-col sm:flex-row items-center justify-between gap-6"
-        style={{
-          background: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(59,130,246,0.2)",
-          borderRadius: "1rem",
-          padding: "1.5rem 2rem",
-        }}
-      >
-        <div>
-          <p className="text-white font-bold text-2xl">
-            ₹700<span className="text-base font-normal ml-1" style={{ color: "rgba(147,197,253,0.6)" }}>/year</span>
-          </p>
-          <p className="text-xs mt-0.5" style={{ color: "rgba(147,197,253,0.45)" }}>
-            All subjects · All boards · Less than ₹2/day
-          </p>
-        </div>
-        <Link
-          href="/sign-up"
-          className="flex-shrink-0 inline-flex items-center justify-center px-6 py-2.5 rounded-xl text-white font-semibold text-sm transition-opacity hover:opacity-90 whitespace-nowrap"
-          style={{ background: "linear-gradient(135deg, #1d4ed8, #2563eb)" }}
-        >
-          Start Practicing Free →
-        </Link>
-      </div>
 
     </section>
   );
