@@ -10,8 +10,13 @@ export const authController = {
   },
 
   async listUsers(_req: Request, res: Response) {
-    const users = await authService.listUsers();
-    res.json(users);
+    try {
+      const users = await authService.listUsers();
+      res.json(users);
+    } catch (err: any) {
+      console.error("[auth/listUsers] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
   },
 
   async updateUser(req: Request, res: Response) {

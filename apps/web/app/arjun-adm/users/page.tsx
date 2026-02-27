@@ -29,8 +29,11 @@ export default function UsersPage() {
   useEffect(() => {
     fetch(`${API}/auth/users`)
       .then((r) => r.json())
-      .then(setUsers)
-      .catch(() => setError("Failed to load users"))
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error(data?.error ?? "Unexpected response");
+        setUsers(data);
+      })
+      .catch((e) => setError(e.message ?? "Failed to load users"))
       .finally(() => setLoading(false));
   }, []);
 
