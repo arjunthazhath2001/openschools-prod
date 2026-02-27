@@ -3,7 +3,8 @@ import { authController } from "./auth.controller.js";
 
 const router = Router();
 
-router.get("/users",         authController.listUsers);
+router.get("/role/:clerk_user_id", authController.getRole);
+router.get("/users",               authController.listUsers);
 router.patch("/users/:id",  authController.updateUser);
 router.post("/sync",        authController.sync);
 router.post("/onboarding",  authController.onboarding);

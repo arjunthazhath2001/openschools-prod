@@ -3,6 +3,7 @@ import { authRepository } from "./auth.repository.js";
 export const authService = {
   listUsers: () => authRepository.listUsers(),
   updateUser: (id: number, data: { role?: string; name?: string }) => authRepository.updateUser(id, data),
+  getUserByClerkId: (clerk_user_id: string) => authRepository.getUserByClerkId(clerk_user_id),
 
   async syncUser(data: { clerk_user_id: string; name: string; email: string }) {
     const base      = (data.email.split("@")[0] ?? data.email).replace(/[^a-z0-9_]/gi, "_").toLowerCase();

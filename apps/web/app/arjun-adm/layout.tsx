@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { prisma } from "@repo/database";
 import AdminSidebar from "./components/AdminSidebar";
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 export const metadata: Metadata = {
   title: "Admin Panel – OpenSchools",
@@ -17,12 +18,10 @@ export default async function AdminLayout({
 
   if (!userId) redirect("/sign-in");
 
-  const user = await prisma.user.findFirst({
-    where: { clerk_user_id: userId },
-    select: { role: true },
-  });
+  const res  = await fetch(`${API}/auth/role/${userId}`, { cache: "no-store" });
+  const data = res.ok ? await res.json() : { role: null };
 
-  if (!user || user.role !== "ADMIN") redirect("/");
+  if (data.role !== "ADMIN") redirect("/");
 
   return (
     <div

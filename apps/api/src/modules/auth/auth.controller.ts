@@ -2,6 +2,13 @@ import type { Request, Response } from "express";
 import { authService } from "./auth.service.js";
 
 export const authController = {
+  async getRole(req: Request, res: Response) {
+    const { clerk_user_id } = req.params as { clerk_user_id: string };
+    const user = await authService.getUserByClerkId(clerk_user_id);
+    if (!user) { res.status(404).json({ role: null }); return; }
+    res.json({ role: user.role });
+  },
+
   async listUsers(_req: Request, res: Response) {
     const users = await authService.listUsers();
     res.json(users);

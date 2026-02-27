@@ -40,6 +40,12 @@ export const authRepository = {
       take: 200,
     }),
 
+  getUserByClerkId: (clerk_user_id: string) =>
+    prisma.user.findFirst({
+      where:  { clerk_user_id },
+      select: { id: true, role: true },
+    }),
+
   updateUser: (id: number, data: { role?: string; name?: string }) =>
     prisma.user.update({
       where:  { id },
