@@ -32,7 +32,8 @@
       "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(marketing\\)/blog/[slug]/page.tsx\":*)",
       "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/\\(public\\)/login/page.tsx\":*)",
       "Bash(\"c:/Users/arjun/OneDrive/Desktop/openschools-prod/apps/web/app/onboarding/page.tsx\":*)",
-      "Bash(__NEW_LINE_250865bd7f1a5b10__ echo \"Done\")"
+      "Bash(__NEW_LINE_250865bd7f1a5b10__ echo \"Done\")",
+      "Bash(pnpm --filter @repo/database exec prisma generate)"
     ]
   }
 }

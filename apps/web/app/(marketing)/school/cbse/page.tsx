@@ -142,6 +142,7 @@ export default async function CbsePage() {
 
   return (
     <main style={{ background: "#000", minHeight: "100vh", color: "#fff" }}>
+      <style>{`.cbse-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25);transition:border-color 0.2s,background 0.2s}.cbse-grade-card:hover{border-color:rgba(96,165,250,0.5)!important;background:rgba(37,99,235,0.08)!important}`}</style>
 
       {/* ─── Hero ─────────────────────────────────────────── */}
       <section
@@ -673,28 +674,7 @@ export default async function CbsePage() {
                   href={`/school/cbse/${grade.slug}`}
                   style={{ textDecoration: "none" }}
                 >
-                  <div
-                    style={{
-                      background: "#000",
-                      border: "1px solid rgba(37,99,235,0.25)",
-                      borderRadius: "0.75rem",
-                      padding: "1.6rem 1.4rem",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "0.75rem",
-                      cursor: "pointer",
-                      transition: "border-color 0.2s, background 0.2s",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.borderColor = "rgba(96,165,250,0.5)";
-                      (e.currentTarget as HTMLElement).style.background = "rgba(37,99,235,0.08)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.borderColor = "rgba(37,99,235,0.25)";
-                      (e.currentTarget as HTMLElement).style.background = "#000";
-                    }}
-                  >
+                  <div className="cbse-grade-card" style={{ borderRadius: "0.75rem", padding: "1.6rem 1.4rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", cursor: "pointer" }}>
                     <div>
                       <p style={{ color: "rgba(147,197,253,0.5)", fontSize: "0.7rem", marginBottom: "0.3rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>CBSE</p>
                       <p style={{ color: "#fff", fontWeight: 600, fontSize: "1rem" }}>{grade.name}</p>

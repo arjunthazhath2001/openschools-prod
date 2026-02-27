@@ -498,6 +498,7 @@ model User {
   role                UserRole
   is_active           Boolean  @default(true)
   onboarding_complete Boolean  @default(false)
+  created_at          DateTime @default(now())
 
   avatar Avatar @relation(fields: [avatar_id], references: [id])
 

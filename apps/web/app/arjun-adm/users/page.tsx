@@ -77,8 +77,8 @@ export default function UsersPage() {
               <th className="text-left px-4 py-3 text-gray-400 font-medium">Name</th>
               <th className="text-left px-4 py-3 text-gray-400 font-medium">Email</th>
               <th className="text-left px-4 py-3 text-gray-400 font-medium">Username</th>
-              <th className="text-left px-4 py-3 text-gray-400 font-medium">Role</th>
               <th className="text-left px-4 py-3 text-gray-400 font-medium">Joined</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium">Role</th>
             </tr>
           </thead>
           <tbody>
@@ -92,6 +92,7 @@ export default function UsersPage() {
                 <td className="px-4 py-3 text-white font-medium">{user.name}</td>
                 <td className="px-4 py-3 text-gray-300">{user.email}</td>
                 <td className="px-4 py-3 text-gray-400 font-mono text-xs">{user.username}</td>
+                <td className="px-4 py-3 text-gray-500 text-xs">{new Date(user.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}</td>
                 <td className="px-4 py-3">
                   <select
                     value={user.role}
@@ -103,11 +104,6 @@ export default function UsersPage() {
                       <option key={r} value={r} className="bg-gray-900 text-gray-100">{r}</option>
                     ))}
                   </select>
-                </td>
-                <td className="px-4 py-3 text-gray-500 text-xs">
-                  {new Date(user.created_at).toLocaleDateString("en-IN", {
-                    day: "2-digit", month: "short", year: "numeric",
-                  })}
                 </td>
               </tr>
             ))}

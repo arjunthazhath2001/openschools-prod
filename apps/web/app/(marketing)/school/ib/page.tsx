@@ -145,6 +145,7 @@ export default async function IbPage() {
 
   return (
     <main style={{ background: "#000", minHeight: "100vh", color: "#fff" }}>
+      <style>{`.ib-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25);transition:border-color 0.2s,background 0.2s}.ib-grade-card:hover{border-color:rgba(96,165,250,0.5)!important;background:rgba(37,99,235,0.08)!important}`}</style>
 
       {/* ─── Hero ─────────────────────────────────────────── */}
       <section
@@ -694,9 +695,8 @@ export default async function IbPage() {
                   style={{ textDecoration: "none" }}
                 >
                   <div
+                    className="ib-grade-card"
                     style={{
-                      background: "#000",
-                      border: "1px solid rgba(37,99,235,0.25)",
                       borderRadius: "0.75rem",
                       padding: "1.6rem 1.4rem",
                       display: "flex",
@@ -704,15 +704,6 @@ export default async function IbPage() {
                       justifyContent: "space-between",
                       gap: "0.75rem",
                       cursor: "pointer",
-                      transition: "border-color 0.2s, background 0.2s",
-                    }}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.borderColor = "rgba(96,165,250,0.5)";
-                      (e.currentTarget as HTMLElement).style.background = "rgba(37,99,235,0.08)";
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.borderColor = "rgba(37,99,235,0.25)";
-                      (e.currentTarget as HTMLElement).style.background = "#000";
                     }}
                   >
                     <div>

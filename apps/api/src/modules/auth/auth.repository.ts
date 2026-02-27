@@ -50,7 +50,7 @@ export const authRepository = {
     prisma.user.update({
       where:  { id },
       data,
-      select: { id: true, name: true, email: true, username: true, role: true, created_at: true },
+      select: { id: true, name: true, email: true, username: true, role: true },
     }),
 
   getUserById: (id: number) =>
