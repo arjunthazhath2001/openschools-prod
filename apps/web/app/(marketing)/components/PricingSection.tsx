@@ -5,7 +5,7 @@ import { StarsBackground } from "@/components/ui/stars-background";
 type QBItem = { name: string; subject: string; price: string; img: string };
 
 const QB_COLUMN_1: QBItem[] = [
-  { name: "Arihant",       subject: "Mathematics",   price: "₹399", img: "" },
+  { name: "Arihant",       subject: "Mathematics",   price: "₹399", img: "https://i.ibb.co/pBxgD2z9/81-Ny-Ypj-D-KL-AC-UF1000-1000-QL80.jpg" },
   { name: "Oswaal",        subject: "Physics",        price: "₹449", img: "" },
   { name: "S Chand",       subject: "Chemistry",      price: "₹349", img: "" },
   { name: "MTG",           subject: "Biology",        price: "₹499", img: "" },
@@ -28,30 +28,25 @@ const QB_COLUMN_3: QBItem[] = [
   { name: "MTG",           subject: "Physics",        price: "₹475", img: "" },
 ];
 
-function QBCard({ name, subject, price, img }: QBItem) {
-  return (
+function QBCard({ name, img }: Pick<QBItem, "name" | "img">) {
+  return img ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={img}
+      alt={name}
+      className="w-full h-44 object-cover object-top rounded-2xl mb-3 shrink-0"
+      style={{ boxShadow: "0 4px 12px rgba(0,0,0,0.5)" }}
+    />
+  ) : (
     <div
-      className="rounded-xl px-4 py-4 mb-3 shrink-0"
+      className="w-full h-44 rounded-2xl flex items-center justify-center text-3xl mb-3 shrink-0"
       style={{
         background: "rgba(10,18,50,0.85)",
         border: "1px solid rgba(59,130,246,0.2)",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.4)",
+        boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
       }}
     >
-      {img ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={img} alt={name} className="w-full h-24 object-cover rounded-lg mb-3" />
-      ) : (
-        <div
-          className="w-full h-24 rounded-lg flex items-center justify-center text-3xl mb-3"
-          style={{ background: "rgba(37,99,235,0.12)", border: "1px solid rgba(59,130,246,0.2)" }}
-        >
-          📚
-        </div>
-      )}
-      <p className="text-[12px] font-bold text-white leading-tight">{name}</p>
-      <p className="text-[11px] mt-0.5" style={{ color: "rgba(147,197,253,0.6)" }}>{subject}</p>
-      <p className="text-[12px] font-semibold mt-2" style={{ color: "#f87171" }}>Costs {price}</p>
+      📚
     </div>
   );
 }
