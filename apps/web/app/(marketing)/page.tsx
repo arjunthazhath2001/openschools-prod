@@ -241,7 +241,9 @@ function ForTeachers() {
 
 /* ─── Section: How It Works ─────────────────────────────────── */
 /* ─── Section: Product Demo ─────────────────────────────────── */
-/* Replace PRODUCT_SCREENSHOT with your real screenshot URL     */
+/* Set PRODUCT_VIDEO to your demo video URL to show a video instead of a screenshot.
+   Leave empty ("") to fall back to the screenshot.                                  */
+const PRODUCT_VIDEO      = "";
 const PRODUCT_SCREENSHOT = "https://i.ibb.co/s9RwvNtW/hjj.png";
 
 function ProductDemo() {
@@ -288,7 +290,16 @@ function ProductDemo() {
         </div>
       }
     >
-      {PRODUCT_SCREENSHOT ? (
+      {PRODUCT_VIDEO ? (
+        <video
+          src={PRODUCT_VIDEO}
+          autoPlay
+          muted
+          loop
+          playsInline
+          className="w-full h-full object-cover object-top"
+        />
+      ) : PRODUCT_SCREENSHOT ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={PRODUCT_SCREENSHOT}
@@ -296,7 +307,6 @@ function ProductDemo() {
           className="w-full h-full object-cover object-top"
         />
       ) : (
-        /* Placeholder until screenshot is provided */
         <div className="w-full h-full flex items-center justify-center rounded-2xl"
           style={{ background: "#111" }}>
           <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.15)" }}>
