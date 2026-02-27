@@ -29,6 +29,9 @@ jobs:
             echo "→ Installing dependencies..."
             pnpm install
 
+            echo "→ Generating Prisma client..."
+            pnpm --filter @repo/database run generate
+
             echo "→ Building..."
             TURBO_TELEMETRY_DISABLED=1 pnpm turbo run build --ui=stream
 
