@@ -39,7 +39,7 @@ jobs:
           T "Done: build"
 
           T "Reloading apps..."
-          pm2 reload ecosystem.config.cjs --update-env
+          sudo pm2 reload ecosystem.config.cjs --update-env
           T "Done: reload"
 
           T "Deploy complete"
