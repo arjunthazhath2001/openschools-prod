@@ -106,16 +106,18 @@ export default function PracticePage() {
     return () => window.removeEventListener("usersync", onUserSync);
   }, [fetchSubStatus]);
 
-  // Session polling — every 30 s, verify session still valid
+  // Session polling — every 30 s, verify session still valid.
+  // Read session_id INSIDE the callback (not at mount) so that if UserSync
+  // re-fires and writes a new session_id to localStorage, the poll uses the
+  // fresh value instead of a stale captured one (which would always mismatch).
   useEffect(() => {
     if (!isSignedIn || !dbUserId) return;
-    const sessionId = (() => {
-      try { return JSON.parse(localStorage.getItem("openschools_user") ?? "{}").session_id ?? ""; }
-      catch { return ""; }
-    })();
-    if (!sessionId) return;
 
     const interval = setInterval(async () => {
+      let sessionId: string;
+      try { sessionId = JSON.parse(localStorage.getItem("openschools_user") ?? "{}").session_id ?? ""; }
+      catch { return; }
+      if (!sessionId) return;
       try {
         const res = await fetch(`${API}/auth/session-check?user_id=${dbUserId}&session_id=${encodeURIComponent(sessionId)}`);
         const { valid } = await res.json();
