@@ -279,8 +279,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   const [role, setRole]     = useState<"STUDENT" | "TEACHER" | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const [grades, setGrades]     = useState<Grade[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [grades, setGrades]       = useState<Grade[]>([]);
+  const [subjects, setSubjects]   = useState<Subject[]>([]);
+  const [subjectSearch, setSubjectSearch] = useState("");
 
   // ── Student state ──
   const [studentSchool, setStudentSchool]         = useState<School | null>(null);
@@ -473,8 +474,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   }
 
   function renderStudentSubjects() {
+    const filtered = subjects.filter((s) => s.name.toLowerCase().includes(subjectSearch.toLowerCase()));
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         <div>
           <h2 className="text-[17px] font-bold text-gray-900">What subjects are you studying?</h2>
           <p className="text-[12px] text-gray-500 mt-0.5">Pick all that apply</p>
@@ -484,11 +486,32 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
             <div className="w-4 h-4 rounded-full border border-blue-400 border-t-transparent animate-spin" />
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2 max-h-52 overflow-y-auto pr-1">
-            {subjects.map((s) => (
-              <Pill key={s.id} label={s.name} selected={studentSubjectIds.has(s.id)} onClick={() => toggleStudentSubject(s.id)} />
-            ))}
-          </div>
+          <>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
+              <Search size={13} className="text-gray-400 shrink-0" />
+              <input
+                value={subjectSearch}
+                onChange={(e) => setSubjectSearch(e.target.value)}
+                placeholder="Search subjects…"
+                className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+              />
+              {subjectSearch && (
+                <button onClick={() => setSubjectSearch("")} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
+              {filtered.length === 0 ? (
+                <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match "{subjectSearch}"</p>
+              ) : filtered.map((s) => (
+                <Pill key={s.id} label={s.name} selected={studentSubjectIds.has(s.id)} onClick={() => toggleStudentSubject(s.id)} />
+              ))}
+            </div>
+            {studentSubjectIds.size > 0 && (
+              <p className="text-[11px] text-blue-500">{studentSubjectIds.size} subject{studentSubjectIds.size !== 1 ? "s" : ""} selected</p>
+            )}
+          </>
         )}
         <BlueBtn disabled={saving} onClick={save} className="w-full">
           {saving ? "Saving…" : "Finish setup"}
@@ -584,11 +607,10 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
     function handleNext() {
       if (!isLastGrade) {
-        setTeacherSubjectGradeIndex((i) => i + 1);
+        setSubjectSearch(""); setTeacherSubjectGradeIndex((i) => i + 1);
       } else if (!isLastSchool) {
-        setTeacherGradeSchoolIndex((i) => i + 1);
-        setTeacherSubjectGradeIndex(0);
-        setStep("teacher-grades");
+        setSubjectSearch(""); setTeacherGradeSchoolIndex((i) => i + 1);
+        setTeacherSubjectGradeIndex(0); setStep("teacher-grades");
       } else {
         save();
       }
@@ -607,13 +629,37 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
           <div className="flex items-center justify-center py-6">
             <div className="w-4 h-4 rounded-full border border-blue-400 border-t-transparent animate-spin" />
           </div>
-        ) : (
-          <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
-            {subjects.map((s) => (
-              <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => toggleTeacherGradeSubject(school.id, gradeId, s.id)} />
-            ))}
-          </div>
-        )}
+        ) : (() => {
+          const filtered = subjects.filter((s) => s.name.toLowerCase().includes(subjectSearch.toLowerCase()));
+          return (
+            <>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
+                <Search size={13} className="text-gray-400 shrink-0" />
+                <input
+                  value={subjectSearch}
+                  onChange={(e) => setSubjectSearch(e.target.value)}
+                  placeholder="Search subjects…"
+                  className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+                />
+                {subjectSearch && (
+                  <button onClick={() => setSubjectSearch("")} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
+                {filtered.length === 0 ? (
+                  <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match "{subjectSearch}"</p>
+                ) : filtered.map((s) => (
+                  <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => toggleTeacherGradeSubject(school.id, gradeId, s.id)} />
+                ))}
+              </div>
+              {selectedSubs.size > 0 && (
+                <p className="text-[11px] text-blue-500">{selectedSubs.size} subject{selectedSubs.size !== 1 ? "s" : ""} selected</p>
+              )}
+            </>
+          );
+        })()}
         <BlueBtn disabled={saving} onClick={handleNext} className="w-full">
           {isLastStep ? (saving ? "Saving…" : "Finish setup") : <>Next <ChevronRight size={14} /></>}
         </BlueBtn>
@@ -640,7 +686,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     if (step === "role")             { setStep("teaser"); return; }
     if (step === "student-school")   { setStep("role"); return; }
     if (step === "student-grade")    { setStep("student-school"); return; }
-    if (step === "student-subjects") { setStep("student-grade"); return; }
+    if (step === "student-subjects") { setSubjectSearch(""); setStep("student-grade"); return; }
     if (step === "teacher-schools")  { setStep("role"); return; }
     if (step === "teacher-grades") {
       if (teacherGradeSchoolIndex > 0) {
@@ -658,9 +704,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     }
     if (step === "teacher-subjects") {
       if (teacherSubjectGradeIndex > 0) {
-        setTeacherSubjectGradeIndex((i) => i - 1);
+        setSubjectSearch(""); setTeacherSubjectGradeIndex((i) => i - 1);
       } else {
-        setStep("teacher-grades");
+        setSubjectSearch(""); setStep("teacher-grades");
       }
       return;
     }
