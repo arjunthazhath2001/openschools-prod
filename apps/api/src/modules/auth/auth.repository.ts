@@ -21,6 +21,31 @@ export const authRepository = {
     avatar_id:     number;
   }) => {
     const session_id = randomUUID();
+
+    // If no user exists with this clerk_user_id, check by email.
+    // This handles Clerk instance switches (dev → prod) where the same email
+    // gets a new clerk_user_id — we update the existing record instead of
+    // creating a duplicate (which would also hit a unique-email constraint).
+    const existingByClerkId = await prisma.user.findFirst({
+      where:  { clerk_user_id: data.clerk_user_id },
+      select: { id: true },
+    });
+
+    if (!existingByClerkId) {
+      const existingByEmail = await prisma.user.findFirst({
+        where:  { email: data.email },
+        select: { id: true },
+      });
+      if (existingByEmail) {
+        const user = await prisma.user.update({
+          where:  { id: existingByEmail.id },
+          data:   { clerk_user_id: data.clerk_user_id, name: data.name, active_session_id: session_id },
+          select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
+        });
+        return { ...user, session_id };
+      }
+    }
+
     const user = await prisma.user.upsert({
       where:  { clerk_user_id: data.clerk_user_id },
       update: { name: data.name, email: data.email, active_session_id: session_id },
