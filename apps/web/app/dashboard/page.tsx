@@ -5,7 +5,6 @@ import { BookOpen, Trophy, Swords, CreditCard, ArrowRight, Share2 } from "lucide
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
-import { CanvasRevealEffect } from "@/components/ui/canvas-reveal-effect";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -331,16 +330,25 @@ function ProfileCard({
           boxShadow: "0 0 50px rgba(59,130,246,0.12), 0 0 2px rgba(139,92,246,0.2)",
         }}
       >
-        {/* Always-on glitter canvas */}
-        <div className="absolute inset-0 pointer-events-none">
-          <CanvasRevealEffect
-            animationSpeed={2}
-            containerClassName="!bg-[#060d1f]"
-            colors={[[59, 130, 246], [99, 102, 241], [139, 92, 246]]}
-            dotSize={2}
-            showGradient={false}
-          />
-        </div>
+        {/* Dark base */}
+        <div className="absolute inset-0 pointer-events-none" style={{ background: "#060d1f" }} />
+        {/* Dot grid */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage: "radial-gradient(rgba(99,102,241,0.3) 1px, transparent 1px)",
+            backgroundSize:  "14px 14px",
+          }}
+        />
+        {/* Holographic shimmer */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:         "linear-gradient(135deg, transparent 0%, rgba(59,130,246,0.10) 20%, rgba(139,92,246,0.18) 40%, rgba(99,102,241,0.14) 60%, rgba(59,130,246,0.10) 80%, transparent 100%)",
+            backgroundSize:     "300% 300%",
+            animation:          "holo-shift 8s ease infinite",
+          }}
+        />
 
         {/* Dark overlay for readability */}
         <div className="absolute inset-0 bg-black/55 pointer-events-none" />
