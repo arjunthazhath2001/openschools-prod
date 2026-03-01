@@ -449,14 +449,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
             </button>
           </div>
         )}
-        <BlueBtn onClick={() => setStep("student-grade")} className="w-full">
+        <BlueBtn disabled={!studentSchool} onClick={() => setStep("student-grade")} className="w-full">
           Continue <ChevronRight size={14} />
         </BlueBtn>
-        {!studentSchool && (
-          <button onClick={() => setStep("student-grade")} className="text-center text-[11px] text-gray-400 hover:text-gray-600 transition-colors cursor-pointer w-full">
-            Skip for now
-          </button>
-        )}
       </div>
     );
   }
