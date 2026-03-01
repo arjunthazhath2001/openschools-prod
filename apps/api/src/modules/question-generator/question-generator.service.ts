@@ -212,39 +212,50 @@ export const questionGeneratorService = {
       const typeNames     = questionTypes?.map((t) => t.name).join(" ") ?? "";
       const markValues    = marks.map((m) => `${m.value} marks`).join(" ");
 
-      const [theoryRes, pyqRes, templateRes] = await Promise.all([
-        // Query 1: broad content retrieval — theory, textbook content, all subtopic material
-        // No hardcoded qualifiers so it works across all subjects
+      // Fire one query per subtopic + one per mark value — all in parallel.
+      // Supermemory queries cost zero tokens so there is no reason to batch/limit.
+      // Each subtopic query: all selected types + all mark values → surfaces every
+      //   kind of PYQ / textbook example relevant to that specific subtopic.
+      // Each mark query: all subtopics + all types → surfaces examples of exactly
+      //   that mark allocation across the chapter.
+      const subtopicQueries = subtopics.map((s) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames}`,
-          limit: 10,
-        }),
-        // Query 2: question-specific retrieval — steered by selected types and mark values
-        // Pulls PYQ, marking schemes, solved examples matching what was selected on frontend
+          q:     `${chapter.name} ${s.name} ${typeNames} ${markValues}`,
+          limit: 6,
+        })
+      );
+      const markQueries = marks.map((m) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames} ${typeNames} ${markValues}`,
-          limit: 10,
-        }),
-        // Query 3: format/table templates for this chapter
-        (sm.search as any).memories({
-          ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames} format table`,
-          limit: 4,
-        }),
+          q:     `${chapter.name} ${subtopicNames} ${m.value} marks ${typeNames}`,
+          limit: 6,
+        })
+      );
+      const templateQueryPromise = (sm.search as any).memories({
+        ...baseOpts,
+        q:     `${chapter.name} ${subtopicNames} format table`,
+        limit: 4,
+      });
+
+      const [subtopicResults, markResults, templateRes] = await Promise.all([
+        Promise.all(subtopicQueries),
+        Promise.all(markQueries),
+        templateQueryPromise,
       ]);
 
       const extractChunks = (res: any) =>
         (res.results ?? []).map((r: any) => r.memory ?? r.chunk ?? "").filter(Boolean);
 
-      const theoryChunks   = extractChunks(theoryRes);
-      const pyqChunks      = extractChunks(pyqRes);
+      const allContentChunks = [
+        ...subtopicResults.flatMap(extractChunks),
+        ...markResults.flatMap(extractChunks),
+      ];
       const templateChunks = extractChunks(templateRes);
 
-      // Deduplicate across theory + PYQ (some chunks may overlap)
+      // Deduplicate — multiple queries will surface overlapping chunks
       const seen = new Set<string>();
-      const deduped = [...theoryChunks, ...pyqChunks].filter((c) => {
+      const deduped = allContentChunks.filter((c) => {
         if (seen.has(c)) return false;
         seen.add(c);
         return true;
