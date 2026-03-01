@@ -432,45 +432,49 @@ export default function InstitutionsPage() {
         <div className="flex flex-col gap-4 flex-1 min-h-0">
 
           {/* Filter bar */}
-          <div className="flex items-center gap-3 flex-shrink-0 flex-wrap">
-            <span className="text-xs text-gray-500 font-medium">Filter:</span>
-            <select value={filterSelectedBoard?.id ?? ""} onChange={(e) => setFilterSelectedBoard(boards.find((b) => b.id === Number(e.target.value)) ?? null)} className={`${selectCls} min-w-32`}>
-              <option value="">All boards</option>
-              {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-            <span className="text-gray-700 text-xs">+</span>
-            <select value={filterSelectedCountry?.id ?? ""} onChange={(e) => handleFilterCountryChange(e.target.value)} className={`${selectCls} min-w-32`}>
-              <option value="">Select country</option>
-              {filterCountries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            {filterSelectedCountry && (
-              <select value={filterSelectedState?.id ?? ""} onChange={(e) => handleFilterStateChange(e.target.value)} className={`${selectCls} min-w-32`} disabled={loadingFilterStates}>
-                <option value="">{loadingFilterStates ? "Loading..." : "Select state"}</option>
-                {filterStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
+            {/* Left: geo/board filters */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs text-gray-500 font-medium">Filter:</span>
+              <select value={filterSelectedBoard?.id ?? ""} onChange={(e) => setFilterSelectedBoard(boards.find((b) => b.id === Number(e.target.value)) ?? null)} className={`${selectCls} min-w-32`}>
+                <option value="">All boards</option>
+                {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
-            )}
-            {filterSelectedState && (
-              <select value={filterSelectedDistrict?.id ?? ""} onChange={(e) => setFilterSelectedDistrict(filterDistricts.find((d) => d.id === Number(e.target.value)) ?? null)} className={`${selectCls} min-w-32`} disabled={loadingFilterDistricts}>
-                <option value="">{loadingFilterDistricts ? "Loading..." : "Select district"}</option>
-                {filterDistricts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+              <span className="text-gray-700 text-xs">+</span>
+              <select value={filterSelectedCountry?.id ?? ""} onChange={(e) => handleFilterCountryChange(e.target.value)} className={`${selectCls} min-w-32`}>
+                <option value="">Select country</option>
+                {filterCountries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-            )}
-            {hasAnyFilter && (
-              <button onClick={() => { setFilterSelectedBoard(null); setFilterSelectedCountry(null); setFilterSelectedState(null); setFilterSelectedDistrict(null); setSchoolNameSearch(""); setAppliedSearch(""); setSchools([]); }} className="text-xs text-gray-600 hover:text-gray-400 transition-colors">Clear</button>
-            )}
-            <form onSubmit={(e) => { e.preventDefault(); setAppliedSearch(schoolNameSearch.trim()); }} className="flex items-center gap-1.5 ml-auto">
-              <input
-                value={schoolNameSearch}
-                onChange={(e) => setSchoolNameSearch(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Escape") { setSchoolNameSearch(""); setAppliedSearch(""); } }}
-                placeholder="Search by school name…"
-                className={`${inputCls} w-52`}
-              />
-              <button type="submit" disabled={!schoolNameSearch.trim()} className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
-                Search
-              </button>
-            </form>
-            <div className="flex items-center gap-3">
+              {filterSelectedCountry && (
+                <select value={filterSelectedState?.id ?? ""} onChange={(e) => handleFilterStateChange(e.target.value)} className={`${selectCls} min-w-32`} disabled={loadingFilterStates}>
+                  <option value="">{loadingFilterStates ? "Loading..." : "Select state"}</option>
+                  {filterStates.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              )}
+              {filterSelectedState && (
+                <select value={filterSelectedDistrict?.id ?? ""} onChange={(e) => setFilterSelectedDistrict(filterDistricts.find((d) => d.id === Number(e.target.value)) ?? null)} className={`${selectCls} min-w-32`} disabled={loadingFilterDistricts}>
+                  <option value="">{loadingFilterDistricts ? "Loading..." : "Select district"}</option>
+                  {filterDistricts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </select>
+              )}
+              {hasAnyFilter && (
+                <button onClick={() => { setFilterSelectedBoard(null); setFilterSelectedCountry(null); setFilterSelectedState(null); setFilterSelectedDistrict(null); setSchoolNameSearch(""); setAppliedSearch(""); setSchools([]); }} className="text-xs text-gray-600 hover:text-gray-400 transition-colors">Clear</button>
+              )}
+            </div>
+            {/* Right: name search + upload */}
+            <div className="flex items-center gap-2 ml-auto flex-shrink-0">
+              <form onSubmit={(e) => { e.preventDefault(); setAppliedSearch(schoolNameSearch.trim()); }} className="flex items-center gap-1.5">
+                <input
+                  value={schoolNameSearch}
+                  onChange={(e) => setSchoolNameSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Escape") { setSchoolNameSearch(""); setAppliedSearch(""); } }}
+                  placeholder="Search by school name…"
+                  className={`${inputCls} w-48`}
+                />
+                <button type="submit" disabled={!schoolNameSearch.trim()} className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
+                  Search
+                </button>
+              </form>
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleBulkUpload} />
               <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
                 {uploading ? "Uploading..." : "Upload Excel"}
