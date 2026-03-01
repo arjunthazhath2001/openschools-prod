@@ -105,25 +105,21 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
     ? `CANONICAL TABLE / FORMAT TEMPLATES (retrieved for this subtopic):\n${args.templates}`
     : `CANONICAL TABLE / FORMAT TEMPLATES: None retrieved — use standard ${args.syllabusTitle} board format.`;
 
-  const perSubtopic = Math.floor(args.count / args.subtopics.length);
   const subtopicList = args.subtopics.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
-
-  const markList = args.marks.map((m) => `${m.value}`).join(", ");
-  const perMark  = Math.floor(args.count / args.marks.length);
-
-  const typeSection = args.types && args.types.length > 0
-    ? `QUESTION TYPES (spread evenly, ~${Math.floor(args.count / args.types.length)} per type, total must equal ${args.count}): ${args.types.map((t) => t.name).join(", ")}`
+  const markList     = args.marks.map((m) => `${m.value}`).join(", ");
+  const typeSection  = args.types && args.types.length > 0
+    ? `QUESTION TYPES (vary across these — do not repeat the same type consecutively): ${args.types.map((t) => t.name).join(", ")}`
     : `QUESTION TYPES: Unconstrained — choose the most appropriate type per question; set question_type_name to null.`;
 
-  const dynamicBlock = `TOTAL QUESTIONS REQUIRED: EXACTLY ${args.count}. Do not generate more or fewer.
+  const dynamicBlock = `TOTAL QUESTIONS: EXACTLY ${args.count}. This is a hard limit — do not generate more, regardless of how many subtopics, marks, or types are listed.
 
 CHAPTER: ${args.chapterName}
-SUBTOPICS (spread evenly, ~${perSubtopic} per subtopic, but total must equal ${args.count}):
+SUBTOPICS (vary across these ${args.subtopics.length} — no need to cover every one):
 ${subtopicList}
 
 ${typeSection}
 DIFFICULTY: ${args.difficultyLevel}
-MARKS (spread evenly across all values, ~${perMark} per mark value, but total must equal ${args.count}): ${markList}
+MARKS (vary across these values — no need to cover every one): ${markList}
 MODE: ${args.modeName}
 
 ${templateSection}
