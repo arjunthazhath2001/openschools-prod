@@ -213,22 +213,24 @@ export const questionGeneratorService = {
       const markValues    = marks.map((m) => `${m.value} marks`).join(" ");
 
       const [theoryRes, pyqRes, templateRes] = await Promise.all([
-        // Query 1: textbook theory, concepts, definitions for all subtopics
+        // Query 1: broad content retrieval — theory, textbook content, all subtopic material
+        // No hardcoded qualifiers so it works across all subjects
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames} concept theory definition`,
-          limit: 8,
+          q:     `${chapter.name} ${subtopicNames}`,
+          limit: 10,
         }),
-        // Query 2: PYQ + solved examples filtered by question type and mark value
+        // Query 2: question-specific retrieval — steered by selected types and mark values
+        // Pulls PYQ, marking schemes, solved examples matching what was selected on frontend
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${subtopicNames} ${chapter.name} ${typeNames} ${markValues} question answer solved example marking scheme`,
-          limit: 8,
+          q:     `${chapter.name} ${subtopicNames} ${typeNames} ${markValues}`,
+          limit: 10,
         }),
-        // Query 3: canonical table / format templates
+        // Query 3: format/table templates for this chapter
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${subtopicNames} ${chapter.name} table template format structure columns`,
+          q:     `${chapter.name} ${subtopicNames} format table`,
           limit: 4,
         }),
       ]);
