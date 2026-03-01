@@ -26,7 +26,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
     if (!open || !userId) return;
     fetch(`${API}/subscriptions/user-syllabi?user_id=${userId}`)
       .then((r) => r.json())
-      .then((data: Syllabus[]) => { setSyllabi(data); if (data[0]) setSyllabusId(data[0].id); })
+      .then((data: { syllabus: Syllabus }[]) => { const flat = data.map(d => d.syllabus); setSyllabi(flat); if (flat[0]) setSyllabusId(flat[0].id); })
       .catch(() => {});
   }, [open, userId]);
 
