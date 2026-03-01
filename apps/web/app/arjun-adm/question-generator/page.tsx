@@ -132,7 +132,7 @@ export default function QuestionGeneratorPage() {
 
   // Form fields
   const [selQTypeId,   setSelQTypeId]   = useState("");
-  const [selMarkId,    setSelMarkId]    = useState("");
+  const [selMarkIds,   setSelMarkIds]   = useState<number[]>([]);
   const [selDiffId,    setSelDiffId]    = useState("");
   const [selModeId,    setSelModeId]    = useState("");
   const [count,        setCount]        = useState("5");
@@ -157,12 +157,16 @@ export default function QuestionGeneratorPage() {
 
   // Load units + question types + allowed marks when syllabus changes
   useEffect(() => {
-    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); return; }
+    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); setSelMarkIds([]); return; }
     Promise.all([
       fetch(`${API}/academic/units?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
       fetch(`${API}/questions/types?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
-    ]).then(([us, qt, am]) => { setUnits(us); setQTypes(qt); setAllowedMarks(am.filter((m: AllowedMark) => m.is_active)); });
+    ]).then(([us, qt, am]) => {
+      const active: AllowedMark[] = am.filter((m: AllowedMark) => m.is_active);
+      setUnits(us); setQTypes(qt); setAllowedMarks(active);
+      setSelMarkIds(active.map((m) => m.mark_id)); // pre-select all marks
+    });
     setSelUnitId(""); setChapters([]); setSelChapterId(""); setSubtopics([]); setSelSubtopicIds([]);
   }, [selSyllabusId]);
 
@@ -182,7 +186,7 @@ export default function QuestionGeneratorPage() {
       .then((data: Subtopic[]) => { setSubtopics(data); setSelSubtopicIds(data.map((s) => s.id)); });
   }, [selChapterId]);
 
-  const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkId && selDiffId && selModeId && Number(count) >= 1;
+  const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkIds.length > 0 && selDiffId && selModeId && Number(count) >= 1;
 
   async function generate() {
     if (!canGenerate) return;
@@ -192,7 +196,7 @@ export default function QuestionGeneratorPage() {
         syllabus_id:         Number(selSyllabusId),
         chapter_id:          Number(selChapterId),
         subtopic_ids:        selSubtopicIds,
-        mark_id:             Number(selMarkId),
+        mark_ids:            selMarkIds,
         difficulty_level_id: Number(selDiffId),
         mode_id:             Number(selModeId),
         count:               Number(count),
@@ -327,11 +331,38 @@ export default function QuestionGeneratorPage() {
           </div>
 
           <div>
-            <label htmlFor="sel-mark" className="block text-xs text-gray-500 mb-1">Mark Value *</label>
-            <select id="sel-mark" value={selMarkId} onChange={(e) => setSelMarkId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
-              <option value="">Select marks</option>
-              {allowedMarks.map((m) => <option key={m.id} value={m.mark_id}>{m.mark.value} marks</option>)}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs text-gray-500">Mark Values * ({selMarkIds.length}/{allowedMarks.length})</label>
+              {allowedMarks.length > 0 && (
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setSelMarkIds(allowedMarks.map((m) => m.mark_id))}
+                    className="text-[10px] text-blue-400 hover:text-blue-300">All</button>
+                  <button type="button" onClick={() => setSelMarkIds([])}
+                    className="text-[10px] text-gray-500 hover:text-gray-400">None</button>
+                </div>
+              )}
+            </div>
+            {!selSyllabusId ? (
+              <p className="text-xs text-gray-600 italic">Select a syllabus first</p>
+            ) : (
+              <div className="space-y-1">
+                {allowedMarks.map((m) => (
+                  <label key={m.id} className="flex items-center gap-2 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={selMarkIds.includes(m.mark_id)}
+                      onChange={(e) =>
+                        setSelMarkIds((prev) =>
+                          e.target.checked ? [...prev, m.mark_id] : prev.filter((id) => id !== m.mark_id)
+                        )
+                      }
+                      className="accent-blue-500"
+                    />
+                    <span className="text-xs text-gray-300 group-hover:text-gray-100">{m.mark.value} marks</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

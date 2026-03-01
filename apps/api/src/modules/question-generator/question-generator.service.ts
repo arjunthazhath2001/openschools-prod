@@ -8,7 +8,7 @@ export interface GenerateParams {
   syllabus_id:         number;
   chapter_id:          number;
   subtopic_ids:        number[];
-  mark_id:             number;
+  mark_ids:            number[];
   difficulty_level_id: number;
   mode_id:             number;
   count:               number;
@@ -22,6 +22,7 @@ interface GeneratedQuestion {
   quiz_expected_answer: string;
   evaluation_type:      "TEXT" | "NUMERIC";
   subtopic_name:        string;
+  mark_value:           number;
   question_diagram_svg: string | null;
   answer_diagram_svg:   string | null;
 }
@@ -44,9 +45,9 @@ function buildSystemPrompt(args: {
   syllabusTitle:    string;
   chapterName:      string;
   subtopics:        { id: number; name: string }[];
+  marks:            { id: number; value: number }[];
   questionTypeName: string;
   difficultyLevel:  string;
-  markValue:        number;
   modeName:         string;
   count:            number;
   kvBlock:          string;
@@ -83,6 +84,7 @@ Each object must have exactly these fields:
 - "quiz_expected_answer": the exact expected answer for automated evaluation (brief and precise)
 - "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"
 - "subtopic_name": the exact subtopic name this question belongs to (must exactly match one of the subtopic names listed in the dynamic block)
+- "mark_value": the mark value (number) this question is designed for (must be one of the mark values listed in the dynamic block)
 - "question_diagram_svg": an SVG string if the question itself contains or references a diagram (e.g., "Based on the diagram below…"). Set to null if not needed.
 - "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.
 
@@ -104,13 +106,16 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
   const perSubtopic = Math.ceil(args.count / args.subtopics.length);
   const subtopicList = args.subtopics.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
 
+  const markList = args.marks.map((m) => `${m.value}`).join(", ");
+  const perMark  = Math.ceil(args.count / args.marks.length);
+
   const dynamicBlock = `CHAPTER: ${args.chapterName}
 SUBTOPICS (distribute questions equally — ~${perSubtopic} per subtopic):
 ${subtopicList}
 
 QUESTION TYPE: ${args.questionTypeName}
 DIFFICULTY: ${args.difficultyLevel}
-MARKS: ${args.markValue}
+MARKS (distribute questions equally across all values — ~${perMark} per mark value): ${markList}
 MODE: ${args.modeName}
 
 ${templateSection}
@@ -129,7 +134,7 @@ export const questionGeneratorService = {
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
     // ── 1. Fetch all metadata in parallel ──────────────────────────────────
-    const [syllabus, chapter, subtopics, mark, difficulty, mode, syllabusPrompt, syllabusConfig] =
+    const [syllabus, chapter, subtopics, marks, difficulty, mode, syllabusPrompt, syllabusConfig] =
       await Promise.all([
         prisma.syllabus.findUnique({
           where: { id: params.syllabus_id },
@@ -143,9 +148,9 @@ export const questionGeneratorService = {
           where: { id: { in: params.subtopic_ids } },
           select: { id: true, name: true },
         }),
-        prisma.masterMark.findUnique({
-          where: { id: params.mark_id },
-          select: { value: true },
+        prisma.masterMark.findMany({
+          where: { id: { in: params.mark_ids } },
+          select: { id: true, value: true },
         }),
         prisma.difficultyLevel.findUnique({
           where: { id: params.difficulty_level_id },
@@ -168,12 +173,14 @@ export const questionGeneratorService = {
     if (!syllabus)          throw new Error(`Syllabus ${params.syllabus_id} not found`);
     if (!chapter)           throw new Error(`Chapter ${params.chapter_id} not found`);
     if (!subtopics.length)  throw new Error(`No subtopics found for ids ${params.subtopic_ids.join(",")}`);
-    if (!mark)              throw new Error(`Mark ${params.mark_id} not found`);
+    if (!marks.length)      throw new Error(`No marks found for ids ${params.mark_ids.join(",")}`);
     if (!difficulty)        throw new Error(`Difficulty level ${params.difficulty_level_id} not found`);
     if (!mode)              throw new Error(`Mode ${params.mode_id} not found`);
 
     // Build subtopic name → id map for DB save
     const subtopicNameMap = new Map(subtopics.map((s) => [s.name.toLowerCase(), s.id]));
+    // Build mark value → id map for DB save
+    const markValueMap = new Map(marks.map((m) => [m.value, m.id]));
 
     const questionType = params.question_type_id
       ? await prisma.questionType.findUnique({
@@ -246,9 +253,9 @@ export const questionGeneratorService = {
       syllabusTitle:    syllabus.title,
       chapterName:      chapter.name,
       subtopics,
+      marks,
       questionTypeName: questionType?.name ?? "General",
       difficultyLevel:  difficulty.level,
-      markValue:        mark.value,
       modeName:         mode.name,
       count:            params.count,
       kvBlock,
@@ -310,7 +317,7 @@ export const questionGeneratorService = {
         unit_id:             chapter.unit_id,
         chapter_id:          params.chapter_id,
         subtopic_id:         subtopics[0].id,   // primary subtopic for batch record
-        mark_id:             params.mark_id,
+        mark_id:             marks[0].id,        // primary mark for batch record
         question_type_id:    params.question_type_id ?? null,
         difficulty_level_id: params.difficulty_level_id,
         mode_id:             params.mode_id,
@@ -320,12 +327,14 @@ export const questionGeneratorService = {
     });
 
     // ── 7. Bulk insert Questions (pending approval) ────────────────────────
-    // Map each question's subtopic_name back to its DB id.
-    // Falls back to the first selected subtopic if Claude returns an unrecognised name.
+    // Map each question's subtopic_name back to its DB id (falls back to first selected subtopic).
+    // Map each question's mark_value back to its DB id (falls back to first selected mark).
     const created = await prisma.$transaction(
       generatedQuestions.map((q) => {
         const subtopicId =
           subtopicNameMap.get(q.subtopic_name?.toLowerCase() ?? "") ?? subtopics[0].id;
+        const markId =
+          markValueMap.get(q.mark_value) ?? marks[0].id;
         return prisma.question.create({
           data: {
             syllabus_id:          params.syllabus_id,
@@ -333,7 +342,7 @@ export const questionGeneratorService = {
             subtopic_id:          subtopicId,
             generation_batch_id:  batch.id,
             question_type_id:     params.question_type_id ?? null,
-            mark_id:              params.mark_id,
+            mark_id:              markId,
             difficulty_level_id:  params.difficulty_level_id,
             mode_id:              params.mode_id,
             question_text:        q.question_text ?? "",

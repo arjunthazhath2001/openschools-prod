@@ -6,7 +6,7 @@ const generateSchema = z.object({
   syllabus_id:         z.number().int().positive(),
   chapter_id:          z.number().int().positive(),
   subtopic_ids:        z.array(z.number().int().positive()).min(1),
-  mark_id:             z.number().int().positive(),
+  mark_ids:            z.array(z.number().int().positive()).min(1),
   difficulty_level_id: z.number().int().positive(),
   mode_id:             z.number().int().positive(),
   count:               z.number().int().min(1).max(20),
