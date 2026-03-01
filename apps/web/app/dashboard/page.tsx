@@ -4,7 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import { BookOpen, Trophy, Swords, CreditCard, ArrowRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
+import { GlareCard } from "@/components/ui/glare-card";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -52,46 +52,46 @@ const CARDS = [
 // ─── Spirit Animal Data ───────────────────────────────────────────────────────
 
 const ANIMALS = [
-  { unicode: "1F988", name: "Shark",     emoji: "🦈", symbol: "Bold and relentless — cuts through any obstacle." },
-  { unicode: "1F98A", name: "Fox",       emoji: "🦊", symbol: "Sharp instincts and creative problem-solving." },
-  { unicode: "1F989", name: "Owl",       emoji: "🦉", symbol: "Wisdom and deep curiosity — a natural scholar." },
-  { unicode: "1F43A", name: "Wolf",      emoji: "🐺", symbol: "Strategic and pack-oriented — thrives in teams." },
-  { unicode: "1F985", name: "Eagle",     emoji: "🦅", symbol: "Vision and precision — never misses the big picture." },
-  { unicode: "1F42C", name: "Dolphin",   emoji: "🐬", symbol: "Intelligence meets playfulness — always learning." },
-  { unicode: "1F981", name: "Lion",      emoji: "🦁", symbol: "Courage and leadership — born to lead." },
-  { unicode: "1F419", name: "Octopus",   emoji: "🐙", symbol: "Multi-minded genius — adapts to any challenge." },
-  { unicode: "1F427", name: "Penguin",   emoji: "🐧", symbol: "Resilient under pressure — thrives in cold conditions." },
-  { unicode: "1F98B", name: "Butterfly", emoji: "🦋", symbol: "Transformation through perseverance." },
-  { unicode: "1F99D", name: "Raccoon",   emoji: "🦝", symbol: "Resourceful and clever — always finds a way." },
-  { unicode: "1F9A6", name: "Otter",     emoji: "🦦", symbol: "Joyful persistence — makes hard things look easy." },
-  { unicode: "1F994", name: "Hedgehog",  emoji: "🦔", symbol: "Quiet strength — small but impossible to ignore." },
-  { unicode: "1F998", name: "Kangaroo",  emoji: "🦘", symbol: "Takes great leaps — carries goals forward." },
-  { unicode: "1F9A9", name: "Flamingo",  emoji: "🦩", symbol: "Stands out — confidence shown in full display." },
-  { unicode: "1F99A", name: "Peacock",   emoji: "🦚", symbol: "Excellence presented with grace." },
-  { unicode: "1F99C", name: "Parrot",    emoji: "🦜", symbol: "Quick learner — masters any language or skill." },
-  { unicode: "1F992", name: "Giraffe",   emoji: "🦒", symbol: "Sees further than others — a long-range thinker." },
-  { unicode: "1F418", name: "Elephant",  emoji: "🐘", symbol: "Long memory — never forgets a lesson learned." },
-  { unicode: "1F422", name: "Turtle",    emoji: "🐢", symbol: "Slow is smooth, smooth is fast — consistency wins." },
-  { unicode: "1F40A", name: "Crocodile", emoji: "🐊", symbol: "Patient and explosive — strikes at the right moment." },
-  { unicode: "1F9A5", name: "Sloth",     emoji: "🦥", symbol: "Masters the art of doing more with less." },
-  { unicode: "1F993", name: "Zebra",     emoji: "🦓", symbol: "Uniquely patterned — stands apart from the herd." },
-  { unicode: "1F9A2", name: "Swan",      emoji: "🦢", symbol: "Elegant under pressure — grace through hard work." },
-  { unicode: "1F98F", name: "Rhino",     emoji: "🦏", symbol: "Unstoppable momentum — charges through barriers." },
-  { unicode: "1F99B", name: "Hippo",     emoji: "🦛", symbol: "Powerful beneath the surface — deceptively capable." },
-  { unicode: "1F406", name: "Leopard",   emoji: "🐆", symbol: "Speed, agility, and precision in every move." },
-  { unicode: "1F99E", name: "Lobster",   emoji: "🦞", symbol: "Never stops growing — sheds the old, embraces the new." },
-  { unicode: "1F980", name: "Crab",      emoji: "🦀", symbol: "Finds unconventional paths to success." },
-  { unicode: "1F40B", name: "Whale",     emoji: "🐋", symbol: "Deep thinker — dives into the unknown fearlessly." },
-  { unicode: "1F9A8", name: "Skunk",     emoji: "🦨", symbol: "Unforgettable — leaves a lasting impression." },
-  { unicode: "1F9A1", name: "Badger",    emoji: "🦡", symbol: "Tenacious digger — gets to the root of every problem." },
-  { unicode: "1F999", name: "Llama",     emoji: "🦙", symbol: "Calm under chaos — carries the load without complaint." },
-  { unicode: "1F438", name: "Frog",      emoji: "🐸", symbol: "Adaptable — equally at home anywhere." },
-  { unicode: "1F98E", name: "Lizard",    emoji: "🦎", symbol: "Cold-blooded strategist — thrives in any environment." },
-  { unicode: "1F991", name: "Squid",     emoji: "🦑", symbol: "Master of misdirection — clouds the field when needed." },
-  { unicode: "1F9AB", name: "Beaver",    emoji: "🦫", symbol: "Builder by nature — turns vision into structure." },
-  { unicode: "1F9AD", name: "Seal",      emoji: "🦭", symbol: "Fluid and focused — glides through complexity." },
-  { unicode: "1F98C", name: "Deer",      emoji: "🦌", symbol: "Graceful and alert — always aware of surroundings." },
-  { unicode: "1F9AC", name: "Bison",     emoji: "🦬", symbol: "Endures the storm — strength through perseverance." },
+  { unicode: "1F988", name: "Shark",     emoji: "🦈", cardBg: "#051828", symbol: "Bold and relentless — cuts through any obstacle." },
+  { unicode: "1F98A", name: "Fox",       emoji: "🦊", cardBg: "#3d1500", symbol: "Sharp instincts and creative problem-solving." },
+  { unicode: "1F989", name: "Owl",       emoji: "🦉", cardBg: "#2a1800", symbol: "Wisdom and deep curiosity — a natural scholar." },
+  { unicode: "1F43A", name: "Wolf",      emoji: "🐺", cardBg: "#0f172a", symbol: "Strategic and pack-oriented — thrives in teams." },
+  { unicode: "1F985", name: "Eagle",     emoji: "🦅", cardBg: "#2d1800", symbol: "Vision and precision — never misses the big picture." },
+  { unicode: "1F42C", name: "Dolphin",   emoji: "🐬", cardBg: "#053045", symbol: "Intelligence meets playfulness — always learning." },
+  { unicode: "1F981", name: "Lion",      emoji: "🦁", cardBg: "#3d2200", symbol: "Courage and leadership — born to lead." },
+  { unicode: "1F419", name: "Octopus",   emoji: "🐙", cardBg: "#2d073b", symbol: "Multi-minded genius — adapts to any challenge." },
+  { unicode: "1F427", name: "Penguin",   emoji: "🐧", cardBg: "#0a1426", symbol: "Resilient under pressure — thrives in cold conditions." },
+  { unicode: "1F98B", name: "Butterfly", emoji: "🦋", cardBg: "#1a0840", symbol: "Transformation through perseverance." },
+  { unicode: "1F99D", name: "Raccoon",   emoji: "🦝", cardBg: "#141414", symbol: "Resourceful and clever — always finds a way." },
+  { unicode: "1F9A6", name: "Otter",     emoji: "🦦", cardBg: "#2d1a08", symbol: "Joyful persistence — makes hard things look easy." },
+  { unicode: "1F994", name: "Hedgehog",  emoji: "🦔", cardBg: "#1e1008", symbol: "Quiet strength — small but impossible to ignore." },
+  { unicode: "1F998", name: "Kangaroo",  emoji: "🦘", cardBg: "#3d2200", symbol: "Takes great leaps — carries goals forward." },
+  { unicode: "1F9A9", name: "Flamingo",  emoji: "🦩", cardBg: "#3b0b28", symbol: "Stands out — confidence shown in full display." },
+  { unicode: "1F99A", name: "Peacock",   emoji: "🦚", cardBg: "#073828", symbol: "Excellence presented with grace." },
+  { unicode: "1F99C", name: "Parrot",    emoji: "🦜", cardBg: "#0b3808", symbol: "Quick learner — masters any language or skill." },
+  { unicode: "1F992", name: "Giraffe",   emoji: "🦒", cardBg: "#382200", symbol: "Sees further than others — a long-range thinker." },
+  { unicode: "1F418", name: "Elephant",  emoji: "🐘", cardBg: "#1a1a30", symbol: "Long memory — never forgets a lesson learned." },
+  { unicode: "1F422", name: "Turtle",    emoji: "🐢", cardBg: "#0a2e10", symbol: "Slow is smooth, smooth is fast — consistency wins." },
+  { unicode: "1F40A", name: "Crocodile", emoji: "🐊", cardBg: "#172e08", symbol: "Patient and explosive — strikes at the right moment." },
+  { unicode: "1F9A5", name: "Sloth",     emoji: "🦥", cardBg: "#261808", symbol: "Masters the art of doing more with less." },
+  { unicode: "1F993", name: "Zebra",     emoji: "🦓", cardBg: "#101010", symbol: "Uniquely patterned — stands apart from the herd." },
+  { unicode: "1F9A2", name: "Swan",      emoji: "🦢", cardBg: "#0a1a30", symbol: "Elegant under pressure — grace through hard work." },
+  { unicode: "1F98F", name: "Rhino",     emoji: "🦏", cardBg: "#181818", symbol: "Unstoppable momentum — charges through barriers." },
+  { unicode: "1F99B", name: "Hippo",     emoji: "🦛", cardBg: "#281a38", symbol: "Powerful beneath the surface — deceptively capable." },
+  { unicode: "1F406", name: "Leopard",   emoji: "🐆", cardBg: "#2d1c00", symbol: "Speed, agility, and precision in every move." },
+  { unicode: "1F99E", name: "Lobster",   emoji: "🦞", cardBg: "#380800", symbol: "Never stops growing — sheds the old, embraces the new." },
+  { unicode: "1F980", name: "Crab",      emoji: "🦀", cardBg: "#380800", symbol: "Finds unconventional paths to success." },
+  { unicode: "1F40B", name: "Whale",     emoji: "🐋", cardBg: "#040e1e", symbol: "Deep thinker — dives into the unknown fearlessly." },
+  { unicode: "1F9A8", name: "Skunk",     emoji: "🦨", cardBg: "#0c0c0c", symbol: "Unforgettable — leaves a lasting impression." },
+  { unicode: "1F9A1", name: "Badger",    emoji: "🦡", cardBg: "#181810", symbol: "Tenacious digger — gets to the root of every problem." },
+  { unicode: "1F999", name: "Llama",     emoji: "🦙", cardBg: "#261800", symbol: "Calm under chaos — carries the load without complaint." },
+  { unicode: "1F438", name: "Frog",      emoji: "🐸", cardBg: "#0a2810", symbol: "Adaptable — equally at home anywhere." },
+  { unicode: "1F98E", name: "Lizard",    emoji: "🦎", cardBg: "#0a1c08", symbol: "Cold-blooded strategist — thrives in any environment." },
+  { unicode: "1F991", name: "Squid",     emoji: "🦑", cardBg: "#1a0838", symbol: "Master of misdirection — clouds the field when needed." },
+  { unicode: "1F9AB", name: "Beaver",    emoji: "🦫", cardBg: "#2a1200", symbol: "Builder by nature — turns vision into structure." },
+  { unicode: "1F9AD", name: "Seal",      emoji: "🦭", cardBg: "#0a1c2c", symbol: "Fluid and focused — glides through complexity." },
+  { unicode: "1F98C", name: "Deer",      emoji: "🦌", cardBg: "#2d1000", symbol: "Graceful and alert — always aware of surroundings." },
+  { unicode: "1F9AC", name: "Bison",     emoji: "🦬", cardBg: "#1a0e00", symbol: "Endures the storm — strength through perseverance." },
 ] as const;
 
 const ADJECTIVES = [
@@ -321,159 +321,106 @@ function ProfileCard({
   }
 
   return (
-    <CardContainer containerClassName="w-[240px]" className="w-full">
-      {/* Card shell — canvas as absolute background */}
-      <div
-        className="relative w-full rounded-2xl overflow-hidden"
+    <GlareCard
+      className="flex flex-col px-4 pt-4 pb-4"
+      style={{ background: spirit?.animal.cardBg ?? "#060d1f" }}
+    >
+      {/* HP + type row */}
+      <div className="flex items-center justify-between mb-3">
+        <span
+          className="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
+          style={{ background: "rgba(96,165,250,0.2)", border: "1px solid rgba(96,165,250,0.4)", color: "#60a5fa" }}
+        >
+          Student
+        </span>
+        <p className="text-[10px] font-semibold" style={{ color: "rgba(255,255,255,0.6)" }}>
+          HP&nbsp;<span className="text-sm font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
+        </p>
+      </div>
+
+      {/* Spirit animal */}
+      <div className="flex justify-center mb-2">
+        {spirit ? (
+          <img
+            src={openmoji(spirit.animal.unicode)}
+            alt={spirit.animal.name}
+            width={88}
+            height={88}
+            className="drop-shadow-[0_0_24px_rgba(255,255,255,0.25)]"
+          />
+        ) : (
+          <div className="w-[88px] h-[88px] flex items-center justify-center text-5xl">🌟</div>
+        )}
+      </div>
+
+      {/* Spirit title */}
+      <p className="text-[15px] font-extrabold text-white tracking-tight leading-tight text-center">
+        {spirit ? spirit.title : name}
+      </p>
+
+      {/* Real name */}
+      <p className="text-[11px] mt-0.5 mb-3 text-center" style={{ color: "rgba(148,163,184,0.7)" }}>{name}</p>
+
+      {/* Divider */}
+      <div className="h-px w-full mb-2" style={{ background: "linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent)" }} />
+
+      {/* Symbolism */}
+      {spirit && (
+        <p className="text-[10px] text-center leading-relaxed italic mb-3" style={{ color: "rgba(255,255,255,0.45)" }}>
+          {spirit.animal.symbol}
+        </p>
+      )}
+
+      {/* Stats */}
+      <div className="space-y-2 mb-3">
+        {[
+          { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                    : "—", color: "#60a5fa" },
+          { label: "Questions",  value: stats ? String(stats.total_questions_attempted)            : "—", color: "#a78bfa" },
+          { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}` : "—", color: "#34d399" },
+        ].map(({ label, value, color }) => (
+          <div key={label} className="flex items-center justify-between">
+            <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.45)" }}>{label}</span>
+            {statsLoading ? (
+              <div className="w-8 h-3 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
+            ) : (
+              <span className="text-[12px] font-bold tabular-nums" style={{ color }}>{value}</span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Nationwide rank badge */}
+      {stats?.nationwide_rank && (
+        <>
+          <div className="h-px w-full mb-2" style={{ background: "linear-gradient(to right, transparent, rgba(251,191,36,0.3), transparent)" }} />
+          <div
+            className="w-full text-center py-1.5 rounded-lg mb-3"
+            style={{ background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.25)" }}
+          >
+            <span className="text-[11px] font-bold text-yellow-400">★ Rank #{stats.nationwide_rank} Nationwide</span>
+          </div>
+        </>
+      )}
+
+      {/* Share button */}
+      <button
+        onClick={handleShare}
+        disabled={sharing || !stats}
+        className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 cursor-pointer mt-auto"
         style={{
-          border:    "1px solid rgba(96,165,250,0.35)",
-          boxShadow: "0 0 50px rgba(59,130,246,0.12), 0 0 2px rgba(139,92,246,0.2)",
+          background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+          border:     "1px solid rgba(255,255,255,0.18)",
+          boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
+          color:      "#ffffff",
         }}
       >
-        {/* Dark base */}
-        <div className="absolute inset-0 pointer-events-none" style={{ background: "#060d1f" }} />
-        {/* Dot grid */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            backgroundImage: "radial-gradient(rgba(99,102,241,0.3) 1px, transparent 1px)",
-            backgroundSize:  "14px 14px",
-          }}
-        />
-        {/* Holographic shimmer */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:         "linear-gradient(135deg, transparent 0%, rgba(59,130,246,0.10) 20%, rgba(139,92,246,0.18) 40%, rgba(99,102,241,0.14) 60%, rgba(59,130,246,0.10) 80%, transparent 100%)",
-            backgroundSize:     "300% 300%",
-            animation:          "holo-shift 8s ease infinite",
-          }}
-        />
-
-        {/* Dark overlay for readability */}
-        <div className="absolute inset-0 bg-black/55 pointer-events-none" />
-
-        {/* 3D content */}
-        <CardBody className="relative px-4 pt-4 pb-5">
-
-          {/* HP + type row */}
-          <div className="flex items-center justify-between mb-4">
-            <CardItem translateZ={25}>
-              <span
-                className="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
-                style={{ background: "rgba(96,165,250,0.15)", border: "1px solid rgba(96,165,250,0.4)", color: "#60a5fa" }}
-              >
-                Student
-              </span>
-            </CardItem>
-            <CardItem translateZ={25}>
-              <p className="text-[10px] font-semibold" style={{ color: "rgba(148,163,184,0.8)" }}>
-                HP&nbsp;<span className="text-base font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
-              </p>
-            </CardItem>
-          </div>
-
-          {/* Spirit animal — pops out the most */}
-          <CardItem translateZ={90} className="flex justify-center mb-1 w-full">
-            {spirit ? (
-              <img
-                src={openmoji(spirit.animal.unicode)}
-                alt={spirit.animal.name}
-                width={96}
-                height={96}
-                className="drop-shadow-[0_0_20px_rgba(59,130,246,0.5)]"
-              />
-            ) : (
-              <div className="w-24 h-24 flex items-center justify-center text-5xl">🌟</div>
-            )}
-          </CardItem>
-
-          {/* Spirit title */}
-          <CardItem translateZ={55} className="w-full text-center">
-            <p className="text-[15px] font-extrabold text-white tracking-tight leading-tight">
-              {spirit ? spirit.title : name}
-            </p>
-          </CardItem>
-
-          {/* Real name */}
-          <CardItem translateZ={45} className="w-full text-center mb-3">
-            <p className="text-[11px] mt-0.5" style={{ color: "rgba(96,165,250,0.75)" }}>{name}</p>
-          </CardItem>
-
-          {/* Divider */}
-          <CardItem translateZ={10} className="w-full mb-2">
-            <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(96,165,250,0.4), transparent)" }} />
-          </CardItem>
-
-          {/* Symbolism */}
-          {spirit && (
-            <CardItem translateZ={20} className="w-full mb-3">
-              <p className="text-[10px] text-center leading-relaxed italic" style={{ color: "rgba(148,163,184,0.6)" }}>
-                {spirit.animal.symbol}
-              </p>
-            </CardItem>
-          )}
-
-          {/* Stats as ability rows */}
-          <CardItem translateZ={35} className="w-full mb-3">
-            <div className="space-y-2">
-              {[
-                { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                        : "—", color: "#60a5fa" },
-                { label: "Questions",  value: stats ? String(stats.total_questions_attempted)                : "—", color: "#a78bfa" },
-                { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}`     : "—", color: "#34d399" },
-              ].map(({ label, value, color }) => (
-                <div key={label} className="flex items-center justify-between">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(148,163,184,0.65)" }}>{label}</span>
-                  {statsLoading ? (
-                    <div className="w-8 h-3 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
-                  ) : (
-                    <span className="text-[12px] font-bold tabular-nums" style={{ color }}>{value}</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardItem>
-
-          {/* Nationwide rank badge */}
-          {stats?.nationwide_rank && (
-            <>
-              <CardItem translateZ={10} className="w-full mb-2">
-                <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(251,191,36,0.3), transparent)" }} />
-              </CardItem>
-              <CardItem translateZ={40} className="w-full mb-3">
-                <div
-                  className="w-full text-center py-1.5 rounded-lg"
-                  style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}
-                >
-                  <span className="text-[11px] font-bold text-yellow-400">★ Rank #{stats.nationwide_rank} Nationwide</span>
-                </div>
-              </CardItem>
-            </>
-          )}
-
-          {/* Share button */}
-          <CardItem translateZ={50} className="w-full">
-            <button
-              onClick={handleShare}
-              disabled={sharing || !stats}
-              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
-              style={{
-                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-                border:     "1px solid rgba(255,255,255,0.18)",
-                boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
-                color:      "#ffffff",
-              }}
-            >
-              {sharing ? (
-                <><div className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
-              ) : (
-                <><Share2 size={13} /> Share my card</>
-              )}
-            </button>
-          </CardItem>
-        </CardBody>
-      </div>
-    </CardContainer>
+        {sharing ? (
+          <><div className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
+        ) : (
+          <><Share2 size={13} /> Share my card</>
+        )}
+      </button>
+    </GlareCard>
   );
 }
 
