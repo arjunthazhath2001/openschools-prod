@@ -10,8 +10,19 @@ export const subscriptionsRepository = {
   getStatus: async (user_id: number) => {
     const user = await prisma.user.findUnique({
       where:  { id: user_id },
-      select: { free_questions_used: true },
+      select: { free_questions_used: true, role: true },
     });
+
+    // Admins have unlimited access — treat as active ALL subscription
+    if (user?.role === "ADMIN") {
+      return {
+        free_questions_used:     0,
+        has_active_subscription: true,
+        plan_type:               "ALL" as const,
+        syllabus_id:             null,
+        expiry_date:             null,
+      };
+    }
 
     const now = new Date();
     const sub = await prisma.subscription.findFirst({
@@ -79,8 +90,11 @@ export const subscriptionsRepository = {
   recordView: async (user_id: number, question_syllabus_id: number) => {
     const user = await prisma.user.findUnique({
       where:  { id: user_id },
-      select: { free_questions_used: true },
+      select: { free_questions_used: true, role: true },
     });
+
+    // Admins bypass all restrictions
+    if (user?.role === "ADMIN") return { allowed: true, questions_used: 0 };
 
     const current = user?.free_questions_used ?? 0;
 
