@@ -4,9 +4,12 @@ import { useUser } from "@clerk/nextjs";
 import { BookOpen, Trophy, Swords, CreditCard, ArrowRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CardContainer, CardBody, CardItem } from "@/components/ui/3d-card";
+import { CardBody, CardContainer, CardItem } from "@/components/ui/3d-card";
+import { CanvasRevealEffect } from "@/components/ui/canvas-reveal-effect";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+// ─── Quick-nav cards ──────────────────────────────────────────────────────────
 
 const CARDS = [
   {
@@ -47,6 +50,73 @@ const CARDS = [
   },
 ];
 
+// ─── Spirit Animal Data ───────────────────────────────────────────────────────
+
+const ANIMALS = [
+  { unicode: "1F988", name: "Shark",     emoji: "🦈", symbol: "Bold and relentless — cuts through any obstacle." },
+  { unicode: "1F98A", name: "Fox",       emoji: "🦊", symbol: "Sharp instincts and creative problem-solving." },
+  { unicode: "1F989", name: "Owl",       emoji: "🦉", symbol: "Wisdom and deep curiosity — a natural scholar." },
+  { unicode: "1F43A", name: "Wolf",      emoji: "🐺", symbol: "Strategic and pack-oriented — thrives in teams." },
+  { unicode: "1F985", name: "Eagle",     emoji: "🦅", symbol: "Vision and precision — never misses the big picture." },
+  { unicode: "1F42C", name: "Dolphin",   emoji: "🐬", symbol: "Intelligence meets playfulness — always learning." },
+  { unicode: "1F981", name: "Lion",      emoji: "🦁", symbol: "Courage and leadership — born to lead." },
+  { unicode: "1F419", name: "Octopus",   emoji: "🐙", symbol: "Multi-minded genius — adapts to any challenge." },
+  { unicode: "1F427", name: "Penguin",   emoji: "🐧", symbol: "Resilient under pressure — thrives in cold conditions." },
+  { unicode: "1F98B", name: "Butterfly", emoji: "🦋", symbol: "Transformation through perseverance." },
+  { unicode: "1F99D", name: "Raccoon",   emoji: "🦝", symbol: "Resourceful and clever — always finds a way." },
+  { unicode: "1F9A6", name: "Otter",     emoji: "🦦", symbol: "Joyful persistence — makes hard things look easy." },
+  { unicode: "1F994", name: "Hedgehog",  emoji: "🦔", symbol: "Quiet strength — small but impossible to ignore." },
+  { unicode: "1F998", name: "Kangaroo",  emoji: "🦘", symbol: "Takes great leaps — carries goals forward." },
+  { unicode: "1F9A9", name: "Flamingo",  emoji: "🦩", symbol: "Stands out — confidence shown in full display." },
+  { unicode: "1F99A", name: "Peacock",   emoji: "🦚", symbol: "Excellence presented with grace." },
+  { unicode: "1F99C", name: "Parrot",    emoji: "🦜", symbol: "Quick learner — masters any language or skill." },
+  { unicode: "1F992", name: "Giraffe",   emoji: "🦒", symbol: "Sees further than others — a long-range thinker." },
+  { unicode: "1F418", name: "Elephant",  emoji: "🐘", symbol: "Long memory — never forgets a lesson learned." },
+  { unicode: "1F422", name: "Turtle",    emoji: "🐢", symbol: "Slow is smooth, smooth is fast — consistency wins." },
+  { unicode: "1F40A", name: "Crocodile", emoji: "🐊", symbol: "Patient and explosive — strikes at the right moment." },
+  { unicode: "1F9A5", name: "Sloth",     emoji: "🦥", symbol: "Masters the art of doing more with less." },
+  { unicode: "1F993", name: "Zebra",     emoji: "🦓", symbol: "Uniquely patterned — stands apart from the herd." },
+  { unicode: "1F9A2", name: "Swan",      emoji: "🦢", symbol: "Elegant under pressure — grace through hard work." },
+  { unicode: "1F98F", name: "Rhino",     emoji: "🦏", symbol: "Unstoppable momentum — charges through barriers." },
+  { unicode: "1F99B", name: "Hippo",     emoji: "🦛", symbol: "Powerful beneath the surface — deceptively capable." },
+  { unicode: "1F406", name: "Leopard",   emoji: "🐆", symbol: "Speed, agility, and precision in every move." },
+  { unicode: "1F99E", name: "Lobster",   emoji: "🦞", symbol: "Never stops growing — sheds the old, embraces the new." },
+  { unicode: "1F980", name: "Crab",      emoji: "🦀", symbol: "Finds unconventional paths to success." },
+  { unicode: "1F40B", name: "Whale",     emoji: "🐋", symbol: "Deep thinker — dives into the unknown fearlessly." },
+  { unicode: "1F9A8", name: "Skunk",     emoji: "🦨", symbol: "Unforgettable — leaves a lasting impression." },
+  { unicode: "1F9A1", name: "Badger",    emoji: "🦡", symbol: "Tenacious digger — gets to the root of every problem." },
+  { unicode: "1F999", name: "Llama",     emoji: "🦙", symbol: "Calm under chaos — carries the load without complaint." },
+  { unicode: "1F438", name: "Frog",      emoji: "🐸", symbol: "Adaptable — equally at home anywhere." },
+  { unicode: "1F98E", name: "Lizard",    emoji: "🦎", symbol: "Cold-blooded strategist — thrives in any environment." },
+  { unicode: "1F991", name: "Squid",     emoji: "🦑", symbol: "Master of misdirection — clouds the field when needed." },
+  { unicode: "1F9AB", name: "Beaver",    emoji: "🦫", symbol: "Builder by nature — turns vision into structure." },
+  { unicode: "1F9AD", name: "Seal",      emoji: "🦭", symbol: "Fluid and focused — glides through complexity." },
+  { unicode: "1F98C", name: "Deer",      emoji: "🦌", symbol: "Graceful and alert — always aware of surroundings." },
+  { unicode: "1F9AC", name: "Bison",     emoji: "🦬", symbol: "Endures the storm — strength through perseverance." },
+] as const;
+
+const ADJECTIVES = [
+  "Cosmic",   "Silent",   "Ancient",  "Fierce",   "Noble",
+  "Swift",    "Mystic",   "Bold",     "Clever",   "Dark",
+  "Bright",   "Stormy",   "Arctic",   "Golden",   "Iron",
+  "Shadow",   "Thunder",  "Crystal",  "Lunar",    "Solar",
+  "Neon",     "Electric", "Phantom",  "Wandering","Vigilant",
+  "Radiant",  "Frozen",   "Burning",  "Midnight", "Sapphire",
+  "Emerald",  "Crimson",  "Obsidian", "Stellar",  "Atomic",
+  "Quantum",  "Digital",  "Primal",   "Sacred",   "Vivid",
+] as const;
+
+function getSpiritAnimal(userId: number) {
+  // Modulo always produces a valid index — non-null assertion is safe
+  const animal    = ANIMALS[userId % ANIMALS.length]!;
+  const adjective = ADJECTIVES[Math.floor(userId / ANIMALS.length) % ADJECTIVES.length]!;
+  return { animal, adjective, title: `${adjective} ${animal.name}` };
+}
+
+function openmoji(unicode: string) {
+  return `https://openmoji.org/data/color/svg/${unicode}.svg`;
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type UserStats = {
@@ -68,22 +138,13 @@ function formatTime(seconds: number): string {
   return `${h}h ${m}m`;
 }
 
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2);
-}
-
-// ─── Canvas card generator ────────────────────────────────────────────────────
+// ─── Canvas share card ────────────────────────────────────────────────────────
 
 async function generateShareCard(
-  name: string,
-  username: string,
-  imageUrl: string | null,
-  stats: UserStats,
+  name:        string,
+  spiritTitle: string,
+  animalEmoji: string,
+  stats:       UserStats,
 ): Promise<Blob> {
   const W = 1080;
   const H = 1920;
@@ -92,16 +153,16 @@ async function generateShareCard(
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
 
-  // ── Background ──
+  // Background
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0,    "#080d1c");
-  bg.addColorStop(0.45, "#0c1836");
-  bg.addColorStop(1,    "#080d1c");
+  bg.addColorStop(0,    "#040810");
+  bg.addColorStop(0.45, "#07112b");
+  bg.addColorStop(1,    "#040810");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle dot grid
-  ctx.fillStyle = "rgba(255,255,255,0.03)";
+  // Dot grid
+  ctx.fillStyle = "rgba(255,255,255,0.025)";
   for (let x = 40; x < W; x += 60) {
     for (let y = 40; y < H; y += 60) {
       ctx.beginPath();
@@ -110,7 +171,7 @@ async function generateShareCard(
     }
   }
 
-  // Blue accent line at top
+  // Top accent line
   const topGrad = ctx.createLinearGradient(0, 0, W, 0);
   topGrad.addColorStop(0,   "transparent");
   topGrad.addColorStop(0.5, "#3B82F6");
@@ -118,151 +179,77 @@ async function generateShareCard(
   ctx.fillStyle = topGrad;
   ctx.fillRect(0, 0, W, 3);
 
-  // ── Logo ──
+  // Logo
   ctx.fillStyle = "#3B82F6";
   ctx.font      = "bold 38px system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText("⚡ OpenSchools", W / 2, 90);
 
-  // ── Avatar circle ──
-  const AX = W / 2;
-  const AY = 310;
-  const AR = 130;
-
-  // Glowing ring
+  // Glow ring
   ctx.shadowColor = "#3B82F6";
-  ctx.shadowBlur  = 40;
-  ctx.strokeStyle = "#3B82F6";
-  ctx.lineWidth   = 4;
+  ctx.shadowBlur  = 60;
+  ctx.strokeStyle = "rgba(59,130,246,0.4)";
+  ctx.lineWidth   = 3;
   ctx.beginPath();
-  ctx.arc(AX, AY, AR + 8, 0, Math.PI * 2);
+  ctx.arc(W / 2, 320, 150, 0, Math.PI * 2);
   ctx.stroke();
   ctx.shadowBlur = 0;
 
-  // Try to load the Clerk avatar (may fail due to CORS)
-  let drewImage = false;
-  if (imageUrl) {
-    try {
-      const img = await new Promise<HTMLImageElement>((res, rej) => {
-        const el = new Image();
-        el.crossOrigin = "anonymous";
-        el.onload  = () => res(el);
-        el.onerror = rej;
-        el.src = imageUrl;
-      });
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(AX, AY, AR, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(img, AX - AR, AY - AR, AR * 2, AR * 2);
-      ctx.restore();
-      drewImage = true;
-    } catch { /* fall through to initials */ }
-  }
+  // Animal emoji
+  ctx.font         = "160px 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+  ctx.textAlign    = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(animalEmoji, W / 2, 320);
+  ctx.textBaseline = "alphabetic";
 
-  if (!drewImage) {
-    // Initials circle
-    const avatarBg = ctx.createLinearGradient(AX - AR, AY - AR, AX + AR, AY + AR);
-    avatarBg.addColorStop(0, "#1d4ed8");
-    avatarBg.addColorStop(1, "#4f46e5");
-    ctx.fillStyle = avatarBg;
-    ctx.beginPath();
-    ctx.arc(AX, AY, AR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle   = "rgba(255,255,255,0.9)";
-    ctx.font        = `bold ${AR * 0.7}px system-ui, sans-serif`;
-    ctx.textAlign   = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(getInitials(name), AX, AY);
-    ctx.textBaseline = "alphabetic";
-  }
+  // Name
+  ctx.fillStyle = "#ffffff";
+  ctx.font      = "bold 64px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(name, W / 2, 560);
 
-  // ── Name + Username ──
-  ctx.fillStyle   = "#ffffff";
-  ctx.font        = "bold 64px system-ui, sans-serif";
-  ctx.textAlign   = "center";
-  ctx.fillText(name, W / 2, 520);
-
+  // Spirit title
   ctx.fillStyle = "#60a5fa";
-  ctx.font      = "36px system-ui, sans-serif";
-  ctx.fillText(`@${username}`, W / 2, 590);
+  ctx.font      = "bold 40px system-ui, sans-serif";
+  ctx.fillText(spiritTitle, W / 2, 630);
 
-  // ── Divider ──
+  // Divider
   const div = ctx.createLinearGradient(160, 0, W - 160, 0);
   div.addColorStop(0,   "transparent");
   div.addColorStop(0.5, "rgba(255,255,255,0.15)");
   div.addColorStop(1,   "transparent");
   ctx.fillStyle = div;
-  ctx.fillRect(160, 640, W - 320, 1);
+  ctx.fillRect(160, 690, W - 320, 1);
 
-  // ── Stats ──
+  // Stats
   function drawStat(cx: number, cy: number, value: string, label: string) {
-    ctx.fillStyle   = "#ffffff";
-    ctx.font        = "bold 76px system-ui, sans-serif";
-    ctx.textAlign   = "center";
+    ctx.fillStyle    = "#ffffff";
+    ctx.font         = "bold 76px system-ui, sans-serif";
+    ctx.textAlign    = "center";
     ctx.fillText(value, cx, cy);
     ctx.fillStyle = "#64748b";
     ctx.font      = "bold 26px system-ui, sans-serif";
     ctx.fillText(label, cx, cy + 50);
   }
 
-  const statY = 800;
-  const col1 = W * 0.2;
-  const col2 = W * 0.5;
-  const col3 = W * 0.8;
+  const statY = 850;
+  drawStat(W * 0.2, statY, formatTime(stats.total_seconds),                    "HOURS");
+  drawStat(W * 0.5, statY, String(stats.total_questions_attempted),            "QUESTIONS");
+  drawStat(W * 0.8, statY, `${stats.contests_won}/${stats.contests_attended}`, "CONTESTS");
 
-  drawStat(col1, statY, formatTime(stats.total_seconds),             "HOURS");
-  drawStat(col2, statY, String(stats.total_questions_attempted),     "QUESTIONS");
-  drawStat(col3, statY, `${stats.contests_won}/${stats.contests_attended}`, "CONTESTS");
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.fillRect(W * 0.35, 780, 1, 160);
+  ctx.fillRect(W * 0.65, 780, 1, 160);
 
-  // Vertical dividers between stats
-  ctx.fillStyle = "rgba(255,255,255,0.08)";
-  ctx.fillRect(W * 0.35 - 0.5, 720, 1, 160);
-  ctx.fillRect(W * 0.65 - 0.5, 720, 1, 160);
-
-  // ── Badge strip ──
-  const badgeY = 1000;
-  const badgeH = 80;
-  const badgeW = 420;
-  const badgeBg = ctx.createLinearGradient(W / 2 - badgeW / 2, 0, W / 2 + badgeW / 2, 0);
-  badgeBg.addColorStop(0, "rgba(59,130,246,0.15)");
-  badgeBg.addColorStop(1, "rgba(99,102,241,0.15)");
-  ctx.fillStyle = badgeBg;
-  // Rounded rect (manual, no ctx.roundRect on older browsers)
-  const bx = W / 2 - badgeW / 2;
-  const by = badgeY;
-  const br = 40;
-  ctx.beginPath();
-  ctx.moveTo(bx + br, by);
-  ctx.lineTo(bx + badgeW - br, by);
-  ctx.quadraticCurveTo(bx + badgeW, by, bx + badgeW, by + br);
-  ctx.lineTo(bx + badgeW, by + badgeH - br);
-  ctx.quadraticCurveTo(bx + badgeW, by + badgeH, bx + badgeW - br, by + badgeH);
-  ctx.lineTo(bx + br, by + badgeH);
-  ctx.quadraticCurveTo(bx, by + badgeH, bx, by + badgeH - br);
-  ctx.lineTo(bx, by + br);
-  ctx.quadraticCurveTo(bx, by, bx + br, by);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = "rgba(99,102,241,0.35)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-
-  ctx.fillStyle = "#a5b4fc";
-  ctx.font      = "bold 30px system-ui, sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("🎓 Student · OpenSchools", W / 2, badgeY + 50);
-
-  // ── Rank ──
+  // Rank
   if (stats.nationwide_rank) {
     ctx.fillStyle = "#fbbf24";
-    ctx.font      = "bold 34px system-ui, sans-serif";
+    ctx.font      = "bold 38px system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`★ Rank #${stats.nationwide_rank} Nationwide`, W / 2, badgeY + 150);
+    ctx.fillText(`★  Rank #${stats.nationwide_rank} Nationwide`, W / 2, 1060);
   }
 
-  // ── Footer ──
-  // Bottom accent line
+  // Footer
   const botGrad = ctx.createLinearGradient(0, 0, W, 0);
   botGrad.addColorStop(0,   "transparent");
   botGrad.addColorStop(0.5, "#3B82F6");
@@ -284,28 +271,28 @@ async function generateShareCard(
   });
 }
 
-// ─── Profile card (3D Pokemon card) ──────────────────────────────────────────
+// ─── Profile Card (portrait Pokemon card) ────────────────────────────────────
 
 function ProfileCard({
   name,
-  username,
-  imageUrl,
+  dbUserId,
   stats,
   statsLoading,
 }: {
   name:         string;
-  username:     string;
-  imageUrl:     string | null;
+  dbUserId:     number | null;
   stats:        UserStats | null;
   statsLoading: boolean;
 }) {
   const [sharing, setSharing] = useState(false);
+  const spirit = dbUserId ? getSpiritAnimal(dbUserId) : null;
+  const hp     = stats ? Math.min(999, Math.floor(stats.total_seconds / 3600)) : 0;
 
   async function handleShare() {
-    if (!stats) return;
+    if (!stats || !spirit) return;
     setSharing(true);
     try {
-      const blob = await generateShareCard(name, username, imageUrl, stats);
+      const blob = await generateShareCard(name, spirit.title, spirit.animal.emoji, stats);
       const file = new File([blob], "openschools-card.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "My OpenSchools profile" });
@@ -317,131 +304,154 @@ function ProfileCard({
         a.click();
         URL.revokeObjectURL(url);
       }
-    } catch { /* user cancelled or unsupported */ }
+    } catch { /* user cancelled */ }
     finally { setSharing(false); }
   }
 
-  const hp = stats ? Math.min(999, Math.floor(stats.total_seconds / 3600)) : 0;
-
   return (
-    <CardContainer containerClassName="mb-6 w-full" className="w-full">
-      <CardBody
-        className="w-full rounded-2xl px-5 pt-4 pb-5"
+    <CardContainer containerClassName="w-[240px]" className="w-full">
+      {/* Card shell — canvas as absolute background */}
+      <div
+        className="relative w-full rounded-2xl overflow-hidden"
         style={{
-          background: "linear-gradient(135deg, #0f1729 0%, #1a2744 60%, #0f1729 100%)",
-          border:     "1px solid rgba(96,165,250,0.3)",
-          boxShadow:  "0 0 40px rgba(59,130,246,0.08), inset 0 1px 0 rgba(255,255,255,0.05)",
+          border:    "1px solid rgba(96,165,250,0.35)",
+          boxShadow: "0 0 50px rgba(59,130,246,0.12), 0 0 2px rgba(139,92,246,0.2)",
         }}
       >
-        {/* Top row: type badge + HP */}
-        <div className="flex items-center justify-between mb-5">
-          <CardItem translateZ={20}>
-            <span
-              className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider"
-              style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", color: "#60a5fa" }}
-            >
-              Student
-            </span>
-          </CardItem>
-          <CardItem translateZ={20}>
-            <p className="text-[11px] font-semibold" style={{ color: "rgba(148,163,184,0.8)" }}>
-              HP&nbsp;<span className="text-lg font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
-            </p>
-          </CardItem>
+        {/* Always-on glitter canvas */}
+        <div className="absolute inset-0 pointer-events-none">
+          <CanvasRevealEffect
+            animationSpeed={2}
+            containerClassName="!bg-[#060d1f]"
+            colors={[[59, 130, 246], [99, 102, 241], [139, 92, 246]]}
+            dotSize={2}
+            showGradient={false}
+          />
         </div>
 
-        {/* Avatar — pops out the most */}
-        <CardItem translateZ={80} className="flex justify-center mb-3 w-full">
-          {imageUrl ? (
-            <img
-              src={imageUrl}
-              alt={name}
-              className="w-20 h-20 rounded-full object-cover"
-              style={{ border: "3px solid rgba(59,130,246,0.8)", boxShadow: "0 0 24px rgba(59,130,246,0.45), 0 0 8px rgba(59,130,246,0.3)" }}
-            />
-          ) : (
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-2xl"
-              style={{ background: "linear-gradient(135deg, #1d4ed8, #4f46e5)", border: "3px solid rgba(59,130,246,0.8)", boxShadow: "0 0 24px rgba(59,130,246,0.45)" }}
-            >
-              {getInitials(name)}
-            </div>
-          )}
-        </CardItem>
+        {/* Dark overlay for readability */}
+        <div className="absolute inset-0 bg-black/55 pointer-events-none" />
 
-        {/* Name */}
-        <CardItem translateZ={50} className="w-full text-center">
-          <p className="text-[15px] font-bold text-white leading-tight">{name}</p>
-        </CardItem>
+        {/* 3D content */}
+        <CardBody className="relative px-4 pt-4 pb-5">
 
-        {/* Username */}
-        <CardItem translateZ={40} className="w-full text-center mb-4">
-          <p className="text-[12px] text-blue-400 mt-0.5">@{username}</p>
-        </CardItem>
-
-        {/* Divider */}
-        <CardItem translateZ={10} className="w-full mb-3">
-          <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(96,165,250,0.35), transparent)" }} />
-        </CardItem>
-
-        {/* Stats as ability rows */}
-        <CardItem translateZ={30} className="w-full mb-3">
-          <div className="space-y-2.5">
-            {[
-              { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                        : "—", color: "#60a5fa" },
-              { label: "Questions",  value: stats ? String(stats.total_questions_attempted)                : "—", color: "#a78bfa" },
-              { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}`     : "—", color: "#34d399" },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "rgba(148,163,184,0.75)" }}>{label}</span>
-                {statsLoading ? (
-                  <div className="w-8 h-3.5 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
-                ) : (
-                  <span className="text-[13px] font-bold tabular-nums" style={{ color }}>{value}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        </CardItem>
-
-        {/* Nationwide rank badge */}
-        {stats?.nationwide_rank && (
-          <>
-            <CardItem translateZ={10} className="w-full mb-3">
-              <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(251,191,36,0.25), transparent)" }} />
-            </CardItem>
-            <CardItem translateZ={35} className="w-full mb-3">
-              <div
-                className="w-full text-center py-2 rounded-xl"
-                style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}
+          {/* HP + type row */}
+          <div className="flex items-center justify-between mb-4">
+            <CardItem translateZ={25}>
+              <span
+                className="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
+                style={{ background: "rgba(96,165,250,0.15)", border: "1px solid rgba(96,165,250,0.4)", color: "#60a5fa" }}
               >
-                <span className="text-[12px] font-bold text-yellow-400">★ Rank #{stats.nationwide_rank} Nationwide</span>
-              </div>
+                Student
+              </span>
             </CardItem>
-          </>
-        )}
+            <CardItem translateZ={25}>
+              <p className="text-[10px] font-semibold" style={{ color: "rgba(148,163,184,0.8)" }}>
+                HP&nbsp;<span className="text-base font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
+              </p>
+            </CardItem>
+          </div>
 
-        {/* Share button */}
-        <CardItem translateZ={45} className="w-full">
-          <button
-            onClick={handleShare}
-            disabled={sharing || !stats}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
-            style={{
-              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-              border:     "1px solid rgba(255,255,255,0.18)",
-              boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
-              color:      "#ffffff",
-            }}
-          >
-            {sharing ? (
-              <><div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
+          {/* Spirit animal — pops out the most */}
+          <CardItem translateZ={90} className="flex justify-center mb-1 w-full">
+            {spirit ? (
+              <img
+                src={openmoji(spirit.animal.unicode)}
+                alt={spirit.animal.name}
+                width={96}
+                height={96}
+                className="drop-shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+              />
             ) : (
-              <><Share2 size={14} /> Share my card</>
+              <div className="w-24 h-24 flex items-center justify-center text-5xl">🌟</div>
             )}
-          </button>
-        </CardItem>
-      </CardBody>
+          </CardItem>
+
+          {/* Spirit title */}
+          <CardItem translateZ={55} className="w-full text-center">
+            <p className="text-[15px] font-extrabold text-white tracking-tight leading-tight">
+              {spirit ? spirit.title : name}
+            </p>
+          </CardItem>
+
+          {/* Real name */}
+          <CardItem translateZ={45} className="w-full text-center mb-3">
+            <p className="text-[11px] mt-0.5" style={{ color: "rgba(96,165,250,0.75)" }}>{name}</p>
+          </CardItem>
+
+          {/* Divider */}
+          <CardItem translateZ={10} className="w-full mb-2">
+            <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(96,165,250,0.4), transparent)" }} />
+          </CardItem>
+
+          {/* Symbolism */}
+          {spirit && (
+            <CardItem translateZ={20} className="w-full mb-3">
+              <p className="text-[10px] text-center leading-relaxed italic" style={{ color: "rgba(148,163,184,0.6)" }}>
+                {spirit.animal.symbol}
+              </p>
+            </CardItem>
+          )}
+
+          {/* Stats as ability rows */}
+          <CardItem translateZ={35} className="w-full mb-3">
+            <div className="space-y-2">
+              {[
+                { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                        : "—", color: "#60a5fa" },
+                { label: "Questions",  value: stats ? String(stats.total_questions_attempted)                : "—", color: "#a78bfa" },
+                { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}`     : "—", color: "#34d399" },
+              ].map(({ label, value, color }) => (
+                <div key={label} className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(148,163,184,0.65)" }}>{label}</span>
+                  {statsLoading ? (
+                    <div className="w-8 h-3 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
+                  ) : (
+                    <span className="text-[12px] font-bold tabular-nums" style={{ color }}>{value}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardItem>
+
+          {/* Nationwide rank badge */}
+          {stats?.nationwide_rank && (
+            <>
+              <CardItem translateZ={10} className="w-full mb-2">
+                <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(251,191,36,0.3), transparent)" }} />
+              </CardItem>
+              <CardItem translateZ={40} className="w-full mb-3">
+                <div
+                  className="w-full text-center py-1.5 rounded-lg"
+                  style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}
+                >
+                  <span className="text-[11px] font-bold text-yellow-400">★ Rank #{stats.nationwide_rank} Nationwide</span>
+                </div>
+              </CardItem>
+            </>
+          )}
+
+          {/* Share button */}
+          <CardItem translateZ={50} className="w-full">
+            <button
+              onClick={handleShare}
+              disabled={sharing || !stats}
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
+              style={{
+                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                border:     "1px solid rgba(255,255,255,0.18)",
+                boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
+                color:      "#ffffff",
+              }}
+            >
+              {sharing ? (
+                <><div className="w-3 h-3 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
+              ) : (
+                <><Share2 size={13} /> Share my card</>
+              )}
+            </button>
+          </CardItem>
+        </CardBody>
+      </div>
     </CardContainer>
   );
 }
@@ -452,92 +462,98 @@ export default function DashboardHome() {
   const { user } = useUser();
   const firstName = user?.firstName ?? user?.username ?? "there";
   const fullName  = user?.fullName  ?? user?.firstName ?? user?.username ?? "Student";
-  const username  = user?.username  ?? "student";
-  const imageUrl  = user?.imageUrl  ?? null;
 
+  const [dbUserId,     setDbUserId]     = useState<number | null>(null);
   const [stats,        setStats]        = useState<UserStats | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
 
+  // ── Resolve DB user id ──
   useEffect(() => {
-    function fetchStats(userId: number) {
-      fetch(`${API}/practice/stats?user_id=${userId}`)
-        .then((r) => r.json())
-        .then((data: UserStats) => setStats(data))
-        .catch(() => {})
-        .finally(() => setStatsLoading(false));
-    }
-
     try {
       const raw = localStorage.getItem("openschools_user");
       if (raw) {
         const { id } = JSON.parse(raw) as { id?: number };
-        if (id) { fetchStats(id); return; }
+        if (id) { setDbUserId(id); return; }
       }
     } catch { /* ignore */ }
-
     function onSync(e: Event) {
       const d = (e as CustomEvent<{ id?: number } | null>).detail;
-      if (d?.id) fetchStats(d.id);
+      if (d?.id) setDbUserId(d.id);
     }
     window.addEventListener("usersync", onSync);
     return () => window.removeEventListener("usersync", onSync);
   }, []);
 
+  // ── Fetch stats once user id is known ──
+  useEffect(() => {
+    if (!dbUserId) return;
+    fetch(`${API}/practice/stats?user_id=${dbUserId}`)
+      .then((r) => r.json())
+      .then((data: UserStats) => setStats(data))
+      .catch(() => {})
+      .finally(() => setStatsLoading(false));
+  }, [dbUserId]);
+
   return (
-    <div className="flex-1 p-6 md:p-10 max-w-3xl w-full mx-auto">
+    <div className="flex-1 p-6 md:p-8 max-w-5xl w-full mx-auto">
       {/* Greeting */}
-      <div className="mb-6">
+      <div className="mb-7">
         <h1 className="text-2xl font-semibold text-[var(--foreground)] mb-1">
           Hey, {firstName} 👋
         </h1>
         <p className="text-sm text-[var(--muted)]">Welcome to your dashboard. What would you like to do?</p>
       </div>
 
-      {/* Profile card */}
-      <ProfileCard
-        name={fullName}
-        username={username}
-        imageUrl={imageUrl}
-        stats={stats}
-        statsLoading={statsLoading}
-      />
+      {/* Two-column layout: portrait card + quick-nav */}
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
 
-      {/* Quick-nav cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {CARDS.map(({ href, icon: Icon, label, description, color, glow, border }) => (
-          <Link
-            key={href}
-            href={href}
-            className="group flex items-start gap-4 p-4 rounded-2xl transition-smooth cursor-pointer"
-            style={{
-              background:  `var(--card-bg)`,
-              border:      `1px solid var(--card-border)`,
-            }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLAnchorElement).style.background = glow;
-              (e.currentTarget as HTMLAnchorElement).style.border     = `1px solid ${border}`;
-            }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLAnchorElement).style.background = "var(--card-bg)";
-              (e.currentTarget as HTMLAnchorElement).style.border     = "1px solid var(--card-border)";
-            }}
-          >
-            <div
-              className="p-2.5 rounded-xl shrink-0"
-              style={{ background: glow, border: `1px solid ${border}` }}
+        {/* Portrait Pokemon card */}
+        <div className="w-full lg:w-auto flex justify-center shrink-0">
+          <ProfileCard
+            name={fullName}
+            dbUserId={dbUserId}
+            stats={stats}
+            statsLoading={statsLoading}
+          />
+        </div>
+
+        {/* Quick-nav cards */}
+        <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+          {CARDS.map(({ href, icon: Icon, label, description, color, glow, border }) => (
+            <Link
+              key={href}
+              href={href}
+              className="group flex items-start gap-4 p-4 rounded-2xl transition-smooth cursor-pointer"
+              style={{
+                background: "var(--card-bg)",
+                border:     "1px solid var(--card-border)",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = glow;
+                (e.currentTarget as HTMLAnchorElement).style.border     = `1px solid ${border}`;
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLAnchorElement).style.background = "var(--card-bg)";
+                (e.currentTarget as HTMLAnchorElement).style.border     = "1px solid var(--card-border)";
+              }}
             >
-              <Icon size={18} className={color} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-[var(--foreground)] mb-0.5">{label}</p>
-              <p className="text-[12px] text-[var(--muted)] leading-relaxed">{description}</p>
-            </div>
-            <ArrowRight
-              size={15}
-              className="shrink-0 text-[var(--muted)] group-hover:text-[var(--foreground)] transition-smooth mt-0.5"
-            />
-          </Link>
-        ))}
+              <div
+                className="p-2.5 rounded-xl shrink-0"
+                style={{ background: glow, border: `1px solid ${border}` }}
+              >
+                <Icon size={18} className={color} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-[var(--foreground)] mb-0.5">{label}</p>
+                <p className="text-[12px] text-[var(--muted)] leading-relaxed">{description}</p>
+              </div>
+              <ArrowRight
+                size={15}
+                className="shrink-0 text-[var(--muted)] group-hover:text-[var(--foreground)] transition-smooth mt-0.5"
+              />
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   );
