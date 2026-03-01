@@ -20,6 +20,8 @@ export default function RootLayout({
 }) {
   return (
     <ClerkProvider
+      signInFallbackRedirectUrl="/practice"
+      signUpFallbackRedirectUrl="/practice"
       appearance={{
         layout: {
           unsafe_disableDevelopmentModeWarnings: true,
