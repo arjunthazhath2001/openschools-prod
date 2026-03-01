@@ -189,7 +189,8 @@ const SHARE_PLATFORMS = [
 ] as const;
 
 function ShareModal({ questionId, onClose }: { questionId: number; onClose: () => void }) {
-  const [copied, setCopied] = useState(false);
+  const [copied,       setCopied]       = useState(false);
+  const [instaCopied,  setInstaCopied]  = useState(false);
   const shareUrl = typeof window !== "undefined"
     ? `${window.location.origin}/q/${questionId}`
     : `https://openschools.space/q/${questionId}`;
@@ -204,11 +205,13 @@ function ShareModal({ questionId, onClose }: { questionId: number; onClose: () =
   function openPlatform(platform: typeof SHARE_PLATFORMS[number]) {
     if (platform.getUrl) {
       window.open(platform.getUrl(shareUrl), "_blank", "noopener,noreferrer");
+      onClose();
     } else {
-      // Instagram — copy link
+      // Instagram has no web share URL — copy the link and tell the user
       copyLink();
+      setInstaCopied(true);
+      setTimeout(onClose, 1800);
     }
-    onClose();
   }
 
   return (
@@ -253,6 +256,13 @@ function ShareModal({ questionId, onClose }: { questionId: number; onClose: () =
             </button>
           ))}
         </div>
+
+        {/* Instagram feedback */}
+        {instaCopied && (
+          <p className="text-[11px] text-center text-emerald-400 font-medium">
+            Link copied! Open Instagram and paste it.
+          </p>
+        )}
 
         {/* Copy link */}
         <div
