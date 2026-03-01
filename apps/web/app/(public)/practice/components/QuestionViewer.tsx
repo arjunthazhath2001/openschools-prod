@@ -11,8 +11,10 @@ import "github-markdown-css/github-markdown.css";
 
 export type Question = {
   id: number;
-  question_text: string;
-  answer_text:   string;
+  question_text:      string;
+  answer_text:        string;
+  question_image_url: string | null;
+  answer_image_url:   string | null;
   chapter:          { name: string } | null;
   subtopic:         { name: string } | null;
   mark:             { value: number } | null;
@@ -100,9 +102,21 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="max-h-[70vh] overflow-y-auto p-5"
+            className="max-h-[70vh] overflow-y-auto p-5 space-y-4"
           >
             <MarkdownBody content={content} />
+            {(view === "question" ? question.question_image_url : question.answer_image_url) && (
+              <div
+                className="rounded-lg overflow-hidden"
+                style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(
+                    (view === "question" ? question.question_image_url : question.answer_image_url) as string,
+                    { USE_PROFILES: { svg: true, svgFilters: true } }
+                  ),
+                }}
+              />
+            )}
           </motion.div>
         </AnimatePresence>
       </div>

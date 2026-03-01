@@ -21,6 +21,8 @@ interface GeneratedQuestion {
   quiz_question:        string;
   quiz_expected_answer: string;
   evaluation_type:      "TEXT" | "NUMERIC";
+  question_diagram_svg: string | null;
+  answer_diagram_svg:   string | null;
 }
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
@@ -78,7 +80,19 @@ Each object must have exactly these fields:
 - "answer_text": a comprehensive answer/solution with step-by-step explanation where applicable
 - "quiz_question": a concise interactive version suitable for a quiz app (shorter than question_text)
 - "quiz_expected_answer": the exact expected answer for automated evaluation (brief and precise)
-- "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"`;
+- "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"
+- "question_diagram_svg": an SVG string if the question itself contains or references a diagram (e.g., "Based on the diagram below…"). Set to null if not needed.
+- "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.
+
+SVG DIAGRAM RULES (apply whenever generating an SVG field):
+1. Use viewBox="0 0 480 320" — do NOT set fixed width/height attributes (use width="100%" instead).
+2. Background: transparent (no rect fill on the root <svg>).
+3. Colour palette — axes/grid: #6B7280; primary curve: #3B82F6; secondary curve: #EF4444; equilibrium/highlight: #10B981; text labels: #F3F4F6.
+4. Always label axes (e.g., "Price (₹)", "Quantity"), key curves (D, S, DD, SS), and intersection points (E, E₁).
+5. Use clean, straight or gently curved paths — no jagged lines.
+6. Font: font-family="system-ui, sans-serif" font-size="13" for labels; font-size="11" for axis tick values.
+7. Keep diagrams minimal and CBSE-standard — do not add decorative elements.
+8. Escape any double quotes inside the SVG string using \" so the JSON remains valid.`;
 
   // ── Dynamic block (fresh per subtopic call) ───────────────────────────────
   const templateSection = args.templates
@@ -311,6 +325,8 @@ export const questionGeneratorService = {
             quiz_question:        q.quiz_question ?? q.question_text ?? "",
             quiz_expected_answer: q.quiz_expected_answer ?? q.answer_text ?? "",
             evaluation_type:      q.evaluation_type === "NUMERIC" ? "NUMERIC" : "TEXT",
+            question_image_url:   q.question_diagram_svg ?? null,
+            answer_image_url:     q.answer_diagram_svg ?? null,
             is_approved:          false,
             is_active:            false,
           },

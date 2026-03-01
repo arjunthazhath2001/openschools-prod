@@ -11,6 +11,8 @@ type Question = {
   id: number;
   question_text: string;
   answer_text: string;
+  question_image_url: string | null;
+  answer_image_url:   string | null;
   chapter:          { name: string } | null;
   subtopic:         { name: string } | null;
   mark:             { value: number } | null;
@@ -131,10 +133,22 @@ export default function SharedQuestionClient({ question }: { question: Question 
 
           {/* Content card */}
           <div
-            className="rounded-xl p-6 overflow-auto"
+            className="rounded-xl p-6 overflow-auto space-y-4"
             style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
           >
             <MarkdownBody content={view === "question" ? question.question_text : question.answer_text} />
+            {(view === "question" ? question.question_image_url : question.answer_image_url) && (
+              <div
+                className="rounded-lg overflow-hidden"
+                style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(
+                    (view === "question" ? question.question_image_url : question.answer_image_url) as string,
+                    { USE_PROFILES: { svg: true, svgFilters: true } }
+                  ),
+                }}
+              />
+            )}
           </div>
 
           {/* CTA */}
