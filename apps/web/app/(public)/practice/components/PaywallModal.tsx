@@ -40,24 +40,44 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify({ user_id: userId, plan_type: plan, syllabus_id: plan === "SINGLE" ? syllabusId : null }),
       });
-      const order = await orderRes.json();
+      const order = await orderRes.json() as { order_id: string; amount: number; currency: string; key_id: string };
 
-      // Mock payment — replace with real Razorpay checkout when keys available
-      await fetch(`${API}/subscriptions/verify`, {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({
-          user_id:             userId,
-          razorpay_order_id:   order.order_id,
-          razorpay_payment_id: `mock_pay_${Date.now()}`,
-          razorpay_signature:  "mock_sig",
-          plan_type:           plan,
-          syllabus_id:         plan === "SINGLE" ? syllabusId : null,
-        }),
+      await new Promise<void>((resolve, reject) => {
+        const rzp = new (window as any).Razorpay({
+          key:         order.key_id,
+          amount:      order.amount,
+          currency:    order.currency,
+          order_id:    order.order_id,
+          name:        "OpenSchools",
+          description: plan === "SINGLE" ? "Single Subject — 1 Year" : "All Subjects — 1 Year",
+          theme:       { color: "#3B82F6" },
+          handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+            try {
+              const verifyRes = await fetch(`${API}/subscriptions/verify`, {
+                method:  "POST",
+                headers: { "Content-Type": "application/json" },
+                body:    JSON.stringify({
+                  user_id:             userId,
+                  razorpay_order_id:   response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature:  response.razorpay_signature,
+                  plan_type:           plan,
+                  syllabus_id:         plan === "SINGLE" ? syllabusId : null,
+                }),
+              });
+              if (!verifyRes.ok) { reject(new Error("Verification failed")); return; }
+              resolve();
+            } catch (e) { reject(e); }
+          },
+          modal: { ondismiss: () => reject(new Error("dismissed")) },
+        });
+        rzp.open();
       });
+
       setSuccess(true);
       setTimeout(() => { setSuccess(false); onUpgrade(); }, 1800);
     } catch {
+      // dismissed or payment failed — stay on modal
     } finally {
       setPaying(false);
     }
