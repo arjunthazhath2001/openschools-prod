@@ -38,6 +38,10 @@ jobs:
           sudo rm -rf /var/www/openschools/apps/web/.next
           T "Done: clear"
 
+          T "Fixing ownership..."
+          sudo chown -R github:github /var/www/openschools
+          T "Done: ownership"
+
           T "Building..."
           TURBO_TELEMETRY_DISABLED=1 pnpm turbo run build --ui=stream
           T "Done: build"
