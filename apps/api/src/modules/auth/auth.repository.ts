@@ -107,17 +107,25 @@ export const authRepository = {
     subject_ids:         number[];
     medium_language_id?: number;
   }) => {
-    // Find the school's board to look up matching syllabi
+    // Find the school's board + district state to look up matching syllabi
     const school = await prisma.school.findUnique({
       where:  { id: data.school_id },
-      select: { board_id: true },
+      select: { board_id: true, district: { select: { state_id: true } } },
     });
 
+    // Use OR so CBSE (state_id=null) and state boards (state_id=stateX) both resolve correctly.
+    // For CBSE: OR matches syllabi where state_id IS NULL.
+    // For State Board Kerala: OR matches syllabi where state_id = Kerala's id.
+    const stateId = school?.district?.state_id ?? null;
     const syllabi = school && data.subject_ids.length > 0
       ? await prisma.syllabus.findMany({
           where: {
             is_active:  true,
             board_id:   school.board_id,
+            OR: [
+              { state_id: null },
+              ...(stateId !== null ? [{ state_id: stateId }] : []),
+            ],
             grade_id:   data.grade_id,
             subject_id: { in: data.subject_ids },
           },
@@ -181,10 +189,12 @@ export const authRepository = {
       for (const [school_id, gradeSubjects] of bySchool) {
         const school = await prisma.school.findUnique({
           where:  { id: school_id },
-          select: { board_id: true },
+          select: { board_id: true, district: { select: { state_id: true } } },
         });
 
-        // Collect all matching syllabi across every (grade, subject) pair for this school
+        // Collect all matching syllabi across every (grade, subject) pair for this school.
+        // Use OR on state_id so CBSE (null) and state boards (stateX) both resolve correctly.
+        const teacherStateId = school?.district?.state_id ?? null;
         const syllabi: { id: number }[] = [];
         if (school) {
           for (const gs of gradeSubjects) {
@@ -193,6 +203,10 @@ export const authRepository = {
                 where: {
                   is_active:  true,
                   board_id:   school.board_id,
+                  OR: [
+                    { state_id: null },
+                    ...(teacherStateId !== null ? [{ state_id: teacherStateId }] : []),
+                  ],
                   grade_id:   gs.grade_id,
                   subject_id: { in: gs.subject_ids },
                 },
