@@ -46,4 +46,5 @@ export const schoolQuerySchema = z.object({
   district_id: z.coerce.number().int().positive().optional(),
   state_id:    z.coerce.number().int().positive().optional(),
   country_id:  z.coerce.number().int().positive().optional(),
+  search:      z.string().min(1).optional(),
 });

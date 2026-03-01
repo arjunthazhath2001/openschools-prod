@@ -96,8 +96,8 @@ export const institutionsController = {
   // ─── SCHOOL ──────────────────────────────────────────────────────────────────
 
   async getAdminSchools(req: Request, res: Response) {
-    const { board_id, district_id, state_id, country_id } = schoolQuerySchema.parse(req.query);
-    const data = await institutionsService.getAdminSchools(board_id, district_id, state_id, country_id);
+    const { board_id, district_id, state_id, country_id, search } = schoolQuerySchema.parse(req.query);
+    const data = await institutionsService.getAdminSchools(board_id, district_id, state_id, country_id, search);
     res.json(data);
   },
 

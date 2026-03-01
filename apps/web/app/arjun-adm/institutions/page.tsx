@@ -134,6 +134,8 @@ export default function InstitutionsPage() {
   const [filterDistricts,        setFilterDistricts]        = useState<FilterDistrict[]>([]);
   const [filterSelectedDistrict, setFilterSelectedDistrict] = useState<FilterDistrict | null>(null);
   const [filterSelectedBoard,    setFilterSelectedBoard]    = useState<Board | null>(null);
+  const [schoolNameSearch,       setSchoolNameSearch]       = useState("");
+  const [appliedSearch,          setAppliedSearch]          = useState("");
   const [schools,                setSchools]                = useState<School[]>([]);
   const [loadingSchools,         setLoadingSchools]         = useState(false);
   const [loadingFilterStates,    setLoadingFilterStates]    = useState(false);
@@ -188,7 +190,7 @@ export default function InstitutionsPage() {
       .catch(() => setError("Failed to load countries"));
   }, [activeTab]);
 
-  const hasAnyFilter = !!(filterSelectedBoard || filterSelectedCountry || filterSelectedState || filterSelectedDistrict);
+  const hasAnyFilter = !!(filterSelectedBoard || filterSelectedCountry || filterSelectedState || filterSelectedDistrict || appliedSearch);
 
   useEffect(() => {
     if (activeTab !== "schools") return;
@@ -198,13 +200,14 @@ export default function InstitutionsPage() {
     if (filterSelectedDistrict) params.set("district_id", String(filterSelectedDistrict.id));
     else if (filterSelectedState)   params.set("state_id",   String(filterSelectedState.id));
     else if (filterSelectedCountry) params.set("country_id", String(filterSelectedCountry.id));
+    if (appliedSearch) params.set("search", appliedSearch);
     setLoadingSchools(true);
     fetch(`${API}/institutions/schools?${params}`)
       .then((r) => r.json())
       .then(setSchools)
       .catch(() => setError("Failed to load schools"))
       .finally(() => setLoadingSchools(false));
-  }, [filterSelectedDistrict, filterSelectedState, filterSelectedCountry, filterSelectedBoard, activeTab]);
+  }, [filterSelectedDistrict, filterSelectedState, filterSelectedCountry, filterSelectedBoard, appliedSearch, activeTab]);
 
   useEffect(() => {
     if (!addFormSelectedState) { setAddFormDistricts([]); setNewSchoolDistrictId(""); return; }
@@ -453,9 +456,21 @@ export default function InstitutionsPage() {
               </select>
             )}
             {hasAnyFilter && (
-              <button onClick={() => { setFilterSelectedBoard(null); setFilterSelectedCountry(null); setFilterSelectedState(null); setFilterSelectedDistrict(null); setSchools([]); }} className="text-xs text-gray-600 hover:text-gray-400 transition-colors">Clear</button>
+              <button onClick={() => { setFilterSelectedBoard(null); setFilterSelectedCountry(null); setFilterSelectedState(null); setFilterSelectedDistrict(null); setSchoolNameSearch(""); setAppliedSearch(""); setSchools([]); }} className="text-xs text-gray-600 hover:text-gray-400 transition-colors">Clear</button>
             )}
-            <div className="ml-auto flex items-center gap-3">
+            <form onSubmit={(e) => { e.preventDefault(); setAppliedSearch(schoolNameSearch.trim()); }} className="flex items-center gap-1.5 ml-auto">
+              <input
+                value={schoolNameSearch}
+                onChange={(e) => setSchoolNameSearch(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") { setSchoolNameSearch(""); setAppliedSearch(""); } }}
+                placeholder="Search by school name…"
+                className={`${inputCls} w-52`}
+              />
+              <button type="submit" disabled={!schoolNameSearch.trim()} className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
+                Search
+              </button>
+            </form>
+            <div className="flex items-center gap-3">
               <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleBulkUpload} />
               <button onClick={() => fileInputRef.current?.click()} disabled={uploading} className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
                 {uploading ? "Uploading..." : "Upload Excel"}
@@ -479,11 +494,11 @@ export default function InstitutionsPage() {
           <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex-1 min-h-0">
             <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0">
               <h2 className="text-sm font-semibold text-white">Schools</h2>
-              <p className="text-xs text-gray-600 mt-0.5">{hasAnyFilter ? `${schools.length} results` : "Select a filter above to load schools"}</p>
+              <p className="text-xs text-gray-600 mt-0.5">{hasAnyFilter ? `${schools.length} result${schools.length !== 1 ? "s" : ""}` : "Select a filter or search by name"}</p>
             </div>
             <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
               {!hasAnyFilter ? (
-                <li className="flex items-center justify-center h-24 text-gray-700 text-xs">Use filters above to load schools</li>
+                <li className="flex items-center justify-center h-24 text-gray-700 text-xs">Use filters or search by name above to load schools</li>
               ) : loadingSchools ? (
                 <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
               ) : schools.length === 0 ? (

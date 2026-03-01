@@ -39,15 +39,18 @@ export const institutionsRepository = {
 
   // ─── SCHOOL ──────────────────────────────────────────────────────────────────
 
-  getSchools: (board_id?: number, district_id?: number, state_id?: number, country_id?: number) => {
+  getSchools: (board_id?: number, district_id?: number, state_id?: number, country_id?: number, search?: string) => {
     const where: any = {};
     if (board_id)    where.board_id    = board_id;
     if (district_id) where.district_id = district_id;
     if (state_id && !district_id)   where.district = { state_id };
     if (country_id && !district_id) where.district = { ...(where.district ?? {}), state: { country_id } };
+    if (search) where.name = { contains: search, mode: "insensitive" };
     return prisma.school.findMany({
       where,
       include: { board: { select: { name: true } }, district: { select: { name: true } } },
+      orderBy: { name: "asc" },
+      take: search ? 100 : undefined,
     });
   },
 

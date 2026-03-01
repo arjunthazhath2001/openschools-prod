@@ -104,8 +104,8 @@ export const institutionsService = {
 
   // ─── SCHOOL ──────────────────────────────────────────────────────────────────
 
-  async getAdminSchools(board_id?: number, district_id?: number, state_id?: number, country_id?: number) {
-    return institutionsRepository.getSchools(board_id, district_id, state_id, country_id);
+  async getAdminSchools(board_id?: number, district_id?: number, state_id?: number, country_id?: number, search?: string) {
+    return institutionsRepository.getSchools(board_id, district_id, state_id, country_id, search);
   },
 
   async getPublicSchools(board_id?: number, district_id?: number, state_id?: number, country_id?: number) {
