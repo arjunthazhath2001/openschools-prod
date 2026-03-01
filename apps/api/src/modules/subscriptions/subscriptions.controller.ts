@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+import { type Request, type Response } from "express";
 import { subscriptionsService } from "./subscriptions.service.js";
 
 export const subscriptionsController = {
