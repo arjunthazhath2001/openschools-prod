@@ -5,6 +5,28 @@ import "dotenv/config";
 import app from "./app.js";
 import { prisma } from "@repo/database";
 
+// Prevent PM2 from restarting the process when Nginx closes an upstream
+// connection mid-request (ECONNRESET / EPIPE). This happens when the
+// proxy_read_timeout fires during long AI generation calls — the socket
+// dies but the DB write can still complete safely in the background.
+process.on("uncaughtException", (err: any) => {
+  if (err?.code === "ECONNRESET" || err?.code === "EPIPE" || err?.message?.includes("write after end")) {
+    console.warn("[server] Client disconnected (ignored):", err.message);
+  } else {
+    console.error("[server] Uncaught exception — exiting:", err);
+    process.exit(1);
+  }
+});
+
+process.on("unhandledRejection", (reason: any) => {
+  const msg = reason?.message ?? String(reason);
+  if (reason?.code === "ECONNRESET" || reason?.code === "EPIPE" || msg.includes("write after end")) {
+    console.warn("[server] Unhandled rejection (client disconnected):", msg);
+  } else {
+    console.error("[server] Unhandled rejection:", reason);
+  }
+});
+
 const PORT = 5000;
 
 app.listen(PORT, () => {
