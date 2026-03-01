@@ -45,6 +45,19 @@ export const questionsRepository = {
     ]),
 
   // ─── Questions ────────────────────────────────────────────────────────────
+  getQuestion: (id: number) =>
+    prisma.question.findFirst({
+      where: { id, is_approved: true, is_active: true },
+      include: {
+        chapter:          { select: { name: true } },
+        subtopic:         { select: { name: true } },
+        mark:             { select: { value: true } },
+        difficulty_level: { select: { level: true } },
+        mode:             { select: { name: true } },
+        question_type:    { select: { name: true } },
+      },
+    }),
+
   getQuestions: (where: Record<string, unknown>) =>
     prisma.question.findMany({
       where,

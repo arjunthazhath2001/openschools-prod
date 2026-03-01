@@ -97,6 +97,13 @@ export const questionsController = {
   },
 
   // ─── Questions ────────────────────────────────────────────────────────────
+  async getQuestion(req: Request, res: Response) {
+    const { id } = questionIdParamSchema.parse(req.params);
+    const data   = await questionsService.getQuestion(id);
+    if (!data) { res.status(404).json({ message: "Question not found" }); return; }
+    res.json(data);
+  },
+
   async getQuestions(req: Request, res: Response) {
     const filters = questionQuerySchema.parse(req.query);
     const data    = await questionsService.getQuestions(filters);

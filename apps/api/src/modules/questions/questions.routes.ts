@@ -22,6 +22,7 @@ router.patch("/batches/:id",  questionsController.updateBatch);
 
 // ─── Questions ────────────────────────────────────────────────────────────────
 router.get("/",       questionsController.getQuestions);
+router.get("/:id",    questionsController.getQuestion);
 router.patch("/:id",  questionsController.updateQuestion);
 
 export default router;

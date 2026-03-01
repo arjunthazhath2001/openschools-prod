@@ -53,6 +53,8 @@ export const questionsService = {
   },
 
   // ─── Questions ────────────────────────────────────────────────────────────
+  getQuestion: (id: number) => questionsRepository.getQuestion(id),
+
   getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean }) => {
     const where: Record<string, unknown> = {};
     if (filters.batch_id            !== undefined) where.generation_batch_id = filters.batch_id;
