@@ -103,19 +103,21 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
     ? `CANONICAL TABLE / FORMAT TEMPLATES (retrieved for this subtopic):\n${args.templates}`
     : `CANONICAL TABLE / FORMAT TEMPLATES: None retrieved — use standard ${args.syllabusTitle} board format.`;
 
-  const perSubtopic = Math.ceil(args.count / args.subtopics.length);
+  const perSubtopic = Math.floor(args.count / args.subtopics.length);
   const subtopicList = args.subtopics.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
 
   const markList = args.marks.map((m) => `${m.value}`).join(", ");
-  const perMark  = Math.ceil(args.count / args.marks.length);
+  const perMark  = Math.floor(args.count / args.marks.length);
 
-  const dynamicBlock = `CHAPTER: ${args.chapterName}
-SUBTOPICS (distribute questions equally — ~${perSubtopic} per subtopic):
+  const dynamicBlock = `TOTAL QUESTIONS REQUIRED: EXACTLY ${args.count}. Do not generate more or fewer.
+
+CHAPTER: ${args.chapterName}
+SUBTOPICS (spread evenly, ~${perSubtopic} per subtopic, but total must equal ${args.count}):
 ${subtopicList}
 
 QUESTION TYPE: ${args.questionTypeName}
 DIFFICULTY: ${args.difficultyLevel}
-MARKS (distribute questions equally across all values — ~${perMark} per mark value): ${markList}
+MARKS (spread evenly across all values, ~${perMark} per mark value, but total must equal ${args.count}): ${markList}
 MODE: ${args.modeName}
 
 ${templateSection}
@@ -286,7 +288,7 @@ export const questionGeneratorService = {
           text: dynamicBlock,
         },
       ],
-      messages: [{ role: "user", content: `Generate exactly ${params.count} unique, high-quality exam questions as a JSON array.` }],
+      messages: [{ role: "user", content: `Generate EXACTLY ${params.count} unique, high-quality exam questions as a JSON array. The array must contain exactly ${params.count} elements — no more, no fewer.` }],
     });
 
     const rawText     = response.content[0]?.type === "text" ? response.content[0].text : "";
@@ -303,6 +305,10 @@ export const questionGeneratorService = {
       if (!match) throw new Error("No JSON array found");
       generatedQuestions = JSON.parse(match[0]);
       if (!Array.isArray(generatedQuestions)) throw new Error("Response is not an array");
+      // Hard cap — guard against Claude over-generating despite instructions
+      if (generatedQuestions.length > params.count) {
+        generatedQuestions = generatedQuestions.slice(0, params.count);
+      }
     } catch (parseErr) {
       console.error("[QuestionGenerator] JSON parse failed:", parseErr);
       console.error("[QuestionGenerator] stop_reason:", response.stop_reason);

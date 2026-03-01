@@ -135,7 +135,7 @@ export default function QuestionGeneratorPage() {
   const [selMarkIds,   setSelMarkIds]   = useState<number[]>([]);
   const [selDiffId,    setSelDiffId]    = useState("");
   const [selModeId,    setSelModeId]    = useState("");
-  const [count,        setCount]        = useState("5");
+  const [count,        setCount]        = useState("12");
 
   // Results
   const [generating, setGenerating] = useState(false);
@@ -382,8 +382,8 @@ export default function QuestionGeneratorPage() {
           </div>
 
           <div>
-            <label htmlFor="inp-count" className="block text-xs text-gray-500 mb-1">Count (1–20) *</label>
-            <input id="inp-count" type="number" min={1} max={20} value={count}
+            <label htmlFor="inp-count" className="block text-xs text-gray-500 mb-1">Count (1–50) *</label>
+            <input id="inp-count" type="number" min={1} max={50} value={count}
               onChange={(e) => setCount(e.target.value)}
               className={`${inputCls} w-full`} />
           </div>
