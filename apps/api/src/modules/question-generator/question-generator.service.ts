@@ -293,7 +293,7 @@ export const questionGeneratorService = {
     const claude   = new Anthropic({ apiKey });
     const response = await claude.messages.create({
       model:      "claude-opus-4-6",
-      max_tokens: 16000,
+      max_tokens: 32000,
       system: [
         // Block 1: syllabus config + guidelines + output format — same for every
         // subtopic call in a session → cached for 1 hour.
