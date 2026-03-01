@@ -135,7 +135,7 @@ export default function QuestionGeneratorPage() {
   const [selMarkIds,   setSelMarkIds]   = useState<number[]>([]);
   const [selDiffId,    setSelDiffId]    = useState("");
   const [selModeId,    setSelModeId]    = useState("");
-  const [count,        setCount]        = useState("12");
+  const [count,        setCount]        = useState("10");
 
   // Results
   const [generating, setGenerating] = useState(false);
@@ -152,6 +152,10 @@ export default function QuestionGeneratorPage() {
       fetch(`${API}/questions/modes`).then((r) => r.json()),
     ]).then(([syls, diffs, ms]) => {
       setSyllabi(syls); setDifficulties(diffs); setModes(ms);
+      const medium   = (diffs as DifficultyLevel[]).find((d) => d.level.toLowerCase() === "medium");
+      const practice = (ms as QuestionMode[]).find((m) => m.name.toLowerCase() === "practice");
+      if (medium)   setSelDiffId(String(medium.id));
+      if (practice) setSelModeId(String(practice.id));
     });
   }, []);
 
