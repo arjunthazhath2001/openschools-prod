@@ -34,6 +34,10 @@ jobs:
           pnpm --filter @repo/database run generate
           T "Done: generate"
 
+          T "Clearing previous Next.js build..."
+          sudo rm -rf /var/www/openschools/apps/web/.next
+          T "Done: clear"
+
           T "Building..."
           TURBO_TELEMETRY_DISABLED=1 pnpm turbo run build --ui=stream
           T "Done: build"
