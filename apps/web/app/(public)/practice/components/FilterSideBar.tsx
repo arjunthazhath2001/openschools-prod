@@ -34,7 +34,7 @@ type Syllabus = {
   competitive_exam:        { name: string } | null;
 };
 
-type AllowedMark = { id: number; mark: { value: number } };
+type AllowedMark = { id: number; mark: { id: number; value: number } };
 type Option      = { id: number; name?: string; level?: string; value?: number };
 
 type InstitutionType = "school" | "college" | "competitive" | "";
@@ -403,7 +403,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
         <Dropdown
           label="Marks"
           value={filters.markId?.toString() ?? ""}
-          options={allowedMarks.map((m) => ({ value: m.id.toString(), label: `${m.mark.value}M` }))}
+          options={allowedMarks.map((m) => ({ value: m.mark.id.toString(), label: `${m.mark.value}M` }))}
           disabled={!syllabusId}
           onChange={(v) => set("markId", v ? Number(v) : null)}
         />

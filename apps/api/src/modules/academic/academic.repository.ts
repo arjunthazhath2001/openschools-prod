@@ -198,14 +198,14 @@ export const academicRepository = {
   getAllowedMarks: (syllabus_id?: number) =>
     prisma.syllabusAllowedMark.findMany({
       where: syllabus_id !== undefined ? { syllabus_id } : undefined,
-      include: { mark: { select: { value: true } } },
+      include: { mark: { select: { id: true, value: true } } },
       orderBy: { id: "asc" },
     }),
 
   createAllowedMark: (syllabus_id: number, mark_id: number) =>
     prisma.syllabusAllowedMark.create({
       data: { syllabus_id, mark_id },
-      include: { mark: { select: { value: true } } },
+      include: { mark: { select: { id: true, value: true } } },
     }),
 
   updateAllowedMark: (id: number, data: any) =>
