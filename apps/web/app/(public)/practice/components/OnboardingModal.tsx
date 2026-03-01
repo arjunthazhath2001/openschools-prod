@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Search, X, ChevronRight } from "lucide-react";
+import { Search, X, ChevronRight, Plus } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -11,10 +11,12 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 type School  = { id: number; name: string; board: { id: number; name: string }; district: { id: number; name: string } };
 type Grade   = { id: number; name: string };
 type Subject = { id: number; name: string };
+type InstitutionType = "SCHOOL" | "COLLEGE" | "COMPETITIVE_EXAM";
 
 type Step =
   | "teaser"
   | "role"
+  | "institution-type"
   | "student-school"
   | "student-grade"
   | "student-subjects"
@@ -100,7 +102,7 @@ type BoardOption    = { id: number; name: string };
 type StateOption    = { id: number; name: string };
 type DistrictOption = { id: number; name: string };
 
-function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
+function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: School) => void; label?: string }) {
   const [query, setQuery]         = useState("");
   const [results, setResults]     = useState<School[]>([]);
   const [loading, setLoading]     = useState(false);
@@ -118,6 +120,8 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
   const [districtId, setDistrictId]           = useState<number | "">("");
   const [loadingDistricts, setLoadingDistricts] = useState(false);
   const [suggesting, setSuggesting]           = useState(false);
+
+  const labelCapitalized = label.charAt(0).toUpperCase() + label.slice(1);
 
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
@@ -182,12 +186,12 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
           <button onClick={() => setShowSuggest(false)} className="text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
             <ChevronRight size={16} className="rotate-180" />
           </button>
-          <p className="text-[13px] font-semibold text-gray-800">Add your school</p>
+          <p className="text-[13px] font-semibold text-gray-800">Add your {label}</p>
         </div>
         <input
           value={suggestName}
           onChange={(e) => setSuggestName(e.target.value)}
-          placeholder="School name"
+          placeholder={`${labelCapitalized} name`}
           style={inputStyle}
           autoFocus
         />
@@ -204,7 +208,7 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
           {districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
         <BlueBtn onClick={handleSuggest} disabled={suggesting || !suggestName.trim() || !boardId || !districtId} className="w-full">
-          {suggesting ? "Adding…" : "Add school"}
+          {suggesting ? "Adding…" : `Add ${label}`}
         </BlueBtn>
       </div>
     );
@@ -224,7 +228,7 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search your school…"
+          placeholder={`Search your ${label}…`}
           className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
           autoFocus
         />
@@ -260,12 +264,19 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
         )}
       </AnimatePresence>
 
-      {hasSearched && !loading && results.length === 0 && query.trim().length >= 2 && (
+      {hasSearched && !loading && query.trim().length >= 2 && (
         <button
           onClick={() => setShowSuggest(true)}
-          className="mt-2 text-[12px] text-blue-500 hover:text-blue-700 transition-colors cursor-pointer underline-offset-2 hover:underline"
+          className="mt-2 w-full flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all text-left"
+          style={{ background: "#f0f7ff", border: "1.5px dashed #93c5fd" }}
         >
-          Can't find your school? Add it →
+          <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+            <Plus size={14} className="text-blue-600" />
+          </div>
+          <div>
+            <p className="text-[13px] font-semibold text-gray-800">Can&apos;t find your {label}?</p>
+            <p className="text-[11px] text-gray-500 mt-0.5">Add it and we&apos;ll review it shortly</p>
+          </div>
         </button>
       )}
     </div>
@@ -275,9 +286,10 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function OnboardingModal({ userId, onComplete }: Props) {
-  const [step, setStep]     = useState<Step>("teaser");
-  const [role, setRole]     = useState<"STUDENT" | "TEACHER" | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [step, setStep]           = useState<Step>("teaser");
+  const [role, setRole]           = useState<"STUDENT" | "TEACHER" | null>(null);
+  const [institutionType, setInstitutionType] = useState<InstitutionType | null>(null);
+  const [saving, setSaving]       = useState(false);
 
   const [grades, setGrades]       = useState<Grade[]>([]);
   const [subjects, setSubjects]   = useState<Subject[]>([]);
@@ -381,7 +393,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
           </p>
         </div>
         <BlueBtn onClick={() => setStep("role")} className="w-full">
-          Let's get started <ChevronRight size={14} />
+          Let&apos;s get started <ChevronRight size={14} />
         </BlueBtn>
       </div>
     );
@@ -422,7 +434,89 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
         </div>
         <BlueBtn
           disabled={!role}
-          onClick={() => setStep(role === "STUDENT" ? "student-school" : "teacher-schools")}
+          onClick={() => setStep(role === "STUDENT" ? "institution-type" : "teacher-schools")}
+          className="w-full"
+        >
+          Continue <ChevronRight size={14} />
+        </BlueBtn>
+      </div>
+    );
+  }
+
+  function renderInstitutionType() {
+    const options: { value: InstitutionType; label: string; sub: string; icon: React.ReactNode }[] = [
+      {
+        value: "SCHOOL",
+        label: "School",
+        sub:   "Classes 1–12",
+        icon: (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+        ),
+      },
+      {
+        value: "COLLEGE",
+        label: "College",
+        sub:   "Degree / Diploma",
+        icon: (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+          </svg>
+        ),
+      },
+      {
+        value: "COMPETITIVE_EXAM",
+        label: "Exam Prep",
+        sub:   "JEE, NEET, UPSC…",
+        icon: (
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+        ),
+      },
+    ];
+
+    return (
+      <div className="flex flex-col gap-6">
+        <h2 className="text-[17px] font-bold text-gray-900 text-center">Where are you studying?</h2>
+        <div className="flex gap-2.5 w-full">
+          {options.map((o) => (
+            <button
+              key={o.value}
+              onClick={() => setInstitutionType(o.value)}
+              className="flex-1 flex flex-col items-center gap-2 py-4 rounded-2xl transition-all cursor-pointer"
+              style={
+                institutionType === o.value
+                  ? {
+                      background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                      border:     "1px solid rgba(255,255,255,0.25)",
+                      boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 12px rgba(37,99,235,0.25)",
+                      color:      "#ffffff",
+                    }
+                  : {
+                      background: "#f3f4f6",
+                      border:     "1px solid #e5e7eb",
+                      color:      "#374151",
+                    }
+              }
+            >
+              {o.icon}
+              <span className="text-[12px] font-semibold">{o.label}</span>
+              <span
+                className="text-[10px] leading-tight text-center"
+                style={{ color: institutionType === o.value ? "rgba(255,255,255,0.75)" : "#9ca3af" }}
+              >
+                {o.sub}
+              </span>
+            </button>
+          ))}
+        </div>
+        <BlueBtn
+          disabled={!institutionType}
+          onClick={() => setStep(institutionType === "COMPETITIVE_EXAM" ? "student-grade" : "student-school")}
           className="w-full"
         >
           Continue <ChevronRight size={14} />
@@ -432,10 +526,14 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   }
 
   function renderStudentSchool() {
+    const isCollege = institutionType === "COLLEGE";
+    const label     = isCollege ? "college" : "school";
+    const heading   = isCollege ? "Find your college" : "Find your school";
+
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[17px] font-bold text-gray-900 text-center">Find your school</h2>
-        <SchoolSearch onSelect={(s) => { setStudentSchool(s); setStudentGradeId(null); }} />
+        <h2 className="text-[17px] font-bold text-gray-900 text-center">{heading}</h2>
+        <SchoolSearch label={label} onSelect={(s) => { setStudentSchool(s); setStudentGradeId(null); }} />
         {studentSchool && (
           <div
             className="flex items-center justify-between px-3.5 py-2.5 rounded-xl"
@@ -503,7 +601,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
             </div>
             <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
               {filtered.length === 0 ? (
-                <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match "{subjectSearch}"</p>
+                <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
               ) : filtered.map((s) => (
                 <Pill key={s.id} label={s.name} selected={studentSubjectIds.has(s.id)} onClick={() => toggleStudentSubject(s.id)} />
               ))}
@@ -649,7 +747,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
               </div>
               <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                 {filtered.length === 0 ? (
-                  <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match "{subjectSearch}"</p>
+                  <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
                 ) : filtered.map((s) => (
                   <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => toggleTeacherGradeSubject(school.id, gradeId, s.id)} />
                 ))}
@@ -670,6 +768,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   const stepContent: Record<Step, () => React.ReactNode> = {
     "teaser":            renderTeaser,
     "role":              renderRole,
+    "institution-type":  renderInstitutionType,
     "student-school":    renderStudentSchool,
     "student-grade":     renderStudentGrade,
     "student-subjects":  renderStudentSubjects,
@@ -684,8 +783,13 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   function goBack() {
     if (step === "role")             { setStep("teaser"); return; }
-    if (step === "student-school")   { setStep("role"); return; }
-    if (step === "student-grade")    { setStep("student-school"); return; }
+    if (step === "institution-type") { setStep("role"); return; }
+    if (step === "student-school")   { setStep("institution-type"); return; }
+    if (step === "student-grade") {
+      if (institutionType === "COMPETITIVE_EXAM") { setStep("institution-type"); }
+      else { setStep("student-school"); }
+      return;
+    }
     if (step === "student-subjects") { setSubjectSearch(""); setStep("student-grade"); return; }
     if (step === "teacher-schools")  { setStep("role"); return; }
     if (step === "teacher-grades") {
@@ -714,7 +818,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   // ── Step dots ──
 
-  const studentSteps: Step[] = ["teaser", "role", "student-school", "student-grade", "student-subjects"];
+  const studentSteps: Step[] = institutionType === "COMPETITIVE_EXAM"
+    ? ["teaser", "role", "institution-type", "student-grade", "student-subjects"]
+    : ["teaser", "role", "institution-type", "student-school", "student-grade", "student-subjects"];
   const teacherSteps: Step[] = ["teaser", "role", "teacher-schools", "teacher-grades", "teacher-subjects"];
   const dotSteps = role === "TEACHER" ? teacherSteps : studentSteps;
 
