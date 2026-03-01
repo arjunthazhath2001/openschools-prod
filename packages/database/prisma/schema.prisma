@@ -508,6 +508,8 @@ model User {
   onboarding_complete   Boolean  @default(false)
   free_questions_used   Int      @default(0)
   active_session_id     String?
+  spirit_animal         String?  // e.g. "Shark" — assigned once on first sync
+  spirit_adjective      String?  // e.g. "Cosmic" — assigned once on first sync
   created_at            DateTime @default(now())
 
   avatar Avatar @relation(fields: [avatar_id], references: [id])

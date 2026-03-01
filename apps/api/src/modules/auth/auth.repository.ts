@@ -1,6 +1,29 @@
 import { prisma } from "@repo/database";
 import { randomUUID } from "crypto";
 
+// ─── Spirit animal assignment ─────────────────────────────────────────────────
+// Keep order identical to the ANIMALS / ADJECTIVES arrays in apps/web/app/dashboard/page.tsx
+
+const ANIMAL_NAMES = [
+  "Shark","Fox","Owl","Wolf","Eagle","Dolphin","Lion","Octopus","Penguin","Butterfly",
+  "Raccoon","Otter","Hedgehog","Kangaroo","Flamingo","Peacock","Parrot","Giraffe","Elephant","Turtle",
+  "Crocodile","Sloth","Zebra","Swan","Rhino","Hippo","Leopard","Lobster","Crab","Whale",
+  "Skunk","Badger","Llama","Frog","Lizard","Squid","Beaver","Seal","Deer","Bison",
+] as const;
+
+const ADJECTIVE_NAMES = [
+  "Cosmic","Silent","Ancient","Fierce","Noble","Swift","Mystic","Bold","Clever","Dark",
+  "Bright","Stormy","Arctic","Golden","Iron","Shadow","Thunder","Crystal","Lunar","Solar",
+  "Neon","Electric","Phantom","Wandering","Vigilant","Radiant","Frozen","Burning","Midnight","Sapphire",
+  "Emerald","Crimson","Obsidian","Stellar","Atomic","Quantum","Digital","Primal","Sacred","Vivid",
+] as const;
+
+function computeSpirit(userId: number) {
+  const spirit_animal    = ANIMAL_NAMES[userId % ANIMAL_NAMES.length]!;
+  const spirit_adjective = ADJECTIVE_NAMES[Math.floor(userId / ANIMAL_NAMES.length) % ADJECTIVE_NAMES.length]!;
+  return { spirit_animal, spirit_adjective };
+}
+
 export const authRepository = {
   /** Returns the first avatar id, creating a placeholder if the table is empty. */
   async getDefaultAvatarId(): Promise<number> {
@@ -31,22 +54,29 @@ export const authRepository = {
       select: { id: true },
     });
 
+    const SPIRIT_SELECT = { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true, spirit_animal: true, spirit_adjective: true } as const;
+
     if (!existingByClerkId) {
       const existingByEmail = await prisma.user.findFirst({
         where:  { email: data.email },
         select: { id: true },
       });
       if (existingByEmail) {
-        const user = await prisma.user.update({
+        let user = await prisma.user.update({
           where:  { id: existingByEmail.id },
           data:   { clerk_user_id: data.clerk_user_id, name: data.name, active_session_id: session_id },
-          select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
+          select: SPIRIT_SELECT,
         });
+        if (!user.spirit_animal) {
+          const spirit = computeSpirit(user.id);
+          await prisma.user.update({ where: { id: user.id }, data: spirit });
+          user = { ...user, ...spirit };
+        }
         return { ...user, session_id };
       }
     }
 
-    const user = await prisma.user.upsert({
+    let user = await prisma.user.upsert({
       where:  { clerk_user_id: data.clerk_user_id },
       update: { name: data.name, email: data.email, active_session_id: session_id },
       create: {
@@ -58,8 +88,13 @@ export const authRepository = {
         role:              "STUDENT",
         active_session_id: session_id,
       },
-      select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
+      select: SPIRIT_SELECT,
     });
+    if (!user.spirit_animal) {
+      const spirit = computeSpirit(user.id);
+      await prisma.user.update({ where: { id: user.id }, data: spirit });
+      user = { ...user, ...spirit };
+    }
     return { ...user, session_id };
   },
 

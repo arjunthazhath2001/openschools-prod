@@ -276,16 +276,29 @@ async function generateShareCard(
 function ProfileCard({
   name,
   dbUserId,
+  storedAnimal,
+  storedAdjective,
   stats,
   statsLoading,
 }: {
-  name:         string;
-  dbUserId:     number | null;
-  stats:        UserStats | null;
-  statsLoading: boolean;
+  name:             string;
+  dbUserId:         number | null;
+  storedAnimal:     string | null;
+  storedAdjective:  string | null;
+  stats:            UserStats | null;
+  statsLoading:     boolean;
 }) {
   const [sharing, setSharing] = useState(false);
-  const spirit = dbUserId ? getSpiritAnimal(dbUserId) : null;
+  // Prefer backend-assigned spirit; fall back to computing from userId for existing sessions
+  const spirit = (() => {
+    const animalName = storedAnimal ?? null;
+    const adjective  = storedAdjective ?? null;
+    if (animalName && adjective) {
+      const animal = ANIMALS.find((a) => a.name === animalName);
+      if (animal) return { animal, adjective, title: `${adjective} ${animal.name}` };
+    }
+    return dbUserId ? getSpiritAnimal(dbUserId) : null;
+  })();
   const hp     = stats ? Math.min(999, Math.floor(stats.total_seconds / 3600)) : 0;
 
   async function handleShare() {
@@ -463,22 +476,30 @@ export default function DashboardHome() {
   const firstName = user?.firstName ?? user?.username ?? "there";
   const fullName  = user?.fullName  ?? user?.firstName ?? user?.username ?? "Student";
 
-  const [dbUserId,     setDbUserId]     = useState<number | null>(null);
-  const [stats,        setStats]        = useState<UserStats | null>(null);
-  const [statsLoading, setStatsLoading] = useState(true);
+  const [dbUserId,        setDbUserId]        = useState<number | null>(null);
+  const [storedAnimal,    setStoredAnimal]    = useState<string | null>(null);
+  const [storedAdjective, setStoredAdjective] = useState<string | null>(null);
+  const [stats,           setStats]           = useState<UserStats | null>(null);
+  const [statsLoading,    setStatsLoading]    = useState(true);
 
-  // ── Resolve DB user id ──
+  // ── Resolve DB user id + spirit animal ──
   useEffect(() => {
+    type StoredUser = { id?: number; spirit_animal?: string; spirit_adjective?: string };
+    function applyUser(d: StoredUser) {
+      if (d.id)               setDbUserId(d.id);
+      if (d.spirit_animal)    setStoredAnimal(d.spirit_animal);
+      if (d.spirit_adjective) setStoredAdjective(d.spirit_adjective);
+    }
     try {
       const raw = localStorage.getItem("openschools_user");
       if (raw) {
-        const { id } = JSON.parse(raw) as { id?: number };
-        if (id) { setDbUserId(id); return; }
+        const parsed = JSON.parse(raw) as StoredUser;
+        if (parsed.id) { applyUser(parsed); return; }
       }
     } catch { /* ignore */ }
     function onSync(e: Event) {
-      const d = (e as CustomEvent<{ id?: number } | null>).detail;
-      if (d?.id) setDbUserId(d.id);
+      const d = (e as CustomEvent<StoredUser | null>).detail;
+      if (d?.id) applyUser(d);
     }
     window.addEventListener("usersync", onSync);
     return () => window.removeEventListener("usersync", onSync);
@@ -512,6 +533,8 @@ export default function DashboardHome() {
           <ProfileCard
             name={fullName}
             dbUserId={dbUserId}
+            storedAnimal={storedAnimal}
+            storedAdjective={storedAdjective}
             stats={stats}
             statsLoading={statsLoading}
           />
