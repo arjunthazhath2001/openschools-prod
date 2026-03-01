@@ -227,7 +227,7 @@ export default function PracticePage() {
             {/* ── Free question counter ── */}
             {isSignedIn && !hasActiveSub && freeQuestionsUsed > 0 && (
               <span className="hidden sm:block text-[11px] text-[var(--muted)]">
-                {Math.max(0, 20 - freeQuestionsUsed)} free left
+                {Math.max(0, 10 - freeQuestionsUsed)} free left
               </span>
             )}
 

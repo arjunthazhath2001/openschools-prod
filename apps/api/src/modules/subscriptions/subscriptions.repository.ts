@@ -76,14 +76,14 @@ export const subscriptionsRepository = {
     const current = user?.free_questions_used ?? 0;
 
     // Increment only if still within free limit
-    if (current < 20) {
+    if (current < 10) {
       await prisma.user.update({
         where: { id: user_id },
         data:  { free_questions_used: { increment: 1 } },
       });
     }
 
-    const questions_used = Math.min(current + 1, 20);
+    const questions_used = Math.min(current + 1, 10);
 
     // Check subscription
     const now = new Date();
@@ -94,7 +94,7 @@ export const subscriptionsRepository = {
     });
 
     let allowed = false;
-    if (questions_used < 20) {
+    if (questions_used < 10) {
       allowed = true;
     } else if (sub) {
       if (sub.plan_type === "ALL") {

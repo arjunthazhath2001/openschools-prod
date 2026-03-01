@@ -218,7 +218,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
     onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
 
-  const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.subtopicId, filters.markId, filters.typeId, filters.difficultyId].filter(Boolean).length;
+  const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.markId].filter(Boolean).length;
 
   // ── Second-level label ──
   const boardLabel = instType === "school" ? "Board" : instType === "college" ? "University" : instType === "competitive" ? "Exam" : "Board";
@@ -362,39 +362,17 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           onChange={(v) => set("chapterId", v ? Number(v) : null)}
         />
 
-        <Dropdown
-          label="Subtopic"
-          value={filters.subtopicId?.toString() ?? ""}
-          options={subtopics.map((s) => ({ value: s.id.toString(), label: s.name ?? "" }))}
-          disabled={!filters.chapterId}
-          onChange={(v) => set("subtopicId", v ? Number(v) : null)}
-        />
+        {/* Subtopic, Type, Difficulty hidden — will be re-enabled once question bank grows */}
 
         {/* ── QUESTION ── */}
         <SectionLabel>Question</SectionLabel>
 
-        <div className="grid grid-cols-2 gap-2">
-          <Dropdown
-            label="Marks"
-            value={filters.markId?.toString() ?? ""}
-            options={allowedMarks.map((m) => ({ value: m.id.toString(), label: `${m.mark.value}M` }))}
-            disabled={!syllabusId}
-            onChange={(v) => set("markId", v ? Number(v) : null)}
-          />
-          <Dropdown
-            label="Type"
-            value={filters.typeId?.toString() ?? ""}
-            options={types.map((t) => ({ value: t.id.toString(), label: t.name ?? "" }))}
-            disabled={!syllabusId}
-            onChange={(v) => set("typeId", v ? Number(v) : null)}
-          />
-        </div>
-
         <Dropdown
-          label="Difficulty"
-          value={filters.difficultyId?.toString() ?? ""}
-          options={difficulties.map((d) => ({ value: d.id.toString(), label: d.level ?? "" }))}
-          onChange={(v) => set("difficultyId", v ? Number(v) : null)}
+          label="Marks"
+          value={filters.markId?.toString() ?? ""}
+          options={allowedMarks.map((m) => ({ value: m.id.toString(), label: `${m.mark.value}M` }))}
+          disabled={!syllabusId}
+          onChange={(v) => set("markId", v ? Number(v) : null)}
         />
 
       </div>

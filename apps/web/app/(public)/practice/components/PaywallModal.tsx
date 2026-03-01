@@ -97,7 +97,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
                     <Zap size={24} className="text-blue-400" />
                   </div>
                   <h2 className="text-xl font-bold text-[var(--foreground)] mb-1">
-                    You&apos;ve used your 20 free questions
+                    You&apos;ve used your 10 free questions
                   </h2>
                   <p className="text-sm text-[var(--muted)]">
                     Unlock full access for 1 year and keep practising.
