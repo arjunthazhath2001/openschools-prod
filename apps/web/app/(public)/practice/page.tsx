@@ -97,7 +97,7 @@ export default function PracticePage() {
   }, [filters]);
 
   const handleNext = useCallback(() => {
-    if (index >= 1 && !isSignedIn) { setShowAuthGate(true); return; }
+    if (index >= 4 && !isSignedIn) { setShowAuthGate(true); return; }
     setIndex((i) => i + 1);
     setView("question");
   }, [index, isSignedIn]);
