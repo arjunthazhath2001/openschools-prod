@@ -72,6 +72,13 @@ export const practiceController = {
     }
   },
 
+  async getLikedQuestions(req: Request, res: Response) {
+    const user_id = Number(req.query.user_id);
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    const questions = await practiceService.getLikedQuestions(user_id);
+    res.json(questions);
+  },
+
   async reportQuestion(req: Request, res: Response) {
     const id     = Number(req.params.questionId);
     const parsed = reportSchema.safeParse(req.body);

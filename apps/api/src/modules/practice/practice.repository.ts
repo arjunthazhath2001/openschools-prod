@@ -94,6 +94,31 @@ export const practiceRepository = {
     return { liked, count };
   },
 
+  // ─── Liked questions list ────────────────────────────────────────────────
+  getLikedQuestions: (user_id: number) =>
+    prisma.questionLike.findMany({
+      where:   { user_id, is_active: true },
+      orderBy: { created_at: "desc" },
+      select: {
+        created_at: true,
+        question: {
+          select: {
+            id:                  true,
+            question_text:       true,
+            question_image_url:  true,
+            answer_text:         true,
+            answer_image_url:    true,
+            chapter:          { select: { name: true } },
+            subtopic:         { select: { name: true } },
+            syllabus:         { select: { title: true } },
+            mark:             { select: { value: true } },
+            difficulty_level: { select: { level: true } },
+            question_type:    { select: { name: true } },
+          },
+        },
+      },
+    }),
+
   // ─── Reports ─────────────────────────────────────────────────────────────
   createReport: (data: {
     question_id:   number;

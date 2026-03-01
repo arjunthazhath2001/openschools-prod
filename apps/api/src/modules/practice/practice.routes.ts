@@ -3,6 +3,7 @@ import { practiceController } from "./practice.controller.js";
 
 const router = Router();
 
+router.get("/liked-questions",                       practiceController.getLikedQuestions);
 router.get("/questions/:questionId/likes/count",    practiceController.getLikeCount);
 router.get("/questions/:questionId/likes/status",   practiceController.getQuestionLikeStatus);
 router.post("/questions/:questionId/like",          practiceController.toggleQuestionLike);

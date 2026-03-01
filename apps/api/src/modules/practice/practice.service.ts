@@ -38,6 +38,11 @@ export const practiceService = {
     return practiceRepository.likeComment(comment_id);
   },
 
+  async getLikedQuestions(user_id: number) {
+    const rows = await practiceRepository.getLikedQuestions(user_id);
+    return rows.map((r) => ({ ...r.question, liked_at: r.created_at }));
+  },
+
   async reportQuestion(question_id: number, body: { report_type: string; report_reason: string; reported_by?: number }) {
     return practiceRepository.createReport({ question_id, ...body });
   },
