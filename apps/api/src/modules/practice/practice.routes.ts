@@ -3,6 +3,10 @@ import { practiceController } from "./practice.controller.js";
 
 const router = Router();
 
+router.post("/sessions/start",                       practiceController.startSession);
+router.post("/sessions/:sessionId/heartbeat",        practiceController.heartbeatSession);
+router.post("/sessions/:sessionId/end",              practiceController.endSession);
+router.get("/stats",                                 practiceController.getUserStats);
 router.get("/liked-questions",                       practiceController.getLikedQuestions);
 router.get("/questions/:questionId/likes/count",    practiceController.getLikeCount);
 router.get("/questions/:questionId/likes/status",   practiceController.getQuestionLikeStatus);

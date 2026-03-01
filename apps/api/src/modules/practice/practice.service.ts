@@ -38,6 +38,25 @@ export const practiceService = {
     return practiceRepository.likeComment(comment_id);
   },
 
+  async startSession(user_id: number) {
+    const session = await practiceRepository.startSession(user_id);
+    return { session_id: session.id };
+  },
+
+  async heartbeatSession(session_id: number, user_id: number, seconds: number) {
+    await practiceRepository.recordSessionTime(session_id, user_id, seconds, false);
+    return { ok: true };
+  },
+
+  async endSession(session_id: number, user_id: number, seconds: number) {
+    await practiceRepository.recordSessionTime(session_id, user_id, seconds, true);
+    return { ok: true };
+  },
+
+  async getUserStats(user_id: number) {
+    return practiceRepository.getUserStats(user_id);
+  },
+
   async getLikedQuestions(user_id: number) {
     const rows = await practiceRepository.getLikedQuestions(user_id);
     return rows.map((r) => ({ ...r.question, liked_at: r.created_at }));

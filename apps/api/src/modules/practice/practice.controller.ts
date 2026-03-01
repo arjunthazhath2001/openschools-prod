@@ -72,6 +72,44 @@ export const practiceController = {
     }
   },
 
+  async startSession(req: Request, res: Response) {
+    const { user_id } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    try {
+      const result = await practiceService.startSession(Number(user_id));
+      res.status(201).json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  async heartbeatSession(req: Request, res: Response) {
+    const id = Number(req.params.sessionId);
+    const { user_id, seconds } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    try {
+      await practiceService.heartbeatSession(id, Number(user_id), Number(seconds ?? 0));
+    } catch { /* non-critical */ }
+    res.json({ ok: true });
+  },
+
+  async endSession(req: Request, res: Response) {
+    const id = Number(req.params.sessionId);
+    const { user_id, seconds } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    try {
+      await practiceService.endSession(id, Number(user_id), Number(seconds ?? 0));
+    } catch { /* non-critical */ }
+    res.json({ ok: true });
+  },
+
+  async getUserStats(req: Request, res: Response) {
+    const user_id = Number(req.query.user_id);
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    const stats = await practiceService.getUserStats(user_id);
+    res.json(stats);
+  },
+
   async getLikedQuestions(req: Request, res: Response) {
     const user_id = Number(req.query.user_id);
     if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }

@@ -15,6 +15,7 @@ import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
 import PaywallModal from "./components/PaywallModal";
 import UpgradeModal from "./components/UpgradeModal";
+import SessionTracker from "@/app/components/SessionTracker";
 
 type SubscriptionStatus = {
   free_questions_used:     number;
@@ -185,6 +186,7 @@ export default function PracticePage() {
 
   return (
     <div className="flex min-h-screen relative">
+      <SessionTracker userId={dbUserId} />
 
       <FilterSidebar
         filters={filters}

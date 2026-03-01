@@ -94,6 +94,56 @@ export const practiceRepository = {
     return { liked, count };
   },
 
+  // ─── Session tracking ────────────────────────────────────────────────────
+  startSession: (user_id: number) =>
+    prisma.practiceSession.create({ data: { user_id }, select: { id: true } }),
+
+  recordSessionTime: async (session_id: number, user_id: number, seconds: number, end: boolean) => {
+    if (seconds <= 0 && !end) return;
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    const ops: Promise<unknown>[] = [
+      prisma.practiceSession.update({
+        where: { id: session_id },
+        data:  {
+          ...(seconds > 0 ? { total_seconds: { increment: seconds } } : {}),
+          ...(end          ? { ended_at: new Date() }                 : {}),
+        },
+      }),
+    ];
+    if (seconds > 0) {
+      ops.push(
+        prisma.userDailyStat.upsert({
+          where:  { user_id_date: { user_id, date: today } },
+          create: { user_id, date: today, total_seconds: seconds },
+          update: { total_seconds: { increment: seconds } },
+        }),
+        prisma.userOverallStat.upsert({
+          where:  { user_id },
+          create: { user_id, total_seconds: seconds },
+          update: { total_seconds: { increment: seconds } },
+        }),
+      );
+    }
+    await Promise.all(ops);
+  },
+
+  getUserStats: async (user_id: number) => {
+    const [overall, contestsWon, contestsAttended] = await Promise.all([
+      prisma.userOverallStat.findUnique({ where: { user_id } }),
+      prisma.leaderboardSnapshot.count({ where: { user_id, rank: 1 } }),
+      prisma.contestSubmission
+        .groupBy({ by: ["contest_id"], where: { user_id } })
+        .then((r) => r.length),
+    ]);
+    return {
+      total_seconds:             overall?.total_seconds             ?? 0,
+      total_questions_attempted: overall?.total_questions_attempted ?? 0,
+      contests_won:              contestsWon,
+      contests_attended:         contestsAttended,
+    };
+  },
+
   // ─── Liked questions list ────────────────────────────────────────────────
   getLikedQuestions: (user_id: number) =>
     prisma.questionLike.findMany({
