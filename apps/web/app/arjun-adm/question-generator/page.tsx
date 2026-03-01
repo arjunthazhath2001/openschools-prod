@@ -260,72 +260,72 @@ export default function QuestionGeneratorPage() {
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-1">Configuration</p>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Syllabus *</label>
-            <select value={selSyllabusId} onChange={(e) => setSelSyllabusId(e.target.value)} className={`${selectCls} w-full`}>
+            <label htmlFor="sel-syllabus" className="block text-xs text-gray-500 mb-1">Syllabus *</label>
+            <select id="sel-syllabus" value={selSyllabusId} onChange={(e) => setSelSyllabusId(e.target.value)} className={`${selectCls} w-full`}>
               <option value="">Select syllabus</option>
-              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Unit</label>
-            <select value={selUnitId} onChange={(e) => setSelUnitId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
+            <label htmlFor="sel-unit" className="block text-xs text-gray-500 mb-1">Unit</label>
+            <select id="sel-unit" value={selUnitId} onChange={(e) => setSelUnitId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
               <option value="">Select unit</option>
               {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Chapter *</label>
-            <select value={selChapterId} onChange={(e) => setSelChapterId(e.target.value)} className={`${selectCls} w-full`} disabled={!selUnitId}>
+            <label htmlFor="sel-chapter" className="block text-xs text-gray-500 mb-1">Chapter *</label>
+            <select id="sel-chapter" value={selChapterId} onChange={(e) => setSelChapterId(e.target.value)} className={`${selectCls} w-full`} disabled={!selUnitId}>
               <option value="">Select chapter</option>
               {chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Subtopic *</label>
-            <select value={selSubtopicId} onChange={(e) => setSelSubtopicId(e.target.value)} className={`${selectCls} w-full`} disabled={!selChapterId}>
+            <label htmlFor="sel-subtopic" className="block text-xs text-gray-500 mb-1">Subtopic *</label>
+            <select id="sel-subtopic" value={selSubtopicId} onChange={(e) => setSelSubtopicId(e.target.value)} className={`${selectCls} w-full`} disabled={!selChapterId}>
               <option value="">Select subtopic</option>
               {subtopics.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Question Type</label>
-            <select value={selQTypeId} onChange={(e) => setSelQTypeId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
+            <label htmlFor="sel-qtype" className="block text-xs text-gray-500 mb-1">Question Type</label>
+            <select id="sel-qtype" value={selQTypeId} onChange={(e) => setSelQTypeId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
               <option value="">Any type</option>
               {qTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Mark Value *</label>
-            <select value={selMarkId} onChange={(e) => setSelMarkId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
+            <label htmlFor="sel-mark" className="block text-xs text-gray-500 mb-1">Mark Value *</label>
+            <select id="sel-mark" value={selMarkId} onChange={(e) => setSelMarkId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
               <option value="">Select marks</option>
               {allowedMarks.map((m) => <option key={m.id} value={m.mark_id}>{m.mark.value} marks</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Difficulty *</label>
-            <select value={selDiffId} onChange={(e) => setSelDiffId(e.target.value)} className={`${selectCls} w-full`}>
+            <label htmlFor="sel-diff" className="block text-xs text-gray-500 mb-1">Difficulty *</label>
+            <select id="sel-diff" value={selDiffId} onChange={(e) => setSelDiffId(e.target.value)} className={`${selectCls} w-full`}>
               <option value="">Select difficulty</option>
               {difficulties.map((d) => <option key={d.id} value={d.id}>{d.level}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Mode *</label>
-            <select value={selModeId} onChange={(e) => setSelModeId(e.target.value)} className={`${selectCls} w-full`}>
+            <label htmlFor="sel-mode" className="block text-xs text-gray-500 mb-1">Mode *</label>
+            <select id="sel-mode" value={selModeId} onChange={(e) => setSelModeId(e.target.value)} className={`${selectCls} w-full`}>
               <option value="">Select mode</option>
               {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs text-gray-500 mb-1">Count (1–20) *</label>
-            <input type="number" min={1} max={20} value={count}
+            <label htmlFor="inp-count" className="block text-xs text-gray-500 mb-1">Count (1–20) *</label>
+            <input id="inp-count" type="number" min={1} max={20} value={count}
               onChange={(e) => setCount(e.target.value)}
               className={`${inputCls} w-full`} />
           </div>
