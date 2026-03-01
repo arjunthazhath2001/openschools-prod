@@ -96,23 +96,119 @@ function Pill({
   );
 }
 
+type BoardOption    = { id: number; name: string };
+type StateOption    = { id: number; name: string };
+type DistrictOption = { id: number; name: string };
+
 function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
-  const [query, setQuery]     = useState("");
-  const [results, setResults] = useState<School[]>([]);
-  const [loading, setLoading] = useState(false);
-  const debounce              = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [query, setQuery]         = useState("");
+  const [results, setResults]     = useState<School[]>([]);
+  const [loading, setLoading]     = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const debounce                  = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Suggest form state
+  const [showSuggest, setShowSuggest]         = useState(false);
+  const [suggestName, setSuggestName]         = useState("");
+  const [boards, setBoards]                   = useState<BoardOption[]>([]);
+  const [boardId, setBoardId]                 = useState<number | "">("");
+  const [states, setStates]                   = useState<StateOption[]>([]);
+  const [stateId, setStateId]                 = useState<number | "">("");
+  const [districts, setDistricts]             = useState<DistrictOption[]>([]);
+  const [districtId, setDistrictId]           = useState<number | "">("");
+  const [loadingDistricts, setLoadingDistricts] = useState(false);
+  const [suggesting, setSuggesting]           = useState(false);
 
   useEffect(() => {
     if (debounce.current) clearTimeout(debounce.current);
-    if (query.trim().length < 1) { setResults([]); return; }
+    if (query.trim().length < 1) { setResults([]); setHasSearched(false); return; }
     debounce.current = setTimeout(async () => {
       setLoading(true);
       try {
         const r = await fetch(`${API}/geography/public/schools?search=${encodeURIComponent(query)}`);
-        setResults(await r.json());
+        const data = await r.json();
+        setResults(data);
+        setHasSearched(true);
       } finally { setLoading(false); }
     }, 280);
   }, [query]);
+
+  // Load boards + states when suggest form opens
+  useEffect(() => {
+    if (!showSuggest) return;
+    setSuggestName(query);
+    Promise.all([
+      fetch(`${API}/institutions/public/boards`).then((r) => r.json()),
+      fetch(`${API}/geography/public/states`).then((r) => r.json()),
+    ]).then(([b, s]) => { setBoards(b); setStates(s); }).catch(() => {});
+  }, [showSuggest]);
+
+  // Load districts when state changes
+  useEffect(() => {
+    if (!stateId) { setDistricts([]); setDistrictId(""); return; }
+    setLoadingDistricts(true);
+    fetch(`${API}/geography/public/districts?state_id=${stateId}`)
+      .then((r) => r.json()).then(setDistricts)
+      .catch(() => {})
+      .finally(() => setLoadingDistricts(false));
+    setDistrictId("");
+  }, [stateId]);
+
+  async function handleSuggest() {
+    if (!suggestName.trim() || !boardId || !districtId) return;
+    setSuggesting(true);
+    try {
+      const res = await fetch(`${API}/institutions/public/schools/suggest`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ name: suggestName.trim(), board_id: boardId, district_id: districtId }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      const school = await res.json();
+      onSelect(school);
+      setShowSuggest(false);
+      setQuery("");
+    } catch { /* ignore */ }
+    finally { setSuggesting(false); }
+  }
+
+  const inputStyle = { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "8px 12px", fontSize: "13px", color: "#111827", width: "100%", outline: "none" };
+  const selectStyle = { ...inputStyle, cursor: "pointer" };
+
+  if (showSuggest) {
+    return (
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowSuggest(false)} className="text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
+            <ChevronRight size={16} className="rotate-180" />
+          </button>
+          <p className="text-[13px] font-semibold text-gray-800">Add your school</p>
+        </div>
+        <input
+          value={suggestName}
+          onChange={(e) => setSuggestName(e.target.value)}
+          placeholder="School name"
+          style={inputStyle}
+          autoFocus
+        />
+        <select value={boardId} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : "")} style={selectStyle}>
+          <option value="">Select board</option>
+          {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+        </select>
+        <select value={stateId} onChange={(e) => setStateId(e.target.value ? Number(e.target.value) : "")} style={selectStyle}>
+          <option value="">Select state</option>
+          {states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select value={districtId} onChange={(e) => setDistrictId(e.target.value ? Number(e.target.value) : "")} style={selectStyle} disabled={loadingDistricts || !stateId}>
+          <option value="">{loadingDistricts ? "Loading…" : "Select district"}</option>
+          {districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+        <BlueBtn onClick={handleSuggest} disabled={suggesting || !suggestName.trim() || !boardId || !districtId} className="w-full">
+          {suggesting ? "Adding…" : "Add school"}
+        </BlueBtn>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full">
@@ -163,6 +259,15 @@ function SchoolSearch({ onSelect }: { onSelect: (school: School) => void }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {hasSearched && !loading && results.length === 0 && query.trim().length >= 2 && (
+        <button
+          onClick={() => setShowSuggest(true)}
+          className="mt-2 text-[12px] text-blue-500 hover:text-blue-700 transition-colors cursor-pointer underline-offset-2 hover:underline"
+        >
+          Can't find your school? Add it →
+        </button>
+      )}
     </div>
   );
 }
@@ -236,7 +341,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     try {
       const body: Record<string, unknown> = { user_id: userId, role };
       if (role === "STUDENT") {
-        body.school_id   = studentSchool!.id;
+        body.school_id   = studentSchool?.id ?? null;
         body.grade_id    = studentGradeId;
         body.subject_ids = [...studentSubjectIds];
       } else {
@@ -344,9 +449,14 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
             </button>
           </div>
         )}
-        <BlueBtn disabled={!studentSchool} onClick={() => setStep("student-grade")} className="w-full">
+        <BlueBtn onClick={() => setStep("student-grade")} className="w-full">
           Continue <ChevronRight size={14} />
         </BlueBtn>
+        {!studentSchool && (
+          <button onClick={() => setStep("student-grade")} className="text-center text-[11px] text-gray-400 hover:text-gray-600 transition-colors cursor-pointer w-full">
+            Skip for now
+          </button>
+        )}
       </div>
     );
   }

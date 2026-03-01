@@ -156,6 +156,7 @@ model School {
   board_id    Int
   district_id Int
   is_active   Boolean @default(true)
+  is_verified Boolean @default(true)
 
   board    Board    @relation(fields: [board_id], references: [id])
   district District @relation(fields: [district_id], references: [id])

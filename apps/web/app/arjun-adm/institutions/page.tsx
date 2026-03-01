@@ -117,8 +117,10 @@ function Column({ title, count, loading, children, footer }: {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
+interface PendingSchool { id: number; name: string; board: { name: string }; district: { name: string }; }
+
 export default function InstitutionsPage() {
-  const [activeTab, setActiveTab] = useState<"lookup" | "schools">("lookup");
+  const [activeTab, setActiveTab] = useState<"lookup" | "schools" | "pending">("lookup");
 
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [boards,       setBoards]       = useState<Board[]>([]);
@@ -160,6 +162,10 @@ export default function InstitutionsPage() {
   const fileInputRef                    = useRef<HTMLInputElement>(null);
   const [uploading,    setUploading]    = useState(false);
   const [uploadResult, setUploadResult] = useState<SchoolUploadStats | null>(null);
+
+  const [pendingSchools,       setPendingSchools]       = useState<PendingSchool[]>([]);
+  const [loadingPending,       setLoadingPending]       = useState(false);
+  const [approvingId,          setApprovingId]          = useState<number | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -319,6 +325,35 @@ export default function InstitutionsPage() {
     finally { setAddingSchool(false); }
   }
 
+  useEffect(() => {
+    if (activeTab !== "pending") return;
+    setLoadingPending(true);
+    fetch(`${API}/institutions/schools/pending`)
+      .then((r) => r.json()).then(setPendingSchools)
+      .catch(() => setError("Failed to load pending schools"))
+      .finally(() => setLoadingPending(false));
+  }, [activeTab]);
+
+  async function approveSchool(id: number) {
+    setApprovingId(id); setError(null);
+    try {
+      const res = await fetch(`${API}/institutions/schools/${id}/approve`, { method: "PATCH" });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setPendingSchools((p) => p.filter((s) => s.id !== id));
+    } catch (e: any) { setError(e.message ?? "Failed to approve"); }
+    finally { setApprovingId(null); }
+  }
+
+  async function rejectSchool(id: number) {
+    setApprovingId(id); setError(null);
+    try {
+      const res = await fetch(`${API}/institutions/schools/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: false }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setPendingSchools((p) => p.filter((s) => s.id !== id));
+    } catch (e: any) { setError(e.message ?? "Failed to reject"); }
+    finally { setApprovingId(null); }
+  }
+
   async function handleBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
     setUploading(true); setError(null); setUploadResult(null);
@@ -358,10 +393,13 @@ export default function InstitutionsPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-gray-800 flex-shrink-0">
-        {(["lookup", "schools"] as const).map((tab) => (
+        {(["lookup", "schools", "pending"] as const).map((tab) => (
           <button key={tab} onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${activeTab === tab ? "border-blue-500 text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
-            {tab === "lookup" ? "Institutions / Boards / Grades" : "Schools"}
+            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${activeTab === tab ? "border-blue-500 text-white" : "border-transparent text-gray-500 hover:text-gray-300"}`}>
+            {tab === "lookup" ? "Institutions / Boards / Grades" : tab === "schools" ? "Schools" : "Pending Schools"}
+            {tab === "pending" && pendingSchools.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-xs bg-yellow-600 text-white leading-none">{pendingSchools.length}</span>
+            )}
           </button>
         ))}
       </div>
@@ -476,6 +514,46 @@ export default function InstitutionsPage() {
                 </form>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Pending Schools Tab */}
+      {activeTab === "pending" && (
+        <div className="flex flex-col gap-4 flex-1 min-h-0">
+          <p className="text-xs text-gray-600 flex-shrink-0">Schools submitted by students during onboarding that aren't in the official list yet. Approve to make them searchable for everyone.</p>
+          <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex-1 min-h-0">
+            <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0">
+              <h2 className="text-sm font-semibold text-white">Pending Schools</h2>
+              <p className="text-xs text-gray-600 mt-0.5">{loadingPending ? "Loading…" : `${pendingSchools.length} awaiting review`}</p>
+            </div>
+            <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
+              {loadingPending ? (
+                <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading…</li>
+              ) : pendingSchools.length === 0 ? (
+                <li className="flex items-center justify-center h-20 text-xs text-gray-600">No pending schools.</li>
+              ) : pendingSchools.map((s) => (
+                <li key={s.id} className="px-3 py-2.5 hover:bg-gray-800/50 transition-colors">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-gray-600 font-mono flex-shrink-0 w-6 text-right">{s.id}</span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm text-gray-200 block truncate">{s.name}</span>
+                      <span className="text-xs text-gray-600 block">{s.board.name} · {s.district.name}</span>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button onClick={() => approveSchool(s.id)} disabled={approvingId === s.id}
+                        className="text-xs px-2 py-1 rounded border border-green-800 text-green-400 hover:bg-green-950 transition-colors disabled:opacity-40">
+                        {approvingId === s.id ? "…" : "Approve"}
+                      </button>
+                      <button onClick={() => rejectSchool(s.id)} disabled={approvingId === s.id}
+                        className="text-xs px-2 py-1 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
+                        {approvingId === s.id ? "…" : "Reject"}
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       )}

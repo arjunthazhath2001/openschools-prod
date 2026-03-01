@@ -120,6 +120,29 @@ export const institutionsController = {
     res.json(result);
   },
 
+  // ─── SUGGEST / PENDING / APPROVE ─────────────────────────────────────────
+
+  async suggestSchool(req: Request, res: Response) {
+    const { name, board_id, district_id } = req.body as { name: string; board_id: number; district_id: number };
+    if (!name?.trim() || !board_id || !district_id) {
+      res.status(400).json({ message: "name, board_id, and district_id are required" }); return;
+    }
+    const school = await institutionsService.suggestSchool(name, Number(board_id), Number(district_id));
+    res.status(201).json(school);
+  },
+
+  async getPendingSchools(req: Request, res: Response) {
+    const schools = await institutionsService.getPendingSchools();
+    res.json(schools);
+  },
+
+  async approveSchool(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    if (!id) { res.status(400).json({ message: "id required" }); return; }
+    const school = await institutionsService.approveSchool(id);
+    res.json(school);
+  },
+
   // ─── BULK UPLOAD (schools) ────────────────────────────────────────────────
 
   async bulkUploadSchools(req: Request, res: Response) {

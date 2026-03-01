@@ -71,7 +71,8 @@ export const geographyRepository = {
   searchPublicSchools: (search: string, limit: number) =>
     prisma.school.findMany({
       where: {
-        is_active: true,
+        is_active:   true,
+        is_verified: true,
         name: { contains: search, mode: "insensitive" },
       },
       select: {

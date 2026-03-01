@@ -71,6 +71,29 @@ export const institutionsRepository = {
 
   updateSchool: (id: number, data: any) => prisma.school.update({ where: { id }, data }),
 
+  // ─── SUGGEST / PENDING / APPROVE ─────────────────────────────────────────
+
+  suggestSchool: (name: string, board_id: number, district_id: number) =>
+    prisma.school.create({
+      data: { name, board_id, district_id, is_verified: false },
+      select: {
+        id:       true,
+        name:     true,
+        board:    { select: { id: true, name: true } },
+        district: { select: { id: true, name: true } },
+      },
+    }),
+
+  getPendingSchools: () =>
+    prisma.school.findMany({
+      where:   { is_verified: false },
+      include: { board: { select: { name: true } }, district: { select: { name: true } } },
+      orderBy: { id: "desc" },
+    }),
+
+  approveSchool: (id: number) =>
+    prisma.school.update({ where: { id }, data: { is_verified: true } }),
+
   // ─── BULK UPLOAD helpers ──────────────────────────────────────────────────
 
   findBoardById:   (id: number)   => prisma.board.findUnique({ where: { id } }),

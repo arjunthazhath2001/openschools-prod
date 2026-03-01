@@ -122,6 +122,18 @@ export const institutionsService = {
     return institutionsRepository.updateSchool(id, data);
   },
 
+  // ─── SUGGEST / PENDING / APPROVE ─────────────────────────────────────────
+
+  async suggestSchool(name: string, board_id: number, district_id: number) {
+    const clean = name.trim().replace(/\s+/g, " ").replace(/[<>"'`;]/g, "");
+    if (!clean) throw new Error("Name required");
+    return institutionsRepository.suggestSchool(clean, board_id, district_id);
+  },
+
+  getPendingSchools: () => institutionsRepository.getPendingSchools(),
+
+  approveSchool: (id: number) => institutionsRepository.approveSchool(id),
+
   // ─── BULK UPLOAD (schools) ────────────────────────────────────────────────
 
   async bulkUploadSchools(

@@ -20,16 +20,19 @@ router.get("/grades",           institutionsController.getAdminGrades);
 router.post("/grades",          institutionsController.createGrade);
 router.patch("/grades/:id",     institutionsController.updateGrade);
 
-// ADMIN – Schools (bulk-upload must come before parameterized routes)
-router.post("/schools/bulk-upload", upload.single("file"), institutionsController.bulkUploadSchools);
-router.get("/schools",          institutionsController.getAdminSchools);
-router.post("/schools",         institutionsController.createSchool);
-router.patch("/schools/:id",    institutionsController.updateSchool);
+// ADMIN – Schools (static routes before parameterized)
+router.post("/schools/bulk-upload",    upload.single("file"), institutionsController.bulkUploadSchools);
+router.get("/schools/pending",         institutionsController.getPendingSchools);
+router.get("/schools",                 institutionsController.getAdminSchools);
+router.post("/schools",                institutionsController.createSchool);
+router.patch("/schools/:id/approve",   institutionsController.approveSchool);
+router.patch("/schools/:id",           institutionsController.updateSchool);
 
 // PUBLIC
 router.get("/public/institutions", institutionsController.getPublicInstitutions);
 router.get("/public/boards",       institutionsController.getPublicBoards);
 router.get("/public/grades",       institutionsController.getPublicGrades);
 router.get("/public/schools",      institutionsController.getPublicSchools);
+router.post("/public/schools/suggest", institutionsController.suggestSchool);
 
 export default router;
