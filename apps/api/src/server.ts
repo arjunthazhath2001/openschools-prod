@@ -1,3 +1,7 @@
+// Must be the very first import so env vars are available to all other modules.
+// pm2 sets cwd = apps/api, so dotenv/config finds apps/api/.env automatically.
+import "dotenv/config";
+
 import app from "./app.js";
 import { prisma } from "@repo/database";
 
