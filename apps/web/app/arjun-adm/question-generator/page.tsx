@@ -131,7 +131,7 @@ export default function QuestionGeneratorPage() {
   const [allowedMarks,   setAllowedMarks]   = useState<AllowedMark[]>([]);
 
   // Form fields
-  const [selQTypeId,   setSelQTypeId]   = useState("");
+  const [selQTypeIds,  setSelQTypeIds]  = useState<number[]>([]);
   const [selMarkIds,   setSelMarkIds]   = useState<number[]>([]);
   const [selDiffId,    setSelDiffId]    = useState("");
   const [selModeId,    setSelModeId]    = useState("");
@@ -165,7 +165,8 @@ export default function QuestionGeneratorPage() {
     ]).then(([us, qt, am]) => {
       const active: AllowedMark[] = am.filter((m: AllowedMark) => m.is_active);
       setUnits(us); setQTypes(qt); setAllowedMarks(active);
-      setSelMarkIds(active.map((m) => m.mark_id)); // pre-select all marks
+      setSelMarkIds(active.map((m) => m.mark_id));      // pre-select all marks
+      setSelQTypeIds((qt as QuestionType[]).map((t) => t.id)); // pre-select all question types
     });
     setSelUnitId(""); setChapters([]); setSelChapterId(""); setSubtopics([]); setSelSubtopicIds([]);
   }, [selSyllabusId]);
@@ -201,7 +202,7 @@ export default function QuestionGeneratorPage() {
         mode_id:             Number(selModeId),
         count:               Number(count),
       };
-      if (selQTypeId) body.question_type_id = Number(selQTypeId);
+      if (selQTypeIds.length > 0) body.question_type_ids = selQTypeIds;
 
       const res = await fetch(`${API}/question-generator/generate`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -323,11 +324,38 @@ export default function QuestionGeneratorPage() {
           </div>
 
           <div>
-            <label htmlFor="sel-qtype" className="block text-xs text-gray-500 mb-1">Question Type</label>
-            <select id="sel-qtype" value={selQTypeId} onChange={(e) => setSelQTypeId(e.target.value)} className={`${selectCls} w-full`} disabled={!selSyllabusId}>
-              <option value="">Any type</option>
-              {qTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs text-gray-500">Question Types ({selQTypeIds.length}/{qTypes.length})</label>
+              {qTypes.length > 0 && (
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setSelQTypeIds(qTypes.map((t) => t.id))}
+                    className="text-[10px] text-blue-400 hover:text-blue-300">All</button>
+                  <button type="button" onClick={() => setSelQTypeIds([])}
+                    className="text-[10px] text-gray-500 hover:text-gray-400">None</button>
+                </div>
+              )}
+            </div>
+            {!selSyllabusId ? (
+              <p className="text-xs text-gray-600 italic">Select a syllabus first</p>
+            ) : (
+              <div className="space-y-1">
+                {qTypes.map((t) => (
+                  <label key={t.id} className="flex items-center gap-2 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={selQTypeIds.includes(t.id)}
+                      onChange={(e) =>
+                        setSelQTypeIds((prev) =>
+                          e.target.checked ? [...prev, t.id] : prev.filter((id) => id !== t.id)
+                        )
+                      }
+                      className="accent-blue-500"
+                    />
+                    <span className="text-xs text-gray-300 group-hover:text-gray-100">{t.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>

@@ -9,8 +9,8 @@ const generateSchema = z.object({
   mark_ids:            z.array(z.number().int().positive()).min(1),
   difficulty_level_id: z.number().int().positive(),
   mode_id:             z.number().int().positive(),
-  count:               z.number().int().min(1).max(20),
-  question_type_id:    z.number().int().positive().optional(),
+  count:               z.number().int().min(1).max(50),
+  question_type_ids:   z.array(z.number().int().positive()).min(1).optional(),
 });
 
 const batchIdSchema     = z.object({ batch_id: z.coerce.number().int().positive() });

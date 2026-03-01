@@ -5,14 +5,14 @@ import { prisma } from "@repo/database";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface GenerateParams {
-  syllabus_id:         number;
-  chapter_id:          number;
-  subtopic_ids:        number[];
-  mark_ids:            number[];
-  difficulty_level_id: number;
-  mode_id:             number;
-  count:               number;
-  question_type_id?:   number;
+  syllabus_id:          number;
+  chapter_id:           number;
+  subtopic_ids:         number[];
+  mark_ids:             number[];
+  difficulty_level_id:  number;
+  mode_id:              number;
+  count:                number;
+  question_type_ids?:   number[];
 }
 
 interface GeneratedQuestion {
@@ -23,6 +23,7 @@ interface GeneratedQuestion {
   evaluation_type:      "TEXT" | "NUMERIC";
   subtopic_name:        string;
   mark_value:           number;
+  question_type_name:   string | null;
   question_diagram_svg: string | null;
   answer_diagram_svg:   string | null;
 }
@@ -42,18 +43,18 @@ interface PromptBlocks {
 }
 
 function buildSystemPrompt(args: {
-  syllabusTitle:    string;
-  chapterName:      string;
-  subtopics:        { id: number; name: string }[];
-  marks:            { id: number; value: number }[];
-  questionTypeName: string;
-  difficultyLevel:  string;
-  modeName:         string;
-  count:            number;
-  kvBlock:          string;
-  guidelines:       string;
-  context:          string;
-  templates:        string;
+  syllabusTitle:  string;
+  chapterName:    string;
+  subtopics:      { id: number; name: string }[];
+  marks:          { id: number; value: number }[];
+  types:          { id: number; name: string }[] | null;
+  difficultyLevel: string;
+  modeName:        string;
+  count:           number;
+  kvBlock:         string;
+  guidelines:      string;
+  context:         string;
+  templates:       string;
 }): PromptBlocks {
   // ── Static block (cached per syllabus session) ────────────────────────────
   const staticBlock = `You are an expert question generator for academic content.
@@ -85,6 +86,7 @@ Each object must have exactly these fields:
 - "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"
 - "subtopic_name": the exact subtopic name this question belongs to (must exactly match one of the subtopic names listed in the dynamic block)
 - "mark_value": the mark value (number) this question is designed for (must be one of the mark values listed in the dynamic block)
+- "question_type_name": the question type name (must exactly match one of the type names listed in QUESTION TYPES in the dynamic block; null only if QUESTION TYPES is unconstrained)
 - "question_diagram_svg": an SVG string if the question itself contains or references a diagram (e.g., "Based on the diagram below…"). Set to null if not needed.
 - "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.
 
@@ -109,13 +111,17 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
   const markList = args.marks.map((m) => `${m.value}`).join(", ");
   const perMark  = Math.floor(args.count / args.marks.length);
 
+  const typeSection = args.types && args.types.length > 0
+    ? `QUESTION TYPES (spread evenly, ~${Math.floor(args.count / args.types.length)} per type, total must equal ${args.count}): ${args.types.map((t) => t.name).join(", ")}`
+    : `QUESTION TYPES: Unconstrained — choose the most appropriate type per question; set question_type_name to null.`;
+
   const dynamicBlock = `TOTAL QUESTIONS REQUIRED: EXACTLY ${args.count}. Do not generate more or fewer.
 
 CHAPTER: ${args.chapterName}
 SUBTOPICS (spread evenly, ~${perSubtopic} per subtopic, but total must equal ${args.count}):
 ${subtopicList}
 
-QUESTION TYPE: ${args.questionTypeName}
+${typeSection}
 DIFFICULTY: ${args.difficultyLevel}
 MARKS (spread evenly across all values, ~${perMark} per mark value, but total must equal ${args.count}): ${markList}
 MODE: ${args.modeName}
@@ -184,11 +190,15 @@ export const questionGeneratorService = {
     // Build mark value → id map for DB save
     const markValueMap = new Map(marks.map((m) => [m.value, m.id]));
 
-    const questionType = params.question_type_id
-      ? await prisma.questionType.findUnique({
-          where: { id: params.question_type_id },
-          select: { name: true },
+    const questionTypes = params.question_type_ids?.length
+      ? await prisma.questionType.findMany({
+          where: { id: { in: params.question_type_ids } },
+          select: { id: true, name: true },
         })
+      : null;
+    // Build type name → id map for DB save (lowercase key)
+    const typeNameMap = questionTypes
+      ? new Map(questionTypes.map((t) => [t.name.toLowerCase(), t.id]))
       : null;
 
     // ── 2. Search Supermemory — three parallel queries ──────────────────────
@@ -253,14 +263,14 @@ export const questionGeneratorService = {
       ?? "Follow standard academic question-writing guidelines.";
 
     const { staticBlock, dynamicBlock } = buildSystemPrompt({
-      syllabusTitle:    syllabus.title,
-      chapterName:      chapter.name,
+      syllabusTitle:  syllabus.title,
+      chapterName:    chapter.name,
       subtopics,
       marks,
-      questionTypeName: questionType?.name ?? "General",
-      difficultyLevel:  difficulty.level,
-      modeName:         mode.name,
-      count:            params.count,
+      types:          questionTypes,
+      difficultyLevel: difficulty.level,
+      modeName:        mode.name,
+      count:           params.count,
       kvBlock,
       guidelines,
       context,
@@ -325,7 +335,7 @@ export const questionGeneratorService = {
         chapter_id:          params.chapter_id,
         subtopic_id:         subtopics[0].id,   // primary subtopic for batch record
         mark_id:             marks[0].id,        // primary mark for batch record
-        question_type_id:    params.question_type_id ?? null,
+        question_type_id:    questionTypes?.[0]?.id ?? null,
         difficulty_level_id: params.difficulty_level_id,
         mode_id:             params.mode_id,
         input_tokens:        inputTokens,
@@ -336,19 +346,23 @@ export const questionGeneratorService = {
     // ── 7. Bulk insert Questions (pending approval) ────────────────────────
     // Map each question's subtopic_name back to its DB id (falls back to first selected subtopic).
     // Map each question's mark_value back to its DB id (falls back to first selected mark).
+    // Map each question's question_type_name back to its DB id (falls back to first selected type).
     const created = await prisma.$transaction(
       generatedQuestions.map((q) => {
         const subtopicId =
           subtopicNameMap.get(q.subtopic_name?.toLowerCase() ?? "") ?? subtopics[0].id;
         const markId =
           markValueMap.get(q.mark_value) ?? marks[0].id;
+        const typeId = typeNameMap
+          ? (typeNameMap.get(q.question_type_name?.toLowerCase() ?? "") ?? questionTypes![0].id)
+          : null;
         return prisma.question.create({
           data: {
             syllabus_id:          params.syllabus_id,
             chapter_id:           params.chapter_id,
             subtopic_id:          subtopicId,
             generation_batch_id:  batch.id,
-            question_type_id:     params.question_type_id ?? null,
+            question_type_id:     typeId,
             mark_id:              markId,
             difficulty_level_id:  params.difficulty_level_id,
             mode_id:              params.mode_id,
