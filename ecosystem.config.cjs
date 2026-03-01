@@ -8,7 +8,10 @@ module.exports = {
       instances: 1,
       autorestart: true,
       watch: false,
-      max_memory_restart: "400M",
+      // V8 heap cap: Node throws a catchable OOM error before PM2 kills it silently.
+      // max_memory_restart must be above node_args limit (process RSS > V8 heap).
+      node_args: "--max-old-space-size=768",
+      max_memory_restart: "950M",
       env: {
         NODE_ENV: "production",
       },

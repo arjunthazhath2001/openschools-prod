@@ -130,10 +130,9 @@ ${args.context || "No reference material available — use general academic know
   return { staticBlock, dynamicBlock };
 }
 
-// ─── Service ──────────────────────────────────────────────────────────────────
+// ─── Core generation logic ─────────────────────────────────────────────────────
 
-export const questionGeneratorService = {
-  async generate(params: GenerateParams) {
+async function _doGenerate(params: GenerateParams) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
@@ -290,30 +289,36 @@ export const questionGeneratorService = {
     });
 
     // ── 4. Call Claude (with prompt caching on the static syllabus block) ───
-    // Use streaming to avoid the SDK's 10-minute non-streaming timeout and
-    // Nginx proxy_read_timeout killing idle connections during long generations.
-    const claude  = new Anthropic({ apiKey });
-    const response = await claude.messages.stream({
-      model:      "claude-opus-4-6",
-      max_tokens: 32000,
-      system: [
-        // Block 1: syllabus config + guidelines + output format — same for every
-        // subtopic call in a session → cached for 1 hour.
-        // Cache read cost = 10% of normal input token price.
-        {
-          type:          "text",
-          text:          staticBlock,
-          cache_control: { type: "ephemeral", ttl: "1h" },
-        },
-        // Block 2: subtopic + mark + difficulty + SuperMemory chunks — changes
-        // every call → never cached.
-        {
-          type: "text",
-          text: dynamicBlock,
-        },
-      ],
-      messages: [{ role: "user", content: `Generate EXACTLY ${params.count} unique, high-quality exam questions as a JSON array. The array must contain exactly ${params.count} elements — no more, no fewer.` }],
-    }).finalMessage();
+    // Use streaming to avoid the SDK's 10-minute non-streaming timeout.
+    // AbortSignal at 270 s — just under Nginx's proxy_read_timeout (300 s) —
+    // ensures the client always gets a proper JSON error instead of a
+    // dropped connection that the browser misreports as CORS.
+    const abort  = AbortSignal.timeout(270_000);
+    const claude = new Anthropic({ apiKey });
+    const response = await claude.messages.stream(
+      {
+        model:      "claude-opus-4-6",
+        max_tokens: 32000,
+        system: [
+          // Block 1: syllabus config + guidelines + output format — same for every
+          // subtopic call in a session → cached for 1 hour.
+          // Cache read cost = 10% of normal input token price.
+          {
+            type:          "text",
+            text:          staticBlock,
+            cache_control: { type: "ephemeral", ttl: "1h" },
+          },
+          // Block 2: subtopic + mark + difficulty + SuperMemory chunks — changes
+          // every call → never cached.
+          {
+            type: "text",
+            text: dynamicBlock,
+          },
+        ],
+        messages: [{ role: "user", content: `Generate EXACTLY ${params.count} unique, high-quality exam questions as a JSON array. The array must contain exactly ${params.count} elements — no more, no fewer.` }],
+      },
+      { signal: abort },
+    ).finalMessage();
 
     const rawText     = response.content[0]?.type === "text" ? response.content[0].text : "";
     const inputTokens = (response.usage.cache_read_input_tokens ?? 0)
@@ -395,6 +400,25 @@ export const questionGeneratorService = {
     );
 
     return { batch_id: batch.id, questions: created };
+}
+
+// ─── Service ──────────────────────────────────────────────────────────────────
+
+// Prevent two simultaneous generation requests — each buffers large Claude
+// output (32k tokens + SVG data) which can exhaust VPS RAM simultaneously.
+let _generationInProgress = false;
+
+export const questionGeneratorService = {
+  async generate(params: GenerateParams) {
+    if (_generationInProgress) {
+      throw new Error("A generation is already in progress. Please wait for it to complete before starting another.");
+    }
+    _generationInProgress = true;
+    try {
+      return await _doGenerate(params);
+    } finally {
+      _generationInProgress = false;
+    }
   },
 
   // Fetch pending (unapproved) questions for a batch
