@@ -75,8 +75,8 @@ export const geographyController = {
   // ─── DISTRICT ────────────────────────────────────────────────────────────
 
   async getAdminDistricts(req: Request, res: Response) {
-    const { state_id } = districtQuerySchema.parse(req.query);
-    const data = await geographyService.getAdminDistricts(state_id);
+    const { state_id, search, limit } = districtQuerySchema.parse(req.query);
+    const data = await geographyService.getAdminDistricts(state_id, search, limit);
     res.json(data);
   },
 

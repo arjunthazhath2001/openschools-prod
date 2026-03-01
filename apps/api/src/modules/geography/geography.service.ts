@@ -51,8 +51,8 @@ export const geographyService = {
 
   // ─── DISTRICT ────────────────────────────────────────────────────────────
 
-  async getAdminDistricts(state_id?: number) {
-    return geographyRepository.getDistricts(state_id);
+  async getAdminDistricts(state_id?: number, search?: string, limit?: number) {
+    return geographyRepository.getDistricts(state_id, search, limit);
   },
 
   async getPublicDistricts(state_id?: number) {

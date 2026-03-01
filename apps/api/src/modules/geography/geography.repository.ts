@@ -45,10 +45,15 @@ export const geographyRepository = {
 
   // ─── DISTRICT ────────────────────────────────────────────────────────────
 
-  getDistricts: (state_id?: number) =>
-    state_id
-      ? prisma.district.findMany({ where: { state_id } })
-      : prisma.district.findMany(),
+  getDistricts: (state_id?: number, search?: string, limit?: number) =>
+    prisma.district.findMany({
+      where: {
+        ...(state_id !== undefined ? { state_id } : {}),
+        ...(search ? { name: { contains: search, mode: "insensitive" } } : {}),
+      },
+      orderBy: { name: "asc" },
+      ...(limit !== undefined ? { take: limit } : {}),
+    }),
 
   getActiveDistricts: (state_id?: number) =>
     state_id

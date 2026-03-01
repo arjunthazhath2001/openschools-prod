@@ -117,7 +117,7 @@ function Column({ title, count, loading, children, footer }: {
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
-interface PendingSchool { id: number; name: string; board: { name: string }; district: { name: string }; }
+interface PendingSchool { id: number; name: string; board_id: number; district_id: number; board: { name: string }; district: { name: string }; }
 
 export default function InstitutionsPage() {
   const [activeTab, setActiveTab] = useState<"lookup" | "schools" | "pending">("lookup");
@@ -168,6 +168,16 @@ export default function InstitutionsPage() {
   const [pendingSchools,       setPendingSchools]       = useState<PendingSchool[]>([]);
   const [loadingPending,       setLoadingPending]       = useState(false);
   const [approvingId,          setApprovingId]          = useState<number | null>(null);
+
+  // ── Pending school inline edit ─────────────────────────────────────────────
+  const [editingPendingId,        setEditingPendingId]        = useState<number | null>(null);
+  const [editPendingName,         setEditPendingName]         = useState("");
+  const [editPendingBoardId,      setEditPendingBoardId]      = useState<number | "">("");
+  const [editPendingDistrictId,   setEditPendingDistrictId]   = useState<number | null>(null);
+  const [editPendingDistrictText, setEditPendingDistrictText] = useState("");
+  const [districtResults,         setDistrictResults]         = useState<{ id: number; name: string }[]>([]);
+  const [districtDropdownOpen,    setDistrictDropdownOpen]    = useState(false);
+  const [savingPending,           setSavingPending]           = useState(false);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -355,6 +365,47 @@ export default function InstitutionsPage() {
       setPendingSchools((p) => p.filter((s) => s.id !== id));
     } catch (e: any) { setError(e.message ?? "Failed to reject"); }
     finally { setApprovingId(null); }
+  }
+
+  function startEditingPending(s: PendingSchool) {
+    setEditingPendingId(s.id);
+    setEditPendingName(s.name);
+    setEditPendingBoardId(s.board_id);
+    setEditPendingDistrictId(s.district_id);
+    setEditPendingDistrictText(s.district.name);
+    setDistrictResults([]);
+    setDistrictDropdownOpen(false);
+  }
+
+  async function searchDistricts(q: string) {
+    setEditPendingDistrictText(q);
+    setEditPendingDistrictId(null);
+    if (q.trim().length < 2) { setDistrictResults([]); setDistrictDropdownOpen(false); return; }
+    try {
+      const data = await fetch(`${API}/geography/districts?search=${encodeURIComponent(q.trim())}&limit=20`).then((r) => r.json());
+      setDistrictResults(data);
+      setDistrictDropdownOpen(data.length > 0);
+    } catch { setDistrictResults([]); }
+  }
+
+  async function savePendingEdit(id: number) {
+    const name = editPendingName.trim();
+    if (!name || !editPendingBoardId || !editPendingDistrictId) return;
+    setSavingPending(true); setError(null);
+    try {
+      const res = await fetch(`${API}/institutions/schools/${id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, board_id: editPendingBoardId, district_id: editPendingDistrictId }),
+      });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const boardName = boards.find((b) => b.id === editPendingBoardId)?.name ?? "";
+      setPendingSchools((p) => p.map((s) => s.id === id
+        ? { ...s, name, board_id: editPendingBoardId as number, district_id: editPendingDistrictId, board: { name: boardName }, district: { name: editPendingDistrictText } }
+        : s
+      ));
+      setEditingPendingId(null);
+    } catch (e: any) { setError(e.message ?? "Failed to save"); }
+    finally { setSavingPending(false); }
   }
 
   async function handleBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -552,24 +603,93 @@ export default function InstitutionsPage() {
               ) : pendingSchools.length === 0 ? (
                 <li className="flex items-center justify-center h-20 text-xs text-gray-600">No pending schools.</li>
               ) : pendingSchools.map((s) => (
-                <li key={s.id} className="px-3 py-2.5 hover:bg-gray-800/50 transition-colors">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-600 font-mono flex-shrink-0 w-6 text-right">{s.id}</span>
-                    <div className="flex-1 min-w-0">
-                      <span className="text-sm text-gray-200 block truncate">{s.name}</span>
-                      <span className="text-xs text-gray-600 block">{s.board.name} · {s.district.name}</span>
+                <li key={s.id} className="divide-y divide-gray-800">
+                  {editingPendingId === s.id ? (
+                    <div className="px-3 py-3 bg-gray-800/40">
+                      <div className="flex flex-col gap-2">
+                        <input
+                          value={editPendingName}
+                          onChange={(e) => setEditPendingName(e.target.value)}
+                          className={`${inputCls} w-full`}
+                          placeholder="School name"
+                          autoFocus
+                        />
+                        <div className="flex gap-2">
+                          <select
+                            value={editPendingBoardId}
+                            onChange={(e) => setEditPendingBoardId(Number(e.target.value))}
+                            className={`${selectCls} flex-1`}
+                          >
+                            <option value="">Select board</option>
+                            {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                          </select>
+                          <div className="flex-1 relative">
+                            <input
+                              value={editPendingDistrictText}
+                              onChange={(e) => searchDistricts(e.target.value)}
+                              onFocus={() => { if (districtResults.length > 0) setDistrictDropdownOpen(true); }}
+                              onBlur={() => setTimeout(() => setDistrictDropdownOpen(false), 150)}
+                              className={`${inputCls} w-full ${editPendingDistrictId ? "border-green-700" : ""}`}
+                              placeholder="Search district…"
+                            />
+                            {districtDropdownOpen && districtResults.length > 0 && (
+                              <ul className="absolute z-50 top-full left-0 right-0 mt-1 bg-gray-800 border border-gray-700 rounded-md shadow-xl max-h-44 overflow-y-auto">
+                                {districtResults.map((d) => (
+                                  <li key={d.id}
+                                    onMouseDown={() => { setEditPendingDistrictId(d.id); setEditPendingDistrictText(d.name); setDistrictDropdownOpen(false); }}
+                                    className="px-3 py-1.5 text-xs text-gray-200 hover:bg-gray-700 cursor-pointer">
+                                    {d.name}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => savePendingEdit(s.id)}
+                            disabled={savingPending || !editPendingName.trim() || !editPendingBoardId || !editPendingDistrictId}
+                            className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors"
+                          >
+                            {savingPending ? "Saving…" : "Save Changes"}
+                          </button>
+                          <button onClick={() => setEditingPendingId(null)} className="text-xs text-gray-500 hover:text-gray-300 transition-colors">Cancel</button>
+                          <div className="ml-auto flex gap-1">
+                            <button onClick={() => approveSchool(s.id)} disabled={approvingId === s.id}
+                              className="text-xs px-2 py-1 rounded border border-green-800 text-green-400 hover:bg-green-950 transition-colors disabled:opacity-40">
+                              {approvingId === s.id ? "…" : "Approve"}
+                            </button>
+                            <button onClick={() => rejectSchool(s.id)} disabled={approvingId === s.id}
+                              className="text-xs px-2 py-1 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
+                              {approvingId === s.id ? "…" : "Reject"}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-shrink-0">
-                      <button onClick={() => approveSchool(s.id)} disabled={approvingId === s.id}
-                        className="text-xs px-2 py-1 rounded border border-green-800 text-green-400 hover:bg-green-950 transition-colors disabled:opacity-40">
-                        {approvingId === s.id ? "…" : "Approve"}
-                      </button>
-                      <button onClick={() => rejectSchool(s.id)} disabled={approvingId === s.id}
-                        className="text-xs px-2 py-1 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
-                        {approvingId === s.id ? "…" : "Reject"}
-                      </button>
+                  ) : (
+                    <div className="px-3 py-2.5 flex items-center gap-2 hover:bg-gray-800/50 transition-colors">
+                      <span className="text-xs text-gray-600 font-mono flex-shrink-0 w-6 text-right">{s.id}</span>
+                      <div className="flex-1 min-w-0">
+                        <span className="text-sm text-gray-200 block truncate">{s.name}</span>
+                        <span className="text-xs text-gray-600 block">{s.board.name} · {s.district.name}</span>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button onClick={() => startEditingPending(s)}
+                          className="text-xs px-2 py-1 text-gray-500 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
+                          Edit
+                        </button>
+                        <button onClick={() => approveSchool(s.id)} disabled={approvingId === s.id}
+                          className="text-xs px-2 py-1 rounded border border-green-800 text-green-400 hover:bg-green-950 transition-colors disabled:opacity-40">
+                          {approvingId === s.id ? "…" : "Approve"}
+                        </button>
+                        <button onClick={() => rejectSchool(s.id)} disabled={approvingId === s.id}
+                          className="text-xs px-2 py-1 rounded border border-red-800 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
+                          {approvingId === s.id ? "…" : "Reject"}
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </li>
               ))}
             </ul>

@@ -77,4 +77,6 @@ export const updateDistrictSchema = z.object({
 
 export const districtQuerySchema = z.object({
   state_id: z.coerce.number().int().positive().optional(),
+  search:   z.string().max(100).optional(),
+  limit:    z.coerce.number().int().positive().max(50).optional(),
 });
