@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, BookOpen, Zap, Check } from "lucide-react";
+import { X, Check } from "lucide-react";
+import { CardSpotlight } from "./CardSpotlight";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -92,7 +93,7 @@ export default function UpgradeModal({ open, onClose, userId, onSuccess }: Props
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.72)", backdropFilter: "blur(8px)" }}
+          style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(8px)" }}
           onClick={onClose}
         >
           <motion.div
@@ -100,7 +101,12 @@ export default function UpgradeModal({ open, onClose, userId, onSuccess }: Props
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="glass rounded-3xl p-8 max-w-lg w-full border border-[var(--card-border)]"
+            className="rounded-3xl p-8 max-w-lg w-full"
+            style={{
+              background: "#0d0d0d",
+              border:     "1px solid rgba(255,255,255,0.10)",
+              boxShadow:  "0 32px 80px rgba(0,0,0,0.6)",
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             {success ? (
@@ -108,65 +114,52 @@ export default function UpgradeModal({ open, onClose, userId, onSuccess }: Props
                 <div className="w-16 h-16 rounded-full bg-green-500/20 border border-green-500/30 flex items-center justify-center mb-4">
                   <Check size={28} className="text-green-400" />
                 </div>
-                <h2 className="text-lg font-semibold text-[var(--foreground)] mb-1">Subscription activated!</h2>
-                <p className="text-sm text-[var(--muted)]">Enjoy a full year of unlimited practice.</p>
+                <h2 className="text-lg font-semibold text-white mb-1">Subscription activated!</h2>
+                <p className="text-sm text-gray-400">Enjoy a full year of unlimited practice.</p>
               </div>
             ) : (
               <>
                 {/* Header row */}
                 <div className="flex items-start justify-between mb-6">
                   <div>
-                    <h2 className="text-xl font-bold text-[var(--foreground)] mb-1">Upgrade your access</h2>
-                    <p className="text-sm text-[var(--muted)]">Unlock unlimited practice for 1 full year.</p>
+                    <h2 className="text-xl font-bold text-white mb-1">Upgrade your access</h2>
+                    <p className="text-sm text-gray-400">Unlock unlimited practice for 1 full year.</p>
                   </div>
-                  <button onClick={onClose} className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth cursor-pointer">
+                  <button onClick={onClose} className="p-1.5 rounded-lg text-gray-500 hover:text-white transition-colors cursor-pointer">
                     <X size={18} />
                   </button>
                 </div>
 
                 {/* Plan cards */}
                 <div className="grid grid-cols-2 gap-3 mb-5">
-                  <button
-                    onClick={() => setPlan("SINGLE")}
-                    className="rounded-2xl p-4 text-left transition-all cursor-pointer"
-                    style={{
-                      background: plan === "SINGLE" ? "rgba(59,130,246,0.12)" : "var(--card-bg)",
-                      border:     plan === "SINGLE" ? "1.5px solid #3B82F6" : "1px solid var(--card-border)",
-                    }}
-                  >
-                    <BookOpen size={18} className="text-blue-400 mb-2" />
-                    <div className="text-base font-bold text-[var(--foreground)]">₹199</div>
-                    <div className="text-xs font-semibold text-[var(--foreground)] mt-0.5">Single Subject</div>
-                    <div className="text-[11px] text-[var(--muted)] mt-1">1 subject · 1 year</div>
-                  </button>
+                  <CardSpotlight selected={plan === "SINGLE"} onClick={() => setPlan("SINGLE")}>
+                    <div className="p-4">
+                      <div className="text-xl font-bold text-white">₹199</div>
+                      <div className="text-sm font-semibold text-white mt-0.5">Single Subject</div>
+                      <div className="text-xs text-gray-500 mt-1">1 subject · 1 year</div>
+                    </div>
+                  </CardSpotlight>
 
-                  <button
-                    onClick={() => setPlan("ALL")}
-                    className="rounded-2xl p-4 text-left transition-all cursor-pointer relative overflow-hidden"
-                    style={{
-                      background: plan === "ALL" ? "rgba(59,130,246,0.12)" : "var(--card-bg)",
-                      border:     plan === "ALL" ? "1.5px solid #3B82F6" : "1px solid var(--card-border)",
-                    }}
-                  >
-                    <span className="absolute top-2 right-2 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
-                      style={{ background: "rgba(59,130,246,0.2)", color: "#60A5FA" }}>
-                      Best value
-                    </span>
-                    <Zap size={18} className="text-blue-400 mb-2" />
-                    <div className="text-base font-bold text-[var(--foreground)]">₹499</div>
-                    <div className="text-xs font-semibold text-[var(--foreground)] mt-0.5">All Subjects</div>
-                    <div className="text-[11px] text-[var(--muted)] mt-1">All subjects · 1 year</div>
-                  </button>
+                  <CardSpotlight selected={plan === "ALL"} onClick={() => setPlan("ALL")} className="relative">
+                    <div className="p-4">
+                      <span className="absolute top-2.5 right-2.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400">
+                        Best value
+                      </span>
+                      <div className="text-xl font-bold text-white">₹499</div>
+                      <div className="text-sm font-semibold text-white mt-0.5">All Subjects</div>
+                      <div className="text-xs text-gray-500 mt-1">All subjects · 1 year</div>
+                    </div>
+                  </CardSpotlight>
                 </div>
 
                 {plan === "SINGLE" && syllabi.length > 0 && (
                   <div className="mb-4">
-                    <label className="block text-xs text-[var(--muted)] mb-1.5">Choose your subject</label>
+                    <label className="block text-xs text-gray-400 mb-1.5">Choose your subject</label>
                     <select
                       value={syllabusId ?? ""}
                       onChange={(e) => setSyllabusId(Number(e.target.value))}
-                      className="w-full rounded-xl px-3 py-2 text-sm text-[var(--foreground)] [color-scheme:dark]"
-                      style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
+                      className="w-full rounded-xl px-3 py-2 text-sm text-white [color-scheme:dark]"
+                      style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.1)" }}
                     >
                       {syllabi.map((s) => (
                         <option key={s.id} value={s.id}>{s.title}</option>
@@ -178,7 +171,7 @@ export default function UpgradeModal({ open, onClose, userId, onSuccess }: Props
                 <button
                   onClick={handlePay}
                   disabled={paying || (plan === "SINGLE" && !syllabusId)}
-                  className="w-full py-3 rounded-2xl text-sm font-semibold text-white transition-smooth disabled:opacity-50 cursor-pointer"
+                  className="w-full py-3 rounded-2xl text-sm font-semibold text-white transition-all disabled:opacity-50 cursor-pointer"
                   style={{
                     background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
                     border:     "1px solid rgba(255,255,255,0.18)",
