@@ -4,6 +4,7 @@ import { useUser } from "@clerk/nextjs";
 import { BookOpen, Trophy, Swords, CreditCard, ArrowRight, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CardContainer, CardBody, CardItem } from "@/components/ui/3d-card";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -53,6 +54,7 @@ type UserStats = {
   total_questions_attempted: number;
   contests_won:              number;
   contests_attended:         number;
+  nationwide_rank:           number | null;
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -251,6 +253,14 @@ async function generateShareCard(
   ctx.textAlign = "center";
   ctx.fillText("🎓 Student · OpenSchools", W / 2, badgeY + 50);
 
+  // ── Rank ──
+  if (stats.nationwide_rank) {
+    ctx.fillStyle = "#fbbf24";
+    ctx.font      = "bold 34px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`★ Rank #${stats.nationwide_rank} Nationwide`, W / 2, badgeY + 150);
+  }
+
   // ── Footer ──
   // Bottom accent line
   const botGrad = ctx.createLinearGradient(0, 0, W, 0);
@@ -274,7 +284,7 @@ async function generateShareCard(
   });
 }
 
-// ─── Profile card (DOM) ───────────────────────────────────────────────────────
+// ─── Profile card (3D Pokemon card) ──────────────────────────────────────────
 
 function ProfileCard({
   name,
@@ -297,11 +307,9 @@ function ProfileCard({
     try {
       const blob = await generateShareCard(name, username, imageUrl, stats);
       const file = new File([blob], "openschools-card.png", { type: "image/png" });
-
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: "My OpenSchools profile" });
       } else {
-        // Fallback: download
         const url = URL.createObjectURL(blob);
         const a   = document.createElement("a");
         a.href     = url;
@@ -313,94 +321,128 @@ function ProfileCard({
     finally { setSharing(false); }
   }
 
-  const statItems = [
-    { label: "Hours",     value: stats ? formatTime(stats.total_seconds)             : "—" },
-    { label: "Questions", value: stats ? String(stats.total_questions_attempted)     : "—" },
-    { label: "Contests",  value: stats ? `${stats.contests_won}/${stats.contests_attended}` : "—" },
-  ];
+  const hp = stats ? Math.min(999, Math.floor(stats.total_seconds / 3600)) : 0;
 
   return (
-    <div
-      className="rounded-2xl p-5 mb-6"
-      style={{
-        background: "var(--card-bg)",
-        border:     "1px solid var(--card-border)",
-      }}
-    >
-      {/* Top row: avatar + name */}
-      <div className="flex items-center gap-4 mb-5">
-        {imageUrl ? (
-          <img
-            src={imageUrl}
-            alt={name}
-            className="w-14 h-14 rounded-full object-cover shrink-0"
-            style={{ border: "2px solid rgba(96,165,250,0.4)" }}
-          />
-        ) : (
-          <div
-            className="w-14 h-14 rounded-full flex items-center justify-center text-white font-bold text-lg shrink-0"
-            style={{ background: "linear-gradient(135deg, #1d4ed8, #4f46e5)" }}
-          >
-            {getInitials(name)}
-          </div>
-        )}
-        <div>
-          <p className="text-[15px] font-bold text-[var(--foreground)] leading-tight">{name}</p>
-          <p className="text-[12px] text-[var(--muted)] mt-0.5">@{username}</p>
-        </div>
-        <div className="ml-auto">
-          <span
-            className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider"
-            style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.25)", color: "#60a5fa" }}
-          >
-            Student
-          </span>
-        </div>
-      </div>
-
-      {/* Stats row */}
-      <div
-        className="grid grid-cols-3 rounded-xl overflow-hidden mb-4"
-        style={{ border: "1px solid var(--card-border)" }}
-      >
-        {statItems.map((s, i) => (
-          <div
-            key={s.label}
-            className="flex flex-col items-center py-3"
-            style={{
-              borderRight: i < 2 ? "1px solid var(--card-border)" : "none",
-              background:  "var(--background)",
-            }}
-          >
-            {statsLoading ? (
-              <div className="w-10 h-5 rounded animate-pulse" style={{ background: "var(--card-border)" }} />
-            ) : (
-              <p className="text-[17px] font-bold text-[var(--foreground)] tabular-nums">{s.value}</p>
-            )}
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)] mt-0.5">{s.label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Share button */}
-      <button
-        onClick={handleShare}
-        disabled={sharing || !stats}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
+    <CardContainer containerClassName="mb-6 w-full" className="w-full">
+      <CardBody
+        className="w-full rounded-2xl px-5 pt-4 pb-5"
         style={{
-          background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-          border:     "1px solid rgba(255,255,255,0.18)",
-          boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
-          color:      "#ffffff",
+          background: "linear-gradient(135deg, #0f1729 0%, #1a2744 60%, #0f1729 100%)",
+          border:     "1px solid rgba(96,165,250,0.3)",
+          boxShadow:  "0 0 40px rgba(59,130,246,0.08), inset 0 1px 0 rgba(255,255,255,0.05)",
         }}
       >
-        {sharing ? (
-          <><div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
-        ) : (
-          <><Share2 size={14} /> Share my card</>
+        {/* Top row: type badge + HP */}
+        <div className="flex items-center justify-between mb-5">
+          <CardItem translateZ={20}>
+            <span
+              className="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider"
+              style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.3)", color: "#60a5fa" }}
+            >
+              Student
+            </span>
+          </CardItem>
+          <CardItem translateZ={20}>
+            <p className="text-[11px] font-semibold" style={{ color: "rgba(148,163,184,0.8)" }}>
+              HP&nbsp;<span className="text-lg font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
+            </p>
+          </CardItem>
+        </div>
+
+        {/* Avatar — pops out the most */}
+        <CardItem translateZ={80} className="flex justify-center mb-3 w-full">
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={name}
+              className="w-20 h-20 rounded-full object-cover"
+              style={{ border: "3px solid rgba(59,130,246,0.8)", boxShadow: "0 0 24px rgba(59,130,246,0.45), 0 0 8px rgba(59,130,246,0.3)" }}
+            />
+          ) : (
+            <div
+              className="w-20 h-20 rounded-full flex items-center justify-center text-white font-bold text-2xl"
+              style={{ background: "linear-gradient(135deg, #1d4ed8, #4f46e5)", border: "3px solid rgba(59,130,246,0.8)", boxShadow: "0 0 24px rgba(59,130,246,0.45)" }}
+            >
+              {getInitials(name)}
+            </div>
+          )}
+        </CardItem>
+
+        {/* Name */}
+        <CardItem translateZ={50} className="w-full text-center">
+          <p className="text-[15px] font-bold text-white leading-tight">{name}</p>
+        </CardItem>
+
+        {/* Username */}
+        <CardItem translateZ={40} className="w-full text-center mb-4">
+          <p className="text-[12px] text-blue-400 mt-0.5">@{username}</p>
+        </CardItem>
+
+        {/* Divider */}
+        <CardItem translateZ={10} className="w-full mb-3">
+          <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(96,165,250,0.35), transparent)" }} />
+        </CardItem>
+
+        {/* Stats as ability rows */}
+        <CardItem translateZ={30} className="w-full mb-3">
+          <div className="space-y-2.5">
+            {[
+              { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                        : "—", color: "#60a5fa" },
+              { label: "Questions",  value: stats ? String(stats.total_questions_attempted)                : "—", color: "#a78bfa" },
+              { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}`     : "—", color: "#34d399" },
+            ].map(({ label, value, color }) => (
+              <div key={label} className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: "rgba(148,163,184,0.75)" }}>{label}</span>
+                {statsLoading ? (
+                  <div className="w-8 h-3.5 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
+                ) : (
+                  <span className="text-[13px] font-bold tabular-nums" style={{ color }}>{value}</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </CardItem>
+
+        {/* Nationwide rank badge */}
+        {stats?.nationwide_rank && (
+          <>
+            <CardItem translateZ={10} className="w-full mb-3">
+              <div className="h-px w-full" style={{ background: "linear-gradient(to right, transparent, rgba(251,191,36,0.25), transparent)" }} />
+            </CardItem>
+            <CardItem translateZ={35} className="w-full mb-3">
+              <div
+                className="w-full text-center py-2 rounded-xl"
+                style={{ background: "rgba(251,191,36,0.08)", border: "1px solid rgba(251,191,36,0.2)" }}
+              >
+                <span className="text-[12px] font-bold text-yellow-400">★ Rank #{stats.nationwide_rank} Nationwide</span>
+              </div>
+            </CardItem>
+          </>
         )}
-      </button>
-    </div>
+
+        {/* Share button */}
+        <CardItem translateZ={45} className="w-full">
+          <button
+            onClick={handleShare}
+            disabled={sharing || !stats}
+            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-[13px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
+            style={{
+              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+              border:     "1px solid rgba(255,255,255,0.18)",
+              boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.2)",
+              color:      "#ffffff",
+            }}
+          >
+            {sharing ? (
+              <><div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" /> Generating…</>
+            ) : (
+              <><Share2 size={14} /> Share my card</>
+            )}
+          </button>
+        </CardItem>
+      </CardBody>
+    </CardContainer>
   );
 }
 

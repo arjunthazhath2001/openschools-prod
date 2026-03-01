@@ -136,11 +136,18 @@ export const practiceRepository = {
         .groupBy({ by: ["contest_id"], where: { user_id } })
         .then((r) => r.length),
     ]);
+    const questions = overall?.total_questions_attempted ?? 0;
+    const nationwide_rank = questions > 0
+      ? (await prisma.userOverallStat.count({
+          where: { total_questions_attempted: { gt: questions } },
+        })) + 1
+      : null;
     return {
-      total_seconds:             overall?.total_seconds             ?? 0,
-      total_questions_attempted: overall?.total_questions_attempted ?? 0,
+      total_seconds:             overall?.total_seconds ?? 0,
+      total_questions_attempted: questions,
       contests_won:              contestsWon,
       contests_attended:         contestsAttended,
+      nationwide_rank,
     };
   },
 
