@@ -5,7 +5,7 @@ import { questionGeneratorService } from "./question-generator.service.js";
 const generateSchema = z.object({
   syllabus_id:         z.number().int().positive(),
   chapter_id:          z.number().int().positive(),
-  subtopic_id:         z.number().int().positive(),
+  subtopic_ids:        z.array(z.number().int().positive()).min(1),
   mark_id:             z.number().int().positive(),
   difficulty_level_id: z.number().int().positive(),
   mode_id:             z.number().int().positive(),

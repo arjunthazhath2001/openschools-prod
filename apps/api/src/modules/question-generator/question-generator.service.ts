@@ -7,7 +7,7 @@ import { prisma } from "@repo/database";
 export interface GenerateParams {
   syllabus_id:         number;
   chapter_id:          number;
-  subtopic_id:         number;
+  subtopic_ids:        number[];
   mark_id:             number;
   difficulty_level_id: number;
   mode_id:             number;
@@ -21,6 +21,7 @@ interface GeneratedQuestion {
   quiz_question:        string;
   quiz_expected_answer: string;
   evaluation_type:      "TEXT" | "NUMERIC";
+  subtopic_name:        string;
   question_diagram_svg: string | null;
   answer_diagram_svg:   string | null;
 }
@@ -42,7 +43,7 @@ interface PromptBlocks {
 function buildSystemPrompt(args: {
   syllabusTitle:    string;
   chapterName:      string;
-  subtopicName:     string;
+  subtopics:        { id: number; name: string }[];
   questionTypeName: string;
   difficultyLevel:  string;
   markValue:        number;
@@ -81,6 +82,7 @@ Each object must have exactly these fields:
 - "quiz_question": a concise interactive version suitable for a quiz app (shorter than question_text)
 - "quiz_expected_answer": the exact expected answer for automated evaluation (brief and precise)
 - "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"
+- "subtopic_name": the exact subtopic name this question belongs to (must exactly match one of the subtopic names listed in the dynamic block)
 - "question_diagram_svg": an SVG string if the question itself contains or references a diagram (e.g., "Based on the diagram below…"). Set to null if not needed.
 - "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.
 
@@ -99,7 +101,13 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
     ? `CANONICAL TABLE / FORMAT TEMPLATES (retrieved for this subtopic):\n${args.templates}`
     : `CANONICAL TABLE / FORMAT TEMPLATES: None retrieved — use standard ${args.syllabusTitle} board format.`;
 
-  const dynamicBlock = `TOPIC: ${args.subtopicName} (Chapter: ${args.chapterName})
+  const perSubtopic = Math.ceil(args.count / args.subtopics.length);
+  const subtopicList = args.subtopics.map((s, i) => `${i + 1}. ${s.name}`).join("\n");
+
+  const dynamicBlock = `CHAPTER: ${args.chapterName}
+SUBTOPICS (distribute questions equally — ~${perSubtopic} per subtopic):
+${subtopicList}
+
 QUESTION TYPE: ${args.questionTypeName}
 DIFFICULTY: ${args.difficultyLevel}
 MARKS: ${args.markValue}
@@ -121,7 +129,7 @@ export const questionGeneratorService = {
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
     // ── 1. Fetch all metadata in parallel ──────────────────────────────────
-    const [syllabus, chapter, subtopic, mark, difficulty, mode, syllabusPrompt, syllabusConfig] =
+    const [syllabus, chapter, subtopics, mark, difficulty, mode, syllabusPrompt, syllabusConfig] =
       await Promise.all([
         prisma.syllabus.findUnique({
           where: { id: params.syllabus_id },
@@ -131,9 +139,9 @@ export const questionGeneratorService = {
           where: { id: params.chapter_id },
           select: { name: true, unit_id: true },
         }),
-        prisma.subtopic.findUnique({
-          where: { id: params.subtopic_id },
-          select: { name: true },
+        prisma.subtopic.findMany({
+          where: { id: { in: params.subtopic_ids } },
+          select: { id: true, name: true },
         }),
         prisma.masterMark.findUnique({
           where: { id: params.mark_id },
@@ -157,12 +165,15 @@ export const questionGeneratorService = {
         }),
       ]);
 
-    if (!syllabus)   throw new Error(`Syllabus ${params.syllabus_id} not found`);
-    if (!chapter)    throw new Error(`Chapter ${params.chapter_id} not found`);
-    if (!subtopic)   throw new Error(`Subtopic ${params.subtopic_id} not found`);
-    if (!mark)       throw new Error(`Mark ${params.mark_id} not found`);
-    if (!difficulty) throw new Error(`Difficulty level ${params.difficulty_level_id} not found`);
-    if (!mode)       throw new Error(`Mode ${params.mode_id} not found`);
+    if (!syllabus)          throw new Error(`Syllabus ${params.syllabus_id} not found`);
+    if (!chapter)           throw new Error(`Chapter ${params.chapter_id} not found`);
+    if (!subtopics.length)  throw new Error(`No subtopics found for ids ${params.subtopic_ids.join(",")}`);
+    if (!mark)              throw new Error(`Mark ${params.mark_id} not found`);
+    if (!difficulty)        throw new Error(`Difficulty level ${params.difficulty_level_id} not found`);
+    if (!mode)              throw new Error(`Mode ${params.mode_id} not found`);
+
+    // Build subtopic name → id map for DB save
+    const subtopicNameMap = new Map(subtopics.map((s) => [s.name.toLowerCase(), s.id]));
 
     const questionType = params.question_type_id
       ? await prisma.questionType.findUnique({
@@ -181,23 +192,24 @@ export const questionGeneratorService = {
       const sm = new Supermemory({ apiKey: supermemoryKey });
       const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
 
+      const subtopicNames = subtopics.map((s) => s.name).join(" ");
       const [theoryRes, pyqRes, templateRes] = await Promise.all([
-        // Query 1: textbook theory, concepts, definitions for this subtopic
+        // Query 1: textbook theory, concepts, definitions for all subtopics
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopic.name} concept theory definition`,
+          q:     `${chapter.name} ${subtopicNames} concept theory definition`,
           limit: 8,
         }),
         // Query 2: textbook illustrations, PYQ with marking schemes
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${subtopic.name} ${chapter.name} question answer illustration marking scheme solved example`,
+          q:     `${subtopicNames} ${chapter.name} question answer illustration marking scheme solved example`,
           limit: 8,
         }),
-        // Query 3: canonical table / format templates for this subtopic
+        // Query 3: canonical table / format templates
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${subtopic.name} ${chapter.name} table template format structure columns`,
+          q:     `${subtopicNames} ${chapter.name} table template format structure columns`,
           limit: 4,
         }),
       ]);
@@ -233,7 +245,7 @@ export const questionGeneratorService = {
     const { staticBlock, dynamicBlock } = buildSystemPrompt({
       syllabusTitle:    syllabus.title,
       chapterName:      chapter.name,
-      subtopicName:     subtopic.name,
+      subtopics,
       questionTypeName: questionType?.name ?? "General",
       difficultyLevel:  difficulty.level,
       markValue:        mark.value,
@@ -297,7 +309,7 @@ export const questionGeneratorService = {
         syllabus_id:         params.syllabus_id,
         unit_id:             chapter.unit_id,
         chapter_id:          params.chapter_id,
-        subtopic_id:         params.subtopic_id,
+        subtopic_id:         subtopics[0].id,   // primary subtopic for batch record
         mark_id:             params.mark_id,
         question_type_id:    params.question_type_id ?? null,
         difficulty_level_id: params.difficulty_level_id,
@@ -308,13 +320,17 @@ export const questionGeneratorService = {
     });
 
     // ── 7. Bulk insert Questions (pending approval) ────────────────────────
+    // Map each question's subtopic_name back to its DB id.
+    // Falls back to the first selected subtopic if Claude returns an unrecognised name.
     const created = await prisma.$transaction(
-      generatedQuestions.map((q) =>
-        prisma.question.create({
+      generatedQuestions.map((q) => {
+        const subtopicId =
+          subtopicNameMap.get(q.subtopic_name?.toLowerCase() ?? "") ?? subtopics[0].id;
+        return prisma.question.create({
           data: {
             syllabus_id:          params.syllabus_id,
             chapter_id:           params.chapter_id,
-            subtopic_id:          params.subtopic_id,
+            subtopic_id:          subtopicId,
             generation_batch_id:  batch.id,
             question_type_id:     params.question_type_id ?? null,
             mark_id:              params.mark_id,
@@ -330,8 +346,8 @@ export const questionGeneratorService = {
             is_approved:          false,
             is_active:            false,
           },
-        })
-      )
+        });
+      })
     );
 
     return { batch_id: batch.id, questions: created };

@@ -120,15 +120,15 @@ export default function QuestionGeneratorPage() {
   const [modes,       setModes]       = useState<QuestionMode[]>([]);
 
   // Cascading selectors
-  const [selSyllabusId, setSelSyllabusId] = useState("");
-  const [units,         setUnits]         = useState<Unit[]>([]);
-  const [selUnitId,     setSelUnitId]     = useState("");
-  const [chapters,      setChapters]      = useState<Chapter[]>([]);
-  const [selChapterId,  setSelChapterId]  = useState("");
-  const [subtopics,     setSubtopics]     = useState<Subtopic[]>([]);
-  const [selSubtopicId, setSelSubtopicId] = useState("");
-  const [qTypes,        setQTypes]        = useState<QuestionType[]>([]);
-  const [allowedMarks,  setAllowedMarks]  = useState<AllowedMark[]>([]);
+  const [selSyllabusId,  setSelSyllabusId]  = useState("");
+  const [units,          setUnits]          = useState<Unit[]>([]);
+  const [selUnitId,      setSelUnitId]      = useState("");
+  const [chapters,       setChapters]       = useState<Chapter[]>([]);
+  const [selChapterId,   setSelChapterId]   = useState("");
+  const [subtopics,      setSubtopics]      = useState<Subtopic[]>([]);
+  const [selSubtopicIds, setSelSubtopicIds] = useState<number[]>([]);
+  const [qTypes,         setQTypes]         = useState<QuestionType[]>([]);
+  const [allowedMarks,   setAllowedMarks]   = useState<AllowedMark[]>([]);
 
   // Form fields
   const [selQTypeId,   setSelQTypeId]   = useState("");
@@ -163,7 +163,7 @@ export default function QuestionGeneratorPage() {
       fetch(`${API}/questions/types?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
     ]).then(([us, qt, am]) => { setUnits(us); setQTypes(qt); setAllowedMarks(am.filter((m: AllowedMark) => m.is_active)); });
-    setSelUnitId(""); setChapters([]); setSelChapterId(""); setSubtopics([]); setSelSubtopicId("");
+    setSelUnitId(""); setChapters([]); setSelChapterId(""); setSubtopics([]); setSelSubtopicIds([]);
   }, [selSyllabusId]);
 
   // Load chapters when unit changes
@@ -171,18 +171,18 @@ export default function QuestionGeneratorPage() {
     if (!selUnitId) { setChapters([]); setSelChapterId(""); return; }
     fetch(`${API}/academic/chapters?unit_id=${selUnitId}`)
       .then((r) => r.json()).then(setChapters);
-    setSelChapterId(""); setSubtopics([]); setSelSubtopicId("");
+    setSelChapterId(""); setSubtopics([]); setSelSubtopicIds([]);
   }, [selUnitId]);
 
   // Load subtopics when chapter changes
   useEffect(() => {
-    if (!selChapterId) { setSubtopics([]); setSelSubtopicId(""); return; }
+    if (!selChapterId) { setSubtopics([]); setSelSubtopicIds([]); return; }
     fetch(`${API}/academic/subtopics?chapter_id=${selChapterId}`)
-      .then((r) => r.json()).then(setSubtopics);
-    setSelSubtopicId("");
+      .then((r) => r.json())
+      .then((data: Subtopic[]) => { setSubtopics(data); setSelSubtopicIds(data.map((s) => s.id)); });
   }, [selChapterId]);
 
-  const canGenerate = selSyllabusId && selChapterId && selSubtopicId && selMarkId && selDiffId && selModeId && Number(count) >= 1;
+  const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkId && selDiffId && selModeId && Number(count) >= 1;
 
   async function generate() {
     if (!canGenerate) return;
@@ -191,7 +191,7 @@ export default function QuestionGeneratorPage() {
       const body: Record<string, unknown> = {
         syllabus_id:         Number(selSyllabusId),
         chapter_id:          Number(selChapterId),
-        subtopic_id:         Number(selSubtopicId),
+        subtopic_ids:        selSubtopicIds,
         mark_id:             Number(selMarkId),
         difficulty_level_id: Number(selDiffId),
         mode_id:             Number(selModeId),
@@ -284,11 +284,38 @@ export default function QuestionGeneratorPage() {
           </div>
 
           <div>
-            <label htmlFor="sel-subtopic" className="block text-xs text-gray-500 mb-1">Subtopic *</label>
-            <select id="sel-subtopic" value={selSubtopicId} onChange={(e) => setSelSubtopicId(e.target.value)} className={`${selectCls} w-full`} disabled={!selChapterId}>
-              <option value="">Select subtopic</option>
-              {subtopics.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs text-gray-500">Subtopics * ({selSubtopicIds.length}/{subtopics.length})</label>
+              {subtopics.length > 0 && (
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setSelSubtopicIds(subtopics.map((s) => s.id))}
+                    className="text-[10px] text-blue-400 hover:text-blue-300">All</button>
+                  <button type="button" onClick={() => setSelSubtopicIds([])}
+                    className="text-[10px] text-gray-500 hover:text-gray-400">None</button>
+                </div>
+              )}
+            </div>
+            {!selChapterId ? (
+              <p className="text-xs text-gray-600 italic">Select a chapter first</p>
+            ) : (
+              <div className="space-y-1 max-h-36 overflow-y-auto pr-1">
+                {subtopics.map((s) => (
+                  <label key={s.id} className="flex items-start gap-2 cursor-pointer group">
+                    <input
+                      type="checkbox"
+                      checked={selSubtopicIds.includes(s.id)}
+                      onChange={(e) =>
+                        setSelSubtopicIds((prev) =>
+                          e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                        )
+                      }
+                      className="mt-0.5 accent-blue-500 shrink-0"
+                    />
+                    <span className="text-xs text-gray-300 group-hover:text-gray-100 leading-tight">{s.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
