@@ -209,6 +209,9 @@ export const questionGeneratorService = {
       const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
 
       const subtopicNames = subtopics.map((s) => s.name).join(" ");
+      const typeNames     = questionTypes?.map((t) => t.name).join(" ") ?? "";
+      const markValues    = marks.map((m) => `${m.value} marks`).join(" ");
+
       const [theoryRes, pyqRes, templateRes] = await Promise.all([
         // Query 1: textbook theory, concepts, definitions for all subtopics
         (sm.search as any).memories({
@@ -216,10 +219,10 @@ export const questionGeneratorService = {
           q:     `${chapter.name} ${subtopicNames} concept theory definition`,
           limit: 8,
         }),
-        // Query 2: textbook illustrations, PYQ with marking schemes
+        // Query 2: PYQ + solved examples filtered by question type and mark value
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${subtopicNames} ${chapter.name} question answer illustration marking scheme solved example`,
+          q:     `${subtopicNames} ${chapter.name} ${typeNames} ${markValues} question answer solved example marking scheme`,
           limit: 8,
         }),
         // Query 3: canonical table / format templates
