@@ -6,7 +6,8 @@ const router = Router();
 router.get("/role/:clerk_user_id", authController.getRole);
 router.get("/users",               authController.listUsers);
 router.patch("/users/:id",  authController.updateUser);
-router.post("/sync",        authController.sync);
-router.post("/onboarding",  authController.onboarding);
+router.post("/sync",           authController.sync);
+router.post("/onboarding",     authController.onboarding);
+router.get("/session-check",   authController.sessionCheck);
 
 export default router;

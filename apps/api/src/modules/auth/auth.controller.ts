@@ -46,6 +46,14 @@ export const authController = {
     }
   },
 
+  async sessionCheck(req: Request, res: Response) {
+    const user_id    = Number(req.query.user_id);
+    const session_id = String(req.query.session_id ?? "");
+    if (!user_id || !session_id) { res.status(400).json({ valid: false }); return; }
+    const result = await authService.checkSession(user_id, session_id);
+    res.json(result);
+  },
+
   async onboarding(req: Request, res: Response) {
     const { user_id, role, medium_language_id, school_id, grade_id, subject_ids, school_grade_subjects } = req.body ?? {};
     if (!user_id || !role || !["STUDENT", "TEACHER"].includes(role)) {

@@ -11,6 +11,7 @@ import questionGeneratorRoutes  from "../modules/question-generator/question-gen
 import practiceRoutes           from "../modules/practice/practice.routes.js";
 import authRoutes               from "../modules/auth/auth.routes.js";
 import languagesRoutes          from "../modules/languages/languages.routes.js";
+import subscriptionsRoutes      from "../modules/subscriptions/subscriptions.routes.js";
 
 const router = Router();
 
@@ -26,5 +27,6 @@ router.use("/question-generator", questionGeneratorRoutes);
 router.use("/practice",           practiceRoutes);
 router.use("/auth",               authRoutes);
 router.use("/languages",          languagesRoutes);
+router.use("/subscriptions",      subscriptionsRoutes);
 
 export const mainRouter = router;

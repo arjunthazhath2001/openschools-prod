@@ -41,6 +41,11 @@ enum PurchaseStatus {
   FAILED
 }
 
+enum PlanType {
+  SINGLE
+  ALL
+}
+
 enum JobStatus {
   PENDING
   PROCESSING
@@ -297,6 +302,7 @@ model Syllabus {
   practice_progress            PracticeProgress[]
   syllabus_prompts             SyllabusPrompt[]
   syllabus_config              SyllabusConfig[]
+  subscriptions                Subscription[]
 
   @@map("syllabi")
 }
@@ -497,9 +503,11 @@ model User {
   username            String   @unique               // NOT NULL
   avatar_id           Int                            // NOT NULL
   role                UserRole
-  is_active           Boolean  @default(true)
-  onboarding_complete Boolean  @default(false)
-  created_at          DateTime @default(now())
+  is_active             Boolean  @default(true)
+  onboarding_complete   Boolean  @default(false)
+  free_questions_used   Int      @default(0)
+  active_session_id     String?
+  created_at            DateTime @default(now())
 
   avatar Avatar @relation(fields: [avatar_id], references: [id])
 
@@ -521,8 +529,26 @@ model User {
   question_comments          QuestionComment[]
   reported_questions         QuestionReport[]       @relation("ReportedBy")
   reviewed_questions         QuestionReport[]       @relation("ReviewedBy")
+  subscriptions              Subscription[]
 
   @@map("users")
+}
+
+model Subscription {
+  id                  Int      @id @default(autoincrement())
+  user_id             Int
+  plan_type           PlanType
+  syllabus_id         Int?
+  expiry_date         DateTime
+  is_active           Boolean  @default(true)
+  razorpay_order_id   String?
+  razorpay_payment_id String?
+  created_at          DateTime @default(now())
+
+  user     User      @relation(fields: [user_id], references: [id])
+  syllabus Syllabus? @relation(fields: [syllabus_id], references: [id])
+
+  @@map("subscriptions")
 }
 
 // One row per student — holds school + grade

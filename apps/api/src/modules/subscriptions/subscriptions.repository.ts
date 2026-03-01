@@ -1,0 +1,109 @@
+import { prisma } from "@repo/database";
+
+export const subscriptionsRepository = {
+  getStatus: async (user_id: number) => {
+    const user = await prisma.user.findUnique({
+      where:  { id: user_id },
+      select: { free_questions_used: true },
+    });
+
+    const now = new Date();
+    const sub = await prisma.subscription.findFirst({
+      where: {
+        user_id,
+        is_active:   true,
+        expiry_date: { gt: now },
+      },
+      select: { plan_type: true, syllabus_id: true, expiry_date: true },
+      orderBy: { created_at: "desc" },
+    });
+
+    return {
+      free_questions_used:   user?.free_questions_used ?? 0,
+      has_active_subscription: !!sub,
+      plan_type:   sub?.plan_type  ?? null,
+      syllabus_id: sub?.syllabus_id ?? null,
+      expiry_date: sub?.expiry_date ?? null,
+    };
+  },
+
+  getUserSyllabi: (user_id: number) =>
+    prisma.studentSyllabus.findMany({
+      where:   { user_id },
+      select:  { syllabus: { select: { id: true, title: true } } },
+    }),
+
+  createOrder: async (data: {
+    user_id:     number;
+    plan_type:   "SINGLE" | "ALL";
+    syllabus_id: number | null;
+  }) => {
+    // Stub — replace with real Razorpay API call when keys are available
+    const amount   = data.plan_type === "SINGLE" ? 19900 : 49900; // paise
+    const order_id = `mock_order_${Date.now()}`;
+    return { order_id, amount, currency: "INR", key_id: "mock_key" };
+  },
+
+  createSubscription: async (data: {
+    user_id:             number;
+    plan_type:           "SINGLE" | "ALL";
+    syllabus_id:         number | null;
+    razorpay_order_id:   string;
+    razorpay_payment_id: string;
+  }) => {
+    const expiry_date = new Date();
+    expiry_date.setFullYear(expiry_date.getFullYear() + 1);
+
+    return prisma.subscription.create({
+      data: {
+        user_id:             data.user_id,
+        plan_type:           data.plan_type,
+        syllabus_id:         data.syllabus_id,
+        expiry_date,
+        is_active:           true,
+        razorpay_order_id:   data.razorpay_order_id,
+        razorpay_payment_id: data.razorpay_payment_id,
+      },
+    });
+  },
+
+  recordView: async (user_id: number, question_syllabus_id: number) => {
+    const user = await prisma.user.findUnique({
+      where:  { id: user_id },
+      select: { free_questions_used: true },
+    });
+
+    const current = user?.free_questions_used ?? 0;
+
+    // Increment only if still within free limit
+    if (current < 20) {
+      await prisma.user.update({
+        where: { id: user_id },
+        data:  { free_questions_used: { increment: 1 } },
+      });
+    }
+
+    const questions_used = Math.min(current + 1, 20);
+
+    // Check subscription
+    const now = new Date();
+    const sub = await prisma.subscription.findFirst({
+      where: { user_id, is_active: true, expiry_date: { gt: now } },
+      select: { plan_type: true, syllabus_id: true },
+      orderBy: { created_at: "desc" },
+    });
+
+    let allowed = false;
+    if (questions_used < 20) {
+      allowed = true;
+    } else if (sub) {
+      if (sub.plan_type === "ALL") {
+        allowed = true;
+      } else if (sub.plan_type === "SINGLE" && sub.syllabus_id === question_syllabus_id) {
+        allowed = true;
+      }
+    }
+
+    return { allowed, questions_used };
+  },
+};

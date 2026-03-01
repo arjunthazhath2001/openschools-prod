@@ -1,4 +1,5 @@
 import { prisma } from "@repo/database";
+import { randomUUID } from "crypto";
 
 export const authRepository = {
   /** Returns the first avatar id, creating a placeholder if the table is empty. */
@@ -12,26 +13,38 @@ export const authRepository = {
     return created.id;
   },
 
-  upsertUser: (data: {
+  upsertUser: async (data: {
     clerk_user_id: string;
     name:          string;
     email:         string;
     username:      string;
     avatar_id:     number;
-  }) =>
-    prisma.user.upsert({
+  }) => {
+    const session_id = randomUUID();
+    const user = await prisma.user.upsert({
       where:  { clerk_user_id: data.clerk_user_id },
-      update: { name: data.name, email: data.email },
+      update: { name: data.name, email: data.email, active_session_id: session_id },
       create: {
-        clerk_user_id: data.clerk_user_id,
-        name:          data.name,
-        email:         data.email,
-        username:      data.username,
-        avatar_id:     data.avatar_id,
-        role:          "STUDENT",
+        clerk_user_id:     data.clerk_user_id,
+        name:              data.name,
+        email:             data.email,
+        username:          data.username,
+        avatar_id:         data.avatar_id,
+        role:              "STUDENT",
+        active_session_id: session_id,
       },
       select: { id: true, name: true, email: true, username: true, role: true, onboarding_complete: true },
-    }),
+    });
+    return { ...user, session_id };
+  },
+
+  checkSession: async (user_id: number, session_id: string) => {
+    const user = await prisma.user.findUnique({
+      where:  { id: user_id },
+      select: { active_session_id: true },
+    });
+    return { valid: user?.active_session_id === session_id };
+  },
 
   listUsers: () =>
     prisma.user.findMany({

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useUser } from "@clerk/nextjs";
+import { useUser, useClerk } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import FilterSidebar, { type Filters } from "./components/FilterSideBar";
 import QuestionViewer, { type Question } from "./components/QuestionViewer";
 import VideoPanel from "./components/VideoPanel";
@@ -12,6 +13,15 @@ import CommentsPanel from "./components/CommentsPanel";
 import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
+import PaywallModal from "./components/PaywallModal";
+import UpgradeModal from "./components/UpgradeModal";
+
+type SubscriptionStatus = {
+  free_questions_used:     number;
+  has_active_subscription: boolean;
+  plan_type:               "SINGLE" | "ALL" | null;
+  syllabus_id:             number | null;
+};
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -39,6 +49,8 @@ function useTheme() {
 export default function PracticePage() {
   const { theme, toggle: toggleTheme } = useTheme();
   const { isSignedIn } = useUser();
+  const { signOut } = useClerk();
+  const router = useRouter();
   const [filters, setFilters]         = useState<Filters>(EMPTY_FILTERS);
   const [questions, setQuestions]     = useState<Question[]>([]);
   const [index, setIndex]             = useState(0);
@@ -46,11 +58,28 @@ export default function PracticePage() {
   const [loading, setLoading]         = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
+  const [showPaywall, setShowPaywall]   = useState(false);
+  const [showUpgrade, setShowUpgrade]   = useState(false);
+
+  // Subscription state
+  const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
+  const [hasActiveSub, setHasActiveSub]           = useState(false);
 
   // Onboarding state
   const [dbUserId, setDbUserId]               = useState<number | null>(null);
   const [dbUsername, setDbUsername]           = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding]   = useState(false);
+
+  // Fetch subscription status once user is known
+  const fetchSubStatus = useCallback((uid: number) => {
+    fetch(`${API}/subscriptions/status?user_id=${uid}`)
+      .then((r) => r.json())
+      .then((d: SubscriptionStatus) => {
+        setFreeQuestionsUsed(d.free_questions_used);
+        setHasActiveSub(d.has_active_subscription);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Read cached user immediately so dbUserId is available even if the
@@ -61,6 +90,7 @@ export default function PracticePage() {
         const u = JSON.parse(cached) as { id: number; username: string; onboarding_complete: boolean };
         setDbUserId(u.id);
         setDbUsername(u.username ?? null);
+        fetchSubStatus(u.id);
       }
     } catch { /* ignore */ }
 
@@ -69,14 +99,33 @@ export default function PracticePage() {
       if (!detail) return;
       setDbUserId(detail.id);
       setDbUsername(detail.username ?? null);
+      fetchSubStatus(detail.id);
       if (!detail.onboarding_complete && detail.role !== "ADMIN") setShowOnboarding(true);
     }
     window.addEventListener("usersync", onUserSync);
     return () => window.removeEventListener("usersync", onUserSync);
-  }, []);
+  }, [fetchSubStatus]);
+
+  // Session polling — every 30 s, verify session still valid
+  useEffect(() => {
+    if (!isSignedIn || !dbUserId) return;
+    const sessionId = (() => {
+      try { return JSON.parse(localStorage.getItem("openschools_user") ?? "{}").session_id ?? ""; }
+      catch { return ""; }
+    })();
+    if (!sessionId) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${API}/auth/session-check?user_id=${dbUserId}&session_id=${encodeURIComponent(sessionId)}`);
+        const { valid } = await res.json();
+        if (!valid) { await signOut(); router.push("/sign-in"); }
+      } catch { /* network error — skip */ }
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [isSignedIn, dbUserId, signOut, router]);
 
   const current = questions[index] ?? null;
-
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -96,11 +145,27 @@ export default function PracticePage() {
       .finally(() => setLoading(false));
   }, [filters]);
 
-  const handleNext = useCallback(() => {
+  const handleNext = useCallback(async () => {
+    // Guest gate
     if (index >= 4 && !isSignedIn) { setShowAuthGate(true); return; }
+
+    // Logged-in gate — record view server-side
+    if (isSignedIn && dbUserId) {
+      try {
+        const res = await fetch(`${API}/subscriptions/questions/${current?.id ?? 0}/record-view`, {
+          method:  "POST",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify({ user_id: dbUserId, syllabus_id: filters.syllabusId ?? 0 }),
+        });
+        const data = await res.json() as { allowed: boolean; questions_used: number };
+        setFreeQuestionsUsed(data.questions_used);
+        if (!data.allowed) { setShowPaywall(true); return; }
+      } catch { /* network error — allow locally */ }
+    }
+
     setIndex((i) => i + 1);
     setView("question");
-  }, [index, isSignedIn]);
+  }, [index, isSignedIn, dbUserId, current, filters.syllabusId]);
   const handlePrev = useCallback(() => { setIndex((i) => i - 1); setView("question"); }, []);
 
   useEffect(() => {
@@ -157,6 +222,29 @@ export default function PracticePage() {
                   <span className="text-[11px]">toggle Q&amp;A</span>
                 </div>
               </div>
+            )}
+
+            {/* ── Free question counter ── */}
+            {isSignedIn && !hasActiveSub && freeQuestionsUsed > 0 && (
+              <span className="hidden sm:block text-[11px] text-[var(--muted)]">
+                {Math.max(0, 20 - freeQuestionsUsed)} free left
+              </span>
+            )}
+
+            {/* ── Upgrade button (signed-in, no active subscription) ── */}
+            {isSignedIn && !hasActiveSub && (
+              <button
+                onClick={() => setShowUpgrade(true)}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white transition-smooth cursor-pointer"
+                style={{
+                  background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                  border:     "1px solid rgba(255,255,255,0.18)",
+                  boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(59,130,246,0.25)",
+                }}
+              >
+                <Zap size={12} />
+                Upgrade
+              </button>
             )}
 
             {/* ── User menu ── */}
@@ -267,6 +355,24 @@ export default function PracticePage() {
 
       </main>
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
+
+      <PaywallModal
+        open={showPaywall}
+        userId={dbUserId}
+        onUpgrade={() => {
+          setShowPaywall(false);
+          setShowUpgrade(true);
+        }}
+      />
+
+      <UpgradeModal
+        open={showUpgrade}
+        onClose={() => setShowUpgrade(false)}
+        userId={dbUserId}
+        onSuccess={() => {
+          if (dbUserId) fetchSubStatus(dbUserId);
+        }}
+      />
 
       {showOnboarding && dbUserId !== null && (
         <OnboardingModal
