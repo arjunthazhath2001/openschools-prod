@@ -290,8 +290,10 @@ export const questionGeneratorService = {
     });
 
     // ── 4. Call Claude (with prompt caching on the static syllabus block) ───
-    const claude   = new Anthropic({ apiKey });
-    const response = await claude.messages.create({
+    // Use streaming to avoid the SDK's 10-minute non-streaming timeout and
+    // Nginx proxy_read_timeout killing idle connections during long generations.
+    const claude  = new Anthropic({ apiKey });
+    const response = await claude.messages.stream({
       model:      "claude-opus-4-6",
       max_tokens: 32000,
       system: [
@@ -311,7 +313,7 @@ export const questionGeneratorService = {
         },
       ],
       messages: [{ role: "user", content: `Generate EXACTLY ${params.count} unique, high-quality exam questions as a JSON array. The array must contain exactly ${params.count} elements — no more, no fewer.` }],
-    });
+    }).finalMessage();
 
     const rawText     = response.content[0]?.type === "text" ? response.content[0].text : "";
     const inputTokens = (response.usage.cache_read_input_tokens ?? 0)
