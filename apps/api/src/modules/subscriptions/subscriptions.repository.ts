@@ -1,4 +1,10 @@
+import Razorpay from "razorpay";
 import { prisma } from "@repo/database";
+
+const rzp = new Razorpay({
+  key_id:     process.env.RAZORPAY_KEY_ID!,
+  key_secret: process.env.RAZORPAY_KEY_SECRET!,
+});
 
 export const subscriptionsRepository = {
   getStatus: async (user_id: number) => {
@@ -38,10 +44,13 @@ export const subscriptionsRepository = {
     plan_type:   "SINGLE" | "ALL";
     syllabus_id: number | null;
   }) => {
-    // Stub — replace with real Razorpay API call when keys are available
-    const amount   = data.plan_type === "SINGLE" ? 19900 : 49900; // paise
-    const order_id = `mock_order_${Date.now()}`;
-    return { order_id, amount, currency: "INR", key_id: "mock_key" };
+    const amount = data.plan_type === "SINGLE" ? 19900 : 49900; // paise
+    const order  = await rzp.orders.create({
+      amount,
+      currency: "INR",
+      receipt:  `rcpt_${data.user_id}_${Date.now()}`,
+    });
+    return { order_id: order.id, amount, currency: "INR", key_id: process.env.RAZORPAY_KEY_ID };
   },
 
   createSubscription: async (data: {

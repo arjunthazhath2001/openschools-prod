@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { subscriptionsRepository } from "./subscriptions.repository.js";
 
 export const subscriptionsService = {
@@ -14,11 +15,11 @@ export const subscriptionsService = {
     plan_type:           "SINGLE" | "ALL";
     syllabus_id:         number | null;
   }) => {
-    // Stub: when real Razorpay keys are available, verify HMAC here:
-    // const expected = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
-    //   .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
-    //   .digest('hex');
-    // if (expected !== data.razorpay_signature) throw new Error('Invalid signature');
+    const expected = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)
+      .digest("hex");
+    if (expected !== data.razorpay_signature) throw new Error("Invalid payment signature");
 
     return subscriptionsRepository.createSubscription({
       user_id:             data.user_id,

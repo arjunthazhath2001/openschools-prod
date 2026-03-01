@@ -2,6 +2,7 @@ import "@repo/ui/styles.css";
 import "./globals.css";
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
+import Script from "next/script";
 import { ClerkProvider } from "@clerk/nextjs";
 import UserSync from "./components/UserSync";
 import PageTransition from "./components/PageTransition";
@@ -30,6 +31,7 @@ export default function RootLayout({
     >
       <html lang="en">
         <body className={geist.className}>
+          <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
           <UserSync />
           <PageTransition>{children}</PageTransition>
         </body>
