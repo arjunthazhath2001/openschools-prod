@@ -190,12 +190,13 @@ export const questionGeneratorService = {
       : null;
 
     // ── 2. Search Supermemory — three parallel queries ──────────────────────
-    const supermemoryKey = syllabus.supermemory_api_key ?? process.env.SUPERMEMORY_API_KEY;
+    const supermemoryKey = syllabus.supermemory_api_key;
+    if (!supermemoryKey)
+      throw new Error(`Syllabus ${params.syllabus_id} has no Supermemory API key configured`);
 
     let context   = "";
     let templates = "";
     try {
-      if (!supermemoryKey) throw new Error("No Supermemory key available");
       const sm = new Supermemory({ apiKey: supermemoryKey });
       const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
 
