@@ -12,8 +12,10 @@ interface FilterState    { id: number; name: string; country_id: number; }
 interface FilterDistrict { id: number; name: string; state_id: number; }
 
 interface SchoolUploadStats {
-  schools:     { inserted: number; skipped: number };
-  skippedRows: number;
+  schools:      { inserted: number; skipped: number };
+  skippedRows:  number;
+  fuzzyMatches: Array<{ row: number; input: string; matched: string }>;
+  errors:       Array<{ row: number; reason: string }>;
 }
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -424,13 +426,17 @@ export default function InstitutionsPage() {
           </div>
 
           {uploadResult && (
-            <div className="flex items-center justify-between px-4 py-3 bg-green-950 border border-green-800 text-green-300 text-sm rounded-lg flex-shrink-0">
-              <span>Upload complete — <strong>{uploadResult.schools.inserted}</strong> schools added, <strong>{uploadResult.schools.skipped}</strong> already existed{uploadResult.skippedRows > 0 && <span className="text-green-600 ml-2">({uploadResult.skippedRows} rows skipped — missing or invalid IDs)</span>}</span>
-              <button onClick={() => setUploadResult(null)} className="text-green-700 hover:text-green-400 ml-4">✕</button>
+            <div className="flex items-start justify-between px-4 py-3 bg-green-950 border border-green-800 text-green-300 text-sm rounded-lg flex-shrink-0">
+              <div className="space-y-0.5">
+                <p>Upload complete — <strong>{uploadResult.schools.inserted}</strong> schools added, <strong>{uploadResult.schools.skipped}</strong> already existed{uploadResult.skippedRows > 0 && <span className="text-yellow-500 ml-2">({uploadResult.skippedRows} rows skipped — board or district not found)</span>}</p>
+                {uploadResult.fuzzyMatches.length > 0 && <p className="text-yellow-400 text-xs">Auto-corrected {uploadResult.fuzzyMatches.length} spelling variant(s) — e.g. "{uploadResult.fuzzyMatches[0]!.input}" → "{uploadResult.fuzzyMatches[0]!.matched}"</p>}
+                {uploadResult.errors.length > 0 && <p className="text-red-400 text-xs">{uploadResult.errors.length} rows could not be matched — check the board/district names</p>}
+              </div>
+              <button onClick={() => setUploadResult(null)} className="text-green-700 hover:text-green-400 ml-4 flex-shrink-0">✕</button>
             </div>
           )}
 
-          <p className="text-xs text-gray-600 flex-shrink-0">Excel format: three columns — <span className="text-gray-500 font-mono">School</span>, <span className="text-gray-500 font-mono">board_id</span>, <span className="text-gray-500 font-mono">district_id</span>. Use the numeric IDs from the Geography and Institution pages.</p>
+          <p className="text-xs text-gray-600 flex-shrink-0">Excel format: three columns — <span className="text-gray-500 font-mono">School</span>, <span className="text-gray-500 font-mono">Board</span>, <span className="text-gray-500 font-mono">District</span>. Use text names (e.g. CBSE, Jalgaon). Spelling variants within 2 characters are auto-corrected.</p>
 
           <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex-1 min-h-0">
             <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0">
