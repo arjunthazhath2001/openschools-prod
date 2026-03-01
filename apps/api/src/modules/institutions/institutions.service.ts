@@ -107,10 +107,17 @@ export const institutionsService = {
         continue;
       }
 
-      const [board, district] = await Promise.all([
+      const [boardExact, district] = await Promise.all([
         institutionsRepository.findBoardByName(boardName),
         institutionsRepository.findDistrictByName(districtName),
       ]);
+
+      // Accept "Kerala State Board", "TN State Board", etc. → map to generic "State" board
+      const board = boardExact ?? (
+        /state\s*board/i.test(boardName)
+          ? await institutionsRepository.findBoardByName("State")
+          : null
+      );
 
       if (!board && !district) {
         stats.errors.push({ row: i + 1, reason: `Board "${boardName}" and district "${districtName}" not found` });

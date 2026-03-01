@@ -139,6 +139,7 @@ export const academicRepository = {
       include: {
         institution:           { select: { name: true } },
         country:               { select: { name: true } },
+        state:                 { select: { name: true } },
         subject:               { select: { name: true } },
         board:                 { select: { name: true } },
         grade:                 { select: { name: true } },
