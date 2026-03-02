@@ -404,8 +404,8 @@ export default function PracticePage() {
 
       </main>
 
-      {/* ── Mobile floating dock (md and below only) ── */}
-      {/* ── Mobile floating dock: 4 nav + 4 engagement (mobile only) ── */}
+      {/* ── Mobile floating dock (mobile only) ── */}
+      {/* Order: ← ❤️ 💬 Q A ↗ 🚩 → */}
       {current && (
         <div
           className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
@@ -416,11 +416,20 @@ export default function PracticePage() {
             boxShadow:     "0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
           }}
         >
-          {/* Navigation group */}
           <button onClick={handlePrev} disabled={index === 0}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
             style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
             <ChevronLeft size={18} />
+          </button>
+          <button onClick={handleMobileLike}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: mobileLiked ? "#60a5fa" : "var(--muted)" }}>
+            <Heart size={16} className={mobileLiked ? "fill-blue-400" : ""} />
+          </button>
+          <button onClick={() => setMobileShowComments(true)}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
+            <MessageCircle size={16} />
           </button>
           <button onClick={() => setView("question")}
             className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
@@ -432,26 +441,6 @@ export default function PracticePage() {
             style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}>
             A
           </button>
-          <button onClick={handleNext} disabled={index === questions.length - 1}
-            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
-            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
-            <ChevronRight size={18} />
-          </button>
-
-          {/* Separator */}
-          <div className="w-px h-6 mx-0.5" style={{ background: "var(--card-border)" }} />
-
-          {/* Engagement group */}
-          <button onClick={handleMobileLike}
-            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
-            style={{ background: "var(--card-bg)", color: mobileLiked ? "#60a5fa" : "var(--muted)" }}>
-            <Heart size={16} className={mobileLiked ? "fill-blue-400" : ""} />
-          </button>
-          <button onClick={() => setMobileShowComments(true)}
-            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
-            style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
-            <MessageCircle size={16} />
-          </button>
           <button onClick={() => setMobileShowShare(true)}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
@@ -461,6 +450,11 @@ export default function PracticePage() {
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <Flag size={16} />
+          </button>
+          <button onClick={handleNext} disabled={index === questions.length - 1}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
+            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
+            <ChevronRight size={18} />
           </button>
         </div>
       )}
