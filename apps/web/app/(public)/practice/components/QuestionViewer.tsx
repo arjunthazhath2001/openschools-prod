@@ -101,7 +101,7 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
       )}
 
       {/* Content card */}
-      <div className="rounded-xl glass overflow-hidden">
+      <div className="rounded-xl glass">
         <AnimatePresence mode="wait">
           <motion.div
             key={`${question.id}-${view}`}
@@ -109,7 +109,7 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="max-h-[70vh] overflow-y-auto p-5 space-y-4"
+            className="max-h-[70vh] overflow-y-auto overflow-x-hidden p-5 space-y-4"
           >
             <MarkdownBody content={content} />
             {(view === "question" ? question.question_image_url : question.answer_image_url) && (

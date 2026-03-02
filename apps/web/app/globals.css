@@ -171,6 +171,12 @@ body {
   width: 100%;
 }
 
+/* Force tables to use natural width so the wrapper scrolls instead of squeezing columns */
+.table-scroll-wrapper table {
+  width: max-content !important;
+  max-width: none !important;
+}
+
 .markdown-body table th,
 .markdown-body table td {
   border-color: var(--card-border) !important;
