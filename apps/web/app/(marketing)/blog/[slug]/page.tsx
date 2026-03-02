@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, Calendar } from "lucide-react";
 import "github-markdown-css/github-markdown.css";
 
-export const revalidate = 300;
+export const dynamic = "force-dynamic";
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -26,7 +26,7 @@ async function getPost(slug: string): Promise<BlogPost | null> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
   try {
     const res = await fetch(`${apiUrl}/blog/slug/${slug}`, {
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
     if (!res.ok) return null;
     return res.json();
@@ -48,9 +48,10 @@ function formatDate(iso: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const post = await getPost(params.slug);
+  const { slug } = await params;
+  const post = await getPost(slug);
   if (!post) return { title: "Post not found | OpenSchools" };
   return {
     title: post.metaTitle || `${post.title} | OpenSchools Blog`,
@@ -69,9 +70,10 @@ export async function generateMetadata({
 export default async function BlogPostPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const post = await getPost(params.slug);
+  const { slug } = await params;
+  const post = await getPost(slug);
   if (!post) notFound();
 
   const contentHtml = await marked(post.content);
