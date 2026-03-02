@@ -229,8 +229,8 @@ export default function PracticePage() {
             {/* Online count pill */}
             {onlineCount !== null && onlineCount > 0 && (
               <div
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#22c55e" }}
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium"
+                style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
               >
                 <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
                 {onlineCount} online
