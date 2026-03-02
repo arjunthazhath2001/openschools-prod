@@ -4,7 +4,6 @@ import { useUser } from "@clerk/nextjs";
 import { BookOpen, Trophy, Swords, CreditCard, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { GlareCard } from "@/components/ui/glare-card";
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -288,9 +287,8 @@ function ProfileCard({
   stats:            UserStats | null;
   statsLoading:     boolean;
 }) {
-  const [sharingWA,    setSharingWA]    = useState(false);
-  const [sharingIG,    setSharingIG]    = useState(false);
-  const [cardHovered,  setCardHovered]  = useState(false);
+  const [sharingWA, setSharingWA] = useState(false);
+  const [sharingIG, setSharingIG] = useState(false);
   // Prefer backend-assigned spirit; fall back to computing from userId for existing sessions
   const spirit = (() => {
     const animalName = storedAnimal ?? null;
@@ -332,8 +330,10 @@ function ProfileCard({
   }
 
   return (
-    <div onMouseEnter={() => setCardHovered(true)} onMouseLeave={() => setCardHovered(false)}>
-    <GlareCard className="relative overflow-hidden" style={{ background: cardHovered ? "#1e3a8a" : "#2563EB", transition: "background 0.3s ease" }}>
+    <div
+      className="relative overflow-hidden w-[320px] rounded-[24px]"
+      style={{ aspectRatio: "17/21", background: "#2563EB" }}
+    >
       <DottedGlowBackground
         color="rgba(255,255,255,0.75)"
         glowColor="rgba(255,255,255,0.95)"
@@ -467,7 +467,6 @@ function ProfileCard({
         </button>
       </div>
       </div>
-    </GlareCard>
     </div>
   );
 }
