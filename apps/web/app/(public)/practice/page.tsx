@@ -227,15 +227,13 @@ export default function PracticePage() {
             </button>
 
             {/* Online count pill */}
-            {onlineCount !== null && onlineCount > 0 && (
-              <div
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium"
-                style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
-              >
-                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                {onlineCount} online
-              </div>
-            )}
+            <div
+              className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium"
+              style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+              {Math.max(onlineCount ?? 1, 1)} online
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
