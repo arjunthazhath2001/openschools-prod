@@ -99,8 +99,8 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
       className="relative rounded-2xl p-2"
       style={{
         minHeight: "380px",
-        border:    isDark ? "1px solid rgba(255,255,255,0.08)" : "2px solid #3B82F6",
-        boxShadow: isDark ? "none" : "0 0 32px rgba(59,130,246,0.18), 0 0 0 1px rgba(59,130,246,0.12)",
+        border:    isDark ? "1px solid rgba(255,255,255,0.08)" : "none",
+        boxShadow: "none",
       }}
     >
       {/* Animated multicolour border — dark mode only */}
