@@ -38,6 +38,18 @@ export default function RootLayout({
       <html lang="en">
         <body className={geist.className}>
           <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+
+          {/* Google Analytics */}
+          <Script
+            src="https://www.googletagmanager.com/gtag/js?id=G-9ZT9CEFE61"
+            strategy="afterInteractive"
+          />
+          <Script id="google-analytics" strategy="afterInteractive">{`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-9ZT9CEFE61');
+          `}</Script>
           <UserSync />
           <PageTransition>{children}</PageTransition>
         </body>
