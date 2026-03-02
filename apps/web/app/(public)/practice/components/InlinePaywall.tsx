@@ -16,20 +16,30 @@ interface Props {
 export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuccess }: Props) {
   const [paying, setPaying]   = useState(false);
   const [success, setSuccess] = useState(false);
+  const [isDark,  setIsDark]  = useState(true);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const subjectLabel = syllabusTitle ?? "this subject";
 
-  // GlowingEffect normally activates only on mouse proximity.
-  // Force --active: 1 immediately so the gradient border is always visible.
+  // Track theme via MutationObserver so the component re-renders on toggle.
   useEffect(() => {
+    const read = () => setIsDark(document.documentElement.getAttribute("data-theme") !== "light");
+    read();
+    const obs = new MutationObserver(read);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
+
+  // In dark mode: force GlowingEffect --active:1 from the start (normally requires mouse proximity).
+  useEffect(() => {
+    if (!isDark) return;
     const raf = requestAnimationFrame(() => {
       if (!cardRef.current) return;
       const glowEl = cardRef.current.querySelector(".glow")?.parentElement as HTMLElement | null;
       if (glowEl) glowEl.style.setProperty("--active", "1");
     });
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [isDark]);
 
   const handlePay = async () => {
     if (!userId) return;
@@ -84,21 +94,31 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
   };
 
   return (
-    <div ref={cardRef} className="relative rounded-2xl border p-2" style={{ borderColor: "rgba(255,255,255,0.08)", minHeight: "380px" }}>
-      <GlowingEffect
-        spread={50}
-        glow={true}
-        disabled={false}
-        proximity={9999}
-        inactiveZone={0}
-        borderWidth={2}
-      />
+    <div
+      ref={cardRef}
+      className="relative rounded-2xl p-2"
+      style={{
+        minHeight: "380px",
+        border:    isDark ? "1px solid rgba(255,255,255,0.08)" : "2px solid #3B82F6",
+        boxShadow: isDark ? "none" : "0 0 32px rgba(59,130,246,0.18), 0 0 0 1px rgba(59,130,246,0.12)",
+      }}
+    >
+      {/* Animated multicolour border — dark mode only */}
+      {isDark && (
+        <GlowingEffect
+          spread={50}
+          glow={true}
+          disabled={false}
+          proximity={9999}
+          inactiveZone={0}
+          borderWidth={2}
+        />
+      )}
 
       {/* Inner card */}
-      <style>{`[data-theme="light"] .paywall-inner { background: #ffffff !important; }`}</style>
       <div
-        className="paywall-inner relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
-        style={{ background: "#0a0a0a", minHeight: "356px" }}
+        className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
+        style={{ background: isDark ? "#0a0a0a" : "#ffffff", minHeight: "356px" }}
       >
         {success ? (
           <>
@@ -106,25 +126,36 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
               <Check size={26} className="text-green-400" />
             </div>
             <div>
-              <p className="text-base font-semibold text-white mb-1">Subscription activated!</p>
-              <p className="text-sm text-[var(--muted)]">Enjoy a full year of practice.</p>
+              <p className="text-base font-semibold mb-1" style={{ color: isDark ? "#fff" : "#111827" }}>
+                Subscription activated!
+              </p>
+              <p className="text-sm" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
+                Enjoy a full year of practice.
+              </p>
             </div>
           </>
         ) : (
           <>
             <div>
-              <h2 className="text-lg font-bold text-white mb-2">Unlock {subjectLabel}</h2>
-              <p className="text-sm text-[var(--muted)] max-w-xs">
+              <h2 className="text-lg font-bold mb-2" style={{ color: isDark ? "#fff" : "#111827" }}>
+                Unlock {subjectLabel}
+              </h2>
+              <p className="text-sm max-w-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
                 ₹100 to unlock this entire subject with 1,000+ important exam questions for 1 year.
               </p>
             </div>
 
             <div
               className="rounded-2xl px-10 py-4 text-center"
-              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+              style={{
+                background: isDark ? "rgba(255,255,255,0.05)" : "rgba(59,130,246,0.06)",
+                border:     isDark ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(59,130,246,0.2)",
+              }}
             >
-              <div className="text-3xl font-bold text-white mb-0.5">₹100</div>
-              <div className="text-xs text-[var(--muted)]">1 year access · 1,000+ questions</div>
+              <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹100</div>
+              <div className="text-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
+                1 year access · 1,000+ questions
+              </div>
             </div>
 
             <button
