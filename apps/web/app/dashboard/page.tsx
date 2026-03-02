@@ -323,13 +323,13 @@ function ProfileCard({
   }
 
   return (
-    <GlareCard className="relative overflow-hidden" style={{ background: "#030308" }}>
+    <GlareCard className="relative overflow-hidden" style={{ background: "#2563EB" }}>
       <DottedGlowBackground
-        color="rgba(255,255,255,0.7)"
-        glowColor="rgba(59,130,246,0.95)"
+        color="rgba(255,255,255,0.75)"
+        glowColor="rgba(255,255,255,0.95)"
         gap={14}
         radius={1.5}
-        opacity={0.55}
+        opacity={0.6}
         speedScale={0.7}
       />
       <div className="relative z-10 flex flex-col h-full px-4 pt-4 pb-4">
