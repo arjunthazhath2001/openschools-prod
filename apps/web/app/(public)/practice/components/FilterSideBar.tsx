@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RotateCcw, X, Trophy } from "lucide-react";
+import { RotateCcw, X, Trophy, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Inter } from "next/font/google";
 import Link from "next/link";
@@ -51,10 +51,11 @@ export type Filters = {
 };
 
 type Props = {
-  filters:  Filters;
-  onChange: (f: Filters) => void;
-  open:     boolean;
-  onClose:  () => void;
+  filters:   Filters;
+  onChange:  (f: Filters) => void;
+  onSubmit?: (f: Filters) => void;
+  open:      boolean;
+  onClose:   () => void;
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -79,7 +80,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ── Sidebar content ───────────────────────────────────────────────────────────
 
-function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMobile: boolean }) {
+function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Props & { isMobile: boolean }) {
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
@@ -95,6 +96,9 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   const [stateId,        setStateId]        = useState<number | null>(null);
   const [gradeId,        setGradeId]        = useState<number | null>(null);
   const [syllabusId,     setSyllabusId]     = useState<number | null>(null);
+
+  // ── Save-button feedback ──
+  const [saved, setSaved] = useState(false);
 
   // ── Load static data ──
   useEffect(() => {
@@ -125,6 +129,29 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
     if (!filters.chapterId) { setSubtopics([]); return; }
     fetch(`${API}/academic/subtopics?chapter_id=${filters.chapterId}`).then((r) => r.json()).then(setSubtopics);
   }, [filters.chapterId]);
+
+  // ── Restore cascade state from saved filters ──
+  // When allSyllabi loads and filters already have a syllabusId (e.g. restored from
+  // localStorage on page load) but the cascade dropdowns are still empty, derive and
+  // populate instType / boardId / stateId / gradeId automatically.
+  useEffect(() => {
+    if (allSyllabi.length === 0 || !filters.syllabusId || instType !== "") return;
+    const found = allSyllabi.find((s) => s.id === filters.syllabusId);
+    if (!found) return;
+    setSyllabusId(found.id);
+    if (found.competitive_exam_id !== null) {
+      setInstType("competitive");
+      setBoardId(found.competitive_exam_id);
+    } else if (found.affiliated_university_id !== null) {
+      setInstType("college");
+      setBoardId(found.affiliated_university_id);
+    } else {
+      setInstType("school");
+      setBoardId(found.board_id ?? null);
+      setStateId(found.state_id ?? null);
+      setGradeId(found.grade_id ?? null);
+    }
+  }, [allSyllabi, filters.syllabusId, instType]);
 
   // ── Derived lists (client-side from syllabi) ──
   const schoolSyllabi      = allSyllabi.filter((s) => s.board_id !== null);
@@ -409,6 +436,28 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
           disabled={!syllabusId}
           onChange={(v) => set("markId", v ? Number(v) : null)}
         />
+
+        {/* ── Save Filters button ── */}
+        {filters.syllabusId && onSubmit && (
+          <button
+            onClick={() => {
+              onSubmit(filters);
+              setSaved(true);
+              setTimeout(() => setSaved(false), 1800);
+              if (isMobile) onClose();
+            }}
+            className="w-full mt-1 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer flex items-center justify-center gap-2 transition-all"
+            style={{
+              background: saved
+                ? "linear-gradient(to bottom, #16a34a, #15803d)"
+                : "linear-gradient(to bottom, #3B82F6, #2563EB)",
+              border:    "1px solid rgba(255,255,255,0.18)",
+              boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(59,130,246,0.25)",
+            }}
+          >
+            {saved ? <><Check size={14} /> Saved!</> : "Save Filters"}
+          </button>
+        )}
 
       </div>
 

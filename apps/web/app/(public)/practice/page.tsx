@@ -141,6 +141,29 @@ export default function PracticePage() {
     return () => clearInterval(interval);
   }, [isSignedIn, dbUserId, signOut, router]);
 
+  // ── Saved-filters persistence ─────────────────────────────────────────────
+  // Restore saved filters once on mount (from a previous Submit click).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("openschools_saved_filters");
+      if (raw) setFilters(JSON.parse(raw) as Filters);
+    } catch { /* ignore */ }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Cross-tab sync: when another tab saves filters, mirror them here.
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      if (e.key !== "openschools_saved_filters" || !e.newValue) return;
+      try { setFilters(JSON.parse(e.newValue) as Filters); } catch { /* ignore */ }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const handleSaveFilters = useCallback((f: Filters) => {
+    try { localStorage.setItem("openschools_saved_filters", JSON.stringify(f)); } catch { /* ignore */ }
+  }, []);
+
   const current = questions[index] ?? null;
 
   // ── Mobile dock engagement state ─────────────────────────────────────────
@@ -271,6 +294,7 @@ export default function PracticePage() {
       <FilterSidebar
         filters={filters}
         onChange={handleFiltersChange}
+        onSubmit={handleSaveFilters}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
