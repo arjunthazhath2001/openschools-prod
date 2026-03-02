@@ -10,8 +10,18 @@ export const blogRepository = {
   findAll: () =>
     prisma.blogPost.findMany({ orderBy: { createdAt: "desc" }, select: LIST_SELECT }),
 
+  findPublished: () =>
+    prisma.blogPost.findMany({
+      where: { published: true },
+      orderBy: { publishedAt: "desc" },
+      select: LIST_SELECT,
+    }),
+
   findById: (id: number) =>
     prisma.blogPost.findUnique({ where: { id } }),
+
+  findBySlug: (slug: string) =>
+    prisma.blogPost.findFirst({ where: { slug, published: true } }),
 
   create: (data: {
     title: string; slug: string; content: string;

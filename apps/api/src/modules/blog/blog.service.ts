@@ -3,7 +3,11 @@ import { blogRepository } from "./blog.repository.js";
 export const blogService = {
   getPosts: () => blogRepository.findAll(),
 
+  getPublishedPosts: () => blogRepository.findPublished(),
+
   getPost: (id: number) => blogRepository.findById(id),
+
+  getPostBySlug: (slug: string) => blogRepository.findBySlug(slug),
 
   createPost: (data: {
     title: string; slug: string; content: string;

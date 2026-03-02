@@ -3,14 +3,24 @@ import { blogService } from "./blog.service.js";
 import { createPostSchema, updatePostSchema, postIdParamSchema } from "./blog.schema.js";
 
 export const blogController = {
-  async getPosts(_req: Request, res: Response) {
-    const data = await blogService.getPosts();
+  async getPosts(req: Request, res: Response) {
+    const onlyPublished = req.query.published === "true";
+    const data = onlyPublished
+      ? await blogService.getPublishedPosts()
+      : await blogService.getPosts();
     res.json(data);
   },
 
   async getPost(req: Request, res: Response) {
     const { id } = postIdParamSchema.parse(req.params);
     const data   = await blogService.getPost(id);
+    if (!data) return void res.status(404).json({ message: "Post not found" });
+    res.json(data);
+  },
+
+  async getPostBySlug(req: Request, res: Response) {
+    const { slug } = req.params;
+    const data = await blogService.getPostBySlug(slug);
     if (!data) return void res.status(404).json({ message: "Post not found" });
     res.json(data);
   },
