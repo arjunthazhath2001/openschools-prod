@@ -322,7 +322,7 @@ function ProfileCard({
   }
 
   return (
-    <GlareCard className="flex flex-col px-4 pt-4 pb-4">
+    <GlareCard className="flex flex-col px-4 pt-4 pb-4" style={{ background: "#000000" }}>
       {/* HP + type row */}
       <div className="flex items-center justify-between mb-3">
         <span
