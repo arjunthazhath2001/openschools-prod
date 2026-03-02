@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     "Insights, guides, and updates from OpenSchools — covering exam prep, board strategies, question bank tips, and more.",
 };
 
-export const revalidate = 300; // re-fetch every 5 minutes
+export const dynamic = "force-dynamic"; // always SSR — admin publishes content at any time
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -26,7 +26,7 @@ async function getPublishedPosts(): Promise<PostSummary[]> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
   try {
     const res = await fetch(`${apiUrl}/blog?published=true`, {
-      next: { revalidate: 300 },
+      cache: "no-store",
     });
     if (!res.ok) return [];
     return res.json();
