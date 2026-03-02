@@ -39,6 +39,12 @@ export default function RootLayout({
         <body className={geist.className}>
           <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
 
+          {/* ContentSquare — heatmaps & session replay */}
+          <Script
+            src="https://t.contentsquare.net/uxa/505f150605190.js"
+            strategy="afterInteractive"
+          />
+
           {/* Google Analytics */}
           <Script
             src="https://www.googletagmanager.com/gtag/js?id=G-9ZT9CEFE61"
