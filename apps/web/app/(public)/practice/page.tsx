@@ -204,6 +204,22 @@ export default function PracticePage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setFreeChapterId(null); setFreeUnitId(null); setIsPaywalled(false); }, [filters.syllabusId]);
 
+  // When freeUnitId resolves (FilterSidebar units load completes), re-check whether the
+  // currently active filter is already gated. Handles saved-filters restore: e.g. user
+  // saved Unit 2 — on mount Unit 2 loads first, then units API fires and freeUnitId
+  // resolves to Unit 1. At that point we detect the mismatch and show the paywall.
+  useEffect(() => {
+    if (!isSignedIn || freeUnitId === null) return;
+    const covered =
+      subInfo.planType === "ALL" ||
+      (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId);
+    if (covered) return;
+    const unitGated    = filters.unitId    !== null && filters.unitId    !== freeUnitId;
+    const chapterGated = freeChapterId     !== null && filters.chapterId !== null && filters.chapterId !== freeChapterId;
+    if (unitGated || chapterGated) setIsPaywalled(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freeUnitId, freeChapterId]);
+
   useEffect(() => {
     const p = new URLSearchParams();
     p.set("is_approved", "true");
@@ -222,10 +238,9 @@ export default function PracticePage() {
         setQuestions(data);
         setIndex(0);
         setView("question");
-        // Lock the free-tier anchor on first load for this syllabus; never overwrite it.
-        // This ensures chapter 2 (and any other unit) cannot become "free" by being selected.
+        // Lock the free-chapter anchor on first load for this syllabus (sticky: never overwritten).
+        // freeUnitId is now resolved by FilterSidebar's onFreeUnitResolved callback (units[0].id).
         setFreeChapterId((prev) => prev ?? (data[0]?.chapter_id ?? null));
-        setFreeUnitId((prev) => prev ?? filters.unitId);
       })
       .finally(() => setLoading(false));
   }, [filters]);
@@ -260,17 +275,17 @@ export default function PracticePage() {
   // If the user tries to navigate to a unit or chapter beyond the free tier,
   // show the paywall and DO NOT update the filters.
   const handleFiltersChange = useCallback((newFilters: Filters) => {
-    if (isSignedIn && freeChapterId !== null) {
+    if (isSignedIn) {
       const covered =
         subInfo.planType === "ALL" ||
         (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId);
 
       if (!covered) {
-        const chapterGated = newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
-        const unitGated    = freeUnitId !== null && newFilters.unitId !== null && newFilters.unitId !== freeUnitId;
+        const unitGated    = freeUnitId    !== null && newFilters.unitId    !== null && newFilters.unitId    !== freeUnitId;
+        const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
 
-        if (chapterGated || unitGated) {
-          // Let the filter through so the sidebar shows the selection, but replace
+        if (unitGated || chapterGated) {
+          // Let the filter through so the sidebar reflects the selection, but replace
           // the content area with the inline paywall instead of the question viewer.
           setFilters(newFilters);
           setIsPaywalled(true);
@@ -280,7 +295,7 @@ export default function PracticePage() {
     }
     setIsPaywalled(false);
     setFilters(newFilters);
-  }, [isSignedIn, freeChapterId, freeUnitId, subInfo]);
+  }, [isSignedIn, freeUnitId, freeChapterId, subInfo]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -303,6 +318,7 @@ export default function PracticePage() {
         filters={filters}
         onChange={handleFiltersChange}
         onSubmit={handleSaveFilters}
+        onFreeUnitResolved={(unitId) => setFreeUnitId((prev) => prev ?? unitId)}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

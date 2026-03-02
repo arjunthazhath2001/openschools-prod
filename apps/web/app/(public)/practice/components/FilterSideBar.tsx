@@ -51,11 +51,12 @@ export type Filters = {
 };
 
 type Props = {
-  filters:   Filters;
-  onChange:  (f: Filters) => void;
-  onSubmit?: (f: Filters) => void;
-  open:      boolean;
-  onClose:   () => void;
+  filters:              Filters;
+  onChange:             (f: Filters) => void;
+  onSubmit?:            (f: Filters) => void;
+  onFreeUnitResolved?:  (unitId: number | null) => void;
+  open:                 boolean;
+  onClose:              () => void;
 };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -80,7 +81,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ── Sidebar content ───────────────────────────────────────────────────────────
 
-function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Props & { isMobile: boolean }) {
+function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClose, isMobile }: Props & { isMobile: boolean }) {
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
@@ -115,8 +116,11 @@ function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Prop
       fetch(`${API}/academic/units?syllabus_id=${syllabusId}`).then((r) => r.json()),
       fetch(`${API}/questions/types?syllabus_id=${syllabusId}`).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`).then((r) => r.json()),
-    ]).then(([u, t, m]) => { setUnits(u); setTypes(t); setAllowedMarks(m); });
-  }, [syllabusId]);
+    ]).then(([u, t, m]) => {
+    setUnits(u); setTypes(t); setAllowedMarks(m);
+    onFreeUnitResolved?.(u[0]?.id ?? null);
+  });
+  }, [syllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
   useEffect(() => {
@@ -351,7 +355,7 @@ function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Prop
           onChange={(v) => {
             setInstType(v as InstitutionType);
             setBoardId(null); setGradeId(null); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
@@ -364,7 +368,7 @@ function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Prop
           onChange={(v) => {
             const id = v ? Number(v) : null;
             setBoardId(id); setStateId(null); setGradeId(null); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
@@ -378,7 +382,7 @@ function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Prop
             onChange={(v) => {
               const id = v ? Number(v) : null;
               setStateId(id); setGradeId(null); setSyllabusId(null);
-              onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
             }}
           />
         )}
@@ -392,7 +396,7 @@ function SidebarContent({ filters, onChange, onSubmit, onClose, isMobile }: Prop
           onChange={(v) => {
             const id = v ? Number(v) : null;
             setGradeId(id); setSyllabusId(null);
-            onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
