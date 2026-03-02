@@ -13,7 +13,7 @@ import CommentsPanel from "./components/CommentsPanel";
 import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
-import PaywallModal from "./components/PaywallModal";
+import InlinePaywall from "./components/InlinePaywall";
 import UpgradeModal from "./components/UpgradeModal";
 import SessionTracker from "@/app/components/SessionTracker";
 
@@ -64,7 +64,7 @@ export default function PracticePage() {
   const [loading, setLoading]         = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
-  const [showPaywall, setShowPaywall]   = useState(false);
+  const [isPaywalled, setIsPaywalled]   = useState(false);
   const [showUpgrade, setShowUpgrade]   = useState(false);
 
   // Subscription state
@@ -200,9 +200,9 @@ export default function PracticePage() {
     } catch { /* keep optimistic state */ }
   }, [isSignedIn, dbUserId, current, mobileLiked]);
 
-  // Reset the free-tier anchor whenever the user picks a completely different syllabus.
+  // Reset the free-tier anchor and paywall whenever the user picks a different syllabus.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setFreeChapterId(null); setFreeUnitId(null); }, [filters.syllabusId]);
+  useEffect(() => { setFreeChapterId(null); setFreeUnitId(null); setIsPaywalled(false); }, [filters.syllabusId]);
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -231,25 +231,30 @@ export default function PracticePage() {
   }, [filters]);
 
   const handleNext = useCallback(() => {
-    // Guest gate — prompt sign-up when viewing the 10th question
+    // If already showing the inline paywall, don't advance.
+    if (isPaywalled) return;
+
+    // Guest gate — prompt sign-up when viewing the 10th question.
     if (index >= 9 && !isSignedIn) { setShowAuthGate(true); return; }
 
     // Chapter-based paywall for signed-in users:
-    // The first chapter in the loaded set is free; anything beyond that requires a subscription.
+    // The first chapter in the loaded set is free; anything beyond requires a subscription.
     if (isSignedIn) {
       const nextQ = questions[index + 1];
       if (nextQ && freeChapterId !== null && nextQ.chapter_id !== freeChapterId) {
         const covered =
           subInfo.planType === "ALL" ||
           (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId);
-        if (!covered) { setShowPaywall(true); return; }
+        if (!covered) { setIsPaywalled(true); return; }
       }
     }
 
     setIndex((i) => i + 1);
     setView("question");
-  }, [index, isSignedIn, questions, freeChapterId, subInfo, filters.syllabusId]);
-  const handlePrev = useCallback(() => { setIndex((i) => i - 1); setView("question"); }, []);
+  }, [isPaywalled, index, isSignedIn, questions, freeChapterId, subInfo, filters.syllabusId]);
+
+  // Going back always means returning to free content — clear the paywall.
+  const handlePrev = useCallback(() => { setIsPaywalled(false); setIndex((i) => i - 1); setView("question"); }, []);
 
   // Intercepts every filter change from the sidebar.
   // If the user tries to navigate to a unit or chapter beyond the free tier,
@@ -261,16 +266,19 @@ export default function PracticePage() {
         (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId);
 
       if (!covered) {
-        // Selecting a chapter that isn't the free chapter
-        if (newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId) {
-          setShowPaywall(true); return;
-        }
-        // Selecting a unit that isn't the free unit (when free unit is known)
-        if (freeUnitId !== null && newFilters.unitId !== null && newFilters.unitId !== freeUnitId) {
-          setShowPaywall(true); return;
+        const chapterGated = newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
+        const unitGated    = freeUnitId !== null && newFilters.unitId !== null && newFilters.unitId !== freeUnitId;
+
+        if (chapterGated || unitGated) {
+          // Let the filter through so the sidebar shows the selection, but replace
+          // the content area with the inline paywall instead of the question viewer.
+          setFilters(newFilters);
+          setIsPaywalled(true);
+          return;
         }
       }
     }
+    setIsPaywalled(false);
     setFilters(newFilters);
   }, [isSignedIn, freeChapterId, freeUnitId, subInfo]);
 
@@ -408,6 +416,18 @@ export default function PracticePage() {
                   ? "No questions found. Try adjusting your filters."
                   : "Select filters from the sidebar to start practicing."}
               </p>
+            </div>
+          ) : isPaywalled ? (
+            <div className="max-w-6xl mx-auto w-full">
+              <InlinePaywall
+                userId={dbUserId}
+                syllabusId={filters.syllabusId}
+                syllabusTitle={filters.syllabusTitle ?? undefined}
+                onSuccess={() => {
+                  setIsPaywalled(false);
+                  if (dbUserId) fetchSubStatus(dbUserId);
+                }}
+              />
             </div>
           ) : current ? (
             <div className="flex gap-6 max-w-6xl mx-auto w-full">
@@ -562,18 +582,6 @@ export default function PracticePage() {
       </AnimatePresence>
 
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
-
-      <PaywallModal
-        open={showPaywall}
-        userId={dbUserId}
-        syllabusId={filters.syllabusId}
-        syllabusTitle={filters.syllabusTitle ?? undefined}
-        onClose={() => setShowPaywall(false)}
-        onSuccess={() => {
-          setShowPaywall(false);
-          if (dbUserId) fetchSubStatus(dbUserId);
-        }}
-      />
 
       <UpgradeModal
         open={showUpgrade}
