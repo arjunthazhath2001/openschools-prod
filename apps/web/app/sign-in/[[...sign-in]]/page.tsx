@@ -53,7 +53,7 @@ export default function SignInPage() {
 
       {/* ── Right: Clerk Sign-In widget — blue glossy ───────── */}
       <div
-        className="flex flex-1 items-center justify-center p-8 relative overflow-hidden"
+        className="flex flex-1 min-h-screen items-center justify-center p-4 sm:p-8 relative overflow-hidden"
         style={{
           background: "linear-gradient(160deg, #3b82f6 0%, #2563eb 60%, #1d4ed8 100%)",
           boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18)",
