@@ -5,6 +5,7 @@ import { BookOpen, Trophy, Swords, CreditCard, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GlareCard } from "@/components/ui/glare-card";
+import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -322,7 +323,16 @@ function ProfileCard({
   }
 
   return (
-    <GlareCard className="flex flex-col px-4 pt-4 pb-4" style={{ background: "#000000" }}>
+    <GlareCard className="relative overflow-hidden" style={{ background: "#030308" }}>
+      <DottedGlowBackground
+        color="rgba(255,255,255,0.7)"
+        glowColor="rgba(59,130,246,0.95)"
+        gap={14}
+        radius={1.5}
+        opacity={0.55}
+        speedScale={0.7}
+      />
+      <div className="relative z-10 flex flex-col h-full px-4 pt-4 pb-4">
       {/* HP + type row */}
       <div className="flex items-center justify-between mb-3">
         <span
@@ -344,7 +354,7 @@ function ProfileCard({
             alt={spirit.animal.name}
             width={88}
             height={88}
-            className="drop-shadow-[0_0_24px_rgba(255,255,255,0.25)]"
+            className=""
           />
         ) : (
           <div className="w-[88px] h-[88px] flex items-center justify-center text-5xl">🌟</div>
@@ -445,6 +455,7 @@ function ProfileCard({
           )}
           Story
         </button>
+      </div>
       </div>
     </GlareCard>
   );
