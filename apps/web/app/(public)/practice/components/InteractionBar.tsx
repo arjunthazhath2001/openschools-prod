@@ -10,7 +10,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const REPORT_TYPES = ["Wrong Answer", "Incorrect Question", "Duplicate", "Irrelevant", "Other"];
 
 /* ─── ReportModal ────────────────────────────────────────── */
-function ReportModal({ questionId, userId, onClose }: { questionId: number; userId?: number | null; onClose: () => void }) {
+export function ReportModal({ questionId, userId, onClose }: { questionId: number; userId?: number | null; onClose: () => void }) {
   const [type,   setType]   = useState("");
   const [reason, setReason] = useState("");
   const [done,   setDone]   = useState(false);
@@ -195,7 +195,7 @@ const SHARE_PLATFORMS = [
   },
 ] as const;
 
-function ShareModal({ questionId, onClose }: { questionId: number; onClose: () => void }) {
+export function ShareModal({ questionId, onClose }: { questionId: number; onClose: () => void }) {
   const [copied,    setCopied]    = useState(false);
   const [appCopied, setAppCopied] = useState<string | null>(null);
   const shareUrl = typeof window !== "undefined"

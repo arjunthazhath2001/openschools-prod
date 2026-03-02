@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Zap } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Zap, Heart, MessageCircle, Share2, Flag, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import FilterSidebar, { type Filters } from "./components/FilterSideBar";
 import QuestionViewer, { type Question } from "./components/QuestionViewer";
 import VideoPanel from "./components/VideoPanel";
-import InteractionBar from "./components/InteractionBar";
+import InteractionBar, { ShareModal, ReportModal } from "./components/InteractionBar";
 import CommentsPanel from "./components/CommentsPanel";
 import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
@@ -131,6 +131,40 @@ export default function PracticePage() {
   }, [isSignedIn, dbUserId, signOut, router]);
 
   const current = questions[index] ?? null;
+
+  // ── Mobile dock engagement state ─────────────────────────────────────────
+  const [mobileLiked,        setMobileLiked]        = useState(false);
+  const [mobileShowShare,    setMobileShowShare]    = useState(false);
+  const [mobileShowReport,   setMobileShowReport]   = useState(false);
+  const [mobileShowComments, setMobileShowComments] = useState(false);
+
+  // Fetch like status whenever question changes; close open overlays
+  useEffect(() => {
+    setMobileShowShare(false);
+    setMobileShowReport(false);
+    setMobileShowComments(false);
+    if (!current || !dbUserId) { setMobileLiked(false); return; }
+    fetch(`${API}/practice/questions/${current.id}/likes/status?user_id=${dbUserId}`)
+      .then((r) => r.json())
+      .then((d: { liked: boolean }) => setMobileLiked(d.liked))
+      .catch(() => {});
+  }, [current?.id, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleMobileLike = useCallback(async () => {
+    if (!isSignedIn || !dbUserId) { setShowAuthGate(true); return; }
+    if (!current) return;
+    const next = !mobileLiked;
+    setMobileLiked(next);
+    try {
+      const res  = await fetch(`${API}/practice/questions/${current.id}/like`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ user_id: dbUserId }),
+      });
+      const data = await res.json() as { liked: boolean; count: number };
+      setMobileLiked(data.liked);
+    } catch { /* keep optimistic state */ }
+  }, [isSignedIn, dbUserId, current, mobileLiked]);
 
   useEffect(() => {
     const p = new URLSearchParams();
@@ -371,9 +405,10 @@ export default function PracticePage() {
       </main>
 
       {/* ── Mobile floating dock (md and below only) ── */}
+      {/* ── Mobile floating dock: 4 nav + 4 engagement (mobile only) ── */}
       {current && (
         <div
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-1.5 p-1.5 rounded-2xl"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
           style={{
             background:    "rgba(4, 8, 15, 0.88)",
             border:        "1px solid var(--card-border)",
@@ -381,44 +416,94 @@ export default function PracticePage() {
             boxShadow:     "0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
           }}
         >
-          <button
-            onClick={handlePrev}
-            disabled={index === 0}
-            className="w-12 h-12 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
-            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}
-          >
-            <ChevronLeft size={20} />
+          {/* Navigation group */}
+          <button onClick={handlePrev} disabled={index === 0}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
+            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
+            <ChevronLeft size={18} />
           </button>
-          <button
-            onClick={() => setView("question")}
-            className="w-12 h-12 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
-            style={{
-              background: view === "question" ? "#2563EB" : "var(--card-bg)",
-              color:      view === "question" ? "#fff"    : "var(--muted)",
-            }}
-          >
+          <button onClick={() => setView("question")}
+            className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}>
             Q
           </button>
-          <button
-            onClick={() => setView("answer")}
-            className="w-12 h-12 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
-            style={{
-              background: view === "answer" ? "#2563EB" : "var(--card-bg)",
-              color:      view === "answer" ? "#fff"    : "var(--muted)",
-            }}
-          >
+          <button onClick={() => setView("answer")}
+            className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}>
             A
           </button>
-          <button
-            onClick={handleNext}
-            disabled={index === questions.length - 1}
-            className="w-12 h-12 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
-            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}
-          >
-            <ChevronRight size={20} />
+          <button onClick={handleNext} disabled={index === questions.length - 1}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
+            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
+            <ChevronRight size={18} />
+          </button>
+
+          {/* Separator */}
+          <div className="w-px h-6 mx-0.5" style={{ background: "var(--card-border)" }} />
+
+          {/* Engagement group */}
+          <button onClick={handleMobileLike}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: mobileLiked ? "#60a5fa" : "var(--muted)" }}>
+            <Heart size={16} className={mobileLiked ? "fill-blue-400" : ""} />
+          </button>
+          <button onClick={() => setMobileShowComments(true)}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
+            <MessageCircle size={16} />
+          </button>
+          <button onClick={() => setMobileShowShare(true)}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
+            <Share2 size={16} />
+          </button>
+          <button onClick={() => { if (!isSignedIn) { setShowAuthGate(true); return; } setMobileShowReport(true); }}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
+            <Flag size={16} />
           </button>
         </div>
       )}
+
+      {/* Mobile share / report modals */}
+      <AnimatePresence>
+        {mobileShowShare  && current && <ShareModal  questionId={current.id} onClose={() => setMobileShowShare(false)} />}
+        {mobileShowReport && current && <ReportModal questionId={current.id} userId={dbUserId} onClose={() => setMobileShowReport(false)} />}
+      </AnimatePresence>
+
+      {/* Mobile comments bottom sheet */}
+      <AnimatePresence>
+        {mobileShowComments && current && (
+          <motion.div
+            key="mobile-comments"
+            className="fixed inset-0 z-50 flex flex-col justify-end md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMobileShowComments(false)}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="rounded-t-2xl overflow-hidden"
+              style={{ background: "var(--dropdown-bg)", border: "1px solid var(--card-border)", maxHeight: "72vh" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--card-border)" }}>
+                <span className="text-sm font-semibold">Discussion</span>
+                <button onClick={() => setMobileShowComments(false)} className="p-1 rounded-lg glass cursor-pointer">
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="overflow-y-auto" style={{ maxHeight: "calc(72vh - 48px)" }}>
+                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
 

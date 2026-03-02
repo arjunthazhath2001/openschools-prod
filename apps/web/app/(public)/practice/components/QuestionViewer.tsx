@@ -78,11 +78,13 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
           )}
         </div>
 
-        {/* Center: Q/A toggle pill */}
-        <TogglePill active={view} onChange={(tab) => tab !== view && onToggle()} />
+        {/* Center: Q/A toggle pill — hidden on mobile (dock handles it) */}
+        <div className="hidden md:block">
+          <TogglePill active={view} onChange={(tab) => tab !== view && onToggle()} />
+        </div>
 
-        {/* Right: nav */}
-        <div className="flex items-center">{nav}</div>
+        {/* Right: nav — hidden on mobile (dock handles it) */}
+        <div className="hidden md:flex items-center">{nav}</div>
       </div>
 
       {/* Breadcrumb */}
