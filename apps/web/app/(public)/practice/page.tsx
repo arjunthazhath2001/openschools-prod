@@ -66,8 +66,6 @@ export default function PracticePage() {
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
   const [hasActiveSub, setHasActiveSub]           = useState(false);
 
-  // Online count
-  const [onlineCount, setOnlineCount] = useState<number | null>(null);
 
   // Onboarding state
   const [dbUserId, setDbUserId]               = useState<number | null>(null);
@@ -110,18 +108,6 @@ export default function PracticePage() {
     return () => window.removeEventListener("usersync", onUserSync);
   }, [fetchSubStatus]);
 
-  // Fetch online count on mount and refresh every 60 s
-  useEffect(() => {
-    function fetchCount() {
-      fetch(`${API}/practice/sessions/active-count`)
-        .then((r) => r.json())
-        .then((d: { count: number }) => setOnlineCount(d.count))
-        .catch(() => {});
-    }
-    fetchCount();
-    const interval = setInterval(fetchCount, 60_000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Session polling — every 30 s, verify session still valid.
   // Read session_id INSIDE the callback (not at mount) so that if UserSync
@@ -232,7 +218,7 @@ export default function PracticePage() {
               style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
             >
               <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              {Math.max(onlineCount ?? 1, 1)} online
+              60 online
             </div>
           </div>
 
