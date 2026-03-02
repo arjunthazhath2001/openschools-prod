@@ -303,21 +303,29 @@ function ProfileCard({
   })();
   const hp = stats ? Math.min(999, Math.floor(stats.total_seconds / 3600)) : 0;
 
-  async function handleShareTo(setSharingFn: (b: boolean) => void) {
+  async function handleShareTo(setSharingFn: (b: boolean) => void, platform: "whatsapp" | "instagram") {
     if (!stats || !spirit) return;
     setSharingFn(true);
     try {
       const blob = await generateShareCard(name, spirit.title, spirit.animal.emoji, stats);
       const file = new File([blob], "openschools-card.png", { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
+        // Mobile: native share sheet — user picks WhatsApp / Instagram
         await navigator.share({ files: [file], title: "My OpenSchools profile" });
       } else {
+        // Desktop: download image then open the platform
         const url = URL.createObjectURL(blob);
         const a   = document.createElement("a");
         a.href     = url;
         a.download = "openschools-card.png";
+        document.body.appendChild(a);
         a.click();
+        document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        window.open(
+          platform === "whatsapp" ? "https://web.whatsapp.com" : "https://www.instagram.com",
+          "_blank",
+        );
       }
     } catch { /* user cancelled */ }
     finally { setSharingFn(false); }
@@ -416,7 +424,7 @@ function ProfileCard({
       <div className="flex gap-2 mt-auto">
         {/* WhatsApp */}
         <button
-          onClick={() => handleShareTo(setSharingWA)}
+          onClick={() => handleShareTo(setSharingWA, "whatsapp")}
           disabled={sharingWA || sharingIG || !stats}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
           style={{
@@ -438,7 +446,7 @@ function ProfileCard({
 
         {/* Instagram */}
         <button
-          onClick={() => handleShareTo(setSharingIG)}
+          onClick={() => handleShareTo(setSharingIG, "instagram")}
           disabled={sharingWA || sharingIG || !stats}
           className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] font-semibold transition-all disabled:opacity-40 cursor-pointer"
           style={{
