@@ -109,7 +109,7 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto overflow-x-hidden p-5 space-y-4"
+            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto overflow-x-auto p-5 space-y-4"
           >
             <MarkdownBody content={content} />
             {(view === "question" ? question.question_image_url : question.answer_image_url) && (
