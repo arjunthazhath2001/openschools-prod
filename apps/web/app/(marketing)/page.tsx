@@ -9,7 +9,7 @@ import { StarsBackground } from "@/components/ui/stars-background";
 import PricingSection from "./components/PricingSection";
 
 /* ─── Replace with your image URL once hosted ───────────────── */
-const HERO_IMAGE = "https://i.ibb.co/Gv9qGGyW/wmremove-transformed.png";
+const HERO_IMAGE = "https://res.cloudinary.com/dnque9ctb/image/upload/f_auto,q_auto/v1772441598/wmremove-transformed-Picsart-AiImageEnhancer_djf0c7";
 
 /* ─── Section: Hero ─────────────────────────────────────────── */
 function Hero() {
