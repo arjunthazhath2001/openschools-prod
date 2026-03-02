@@ -164,10 +164,11 @@ body {
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
 }
 
-.markdown-body table {
-  display: block;
+/* Scrollable wrapper injected around tables by MarkdownBody */
+.table-scroll-wrapper {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+  width: 100%;
 }
 
 .markdown-body table th,

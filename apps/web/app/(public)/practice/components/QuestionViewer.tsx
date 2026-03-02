@@ -39,7 +39,12 @@ function MarkdownBody({ content }: { content: string }) {
   const html = useMemo(() => {
     const raw = marked(content, { async: false }) as string;
     if (typeof window === "undefined") return raw;
-    return DOMPurify.sanitize(raw);
+    const clean = DOMPurify.sanitize(raw);
+    // Wrap every table in a scroll container so wide tables scroll horizontally
+    // instead of breaking out of the card.
+    return clean
+      .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
+      .replace(/<\/table>/g, "</table></div>");
   }, [content]);
 
   return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;

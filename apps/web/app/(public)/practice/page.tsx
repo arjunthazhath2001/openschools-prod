@@ -408,8 +408,9 @@ export default function PracticePage() {
       {/* Order: ← ❤️ 💬 Q A ↗ 🚩 → */}
       {current && (
         <div
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
+          className="fixed left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
           style={{
+            bottom:        "calc(env(safe-area-inset-bottom, 0px) + 20px)",
             background:    "rgba(4, 8, 15, 0.88)",
             border:        "1px solid var(--card-border)",
             backdropFilter:"blur(24px)",
