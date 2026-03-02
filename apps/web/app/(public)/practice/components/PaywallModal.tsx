@@ -7,14 +7,18 @@ import { Check } from "lucide-react";
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 interface Props {
-  open:      boolean;
-  userId:    number | null;
-  onUpgrade: () => void;
+  open:           boolean;
+  userId:         number | null;
+  syllabusId:     number | null;
+  syllabusTitle?: string;
+  onSuccess:      () => void;
 }
 
-export default function PaywallModal({ open, userId, onUpgrade }: Props) {
+export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, onSuccess }: Props) {
   const [paying, setPaying]   = useState(false);
   const [success, setSuccess] = useState(false);
+
+  const subjectLabel = syllabusTitle ?? "this subject";
 
   const handlePay = async () => {
     if (!userId) return;
@@ -23,7 +27,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
       const orderRes = await fetch(`${API}/subscriptions/order`, {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ user_id: userId, plan_type: "ALL", syllabus_id: null }),
+        body:    JSON.stringify({ user_id: userId, plan_type: "SINGLE", syllabus_id: syllabusId }),
       });
       const order = await orderRes.json() as { order_id: string; amount: number; currency: string; key_id: string };
 
@@ -34,7 +38,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
           currency:    order.currency,
           order_id:    order.order_id,
           name:        "OpenSchools",
-          description: "All Subjects — 1 Year",
+          description: `${subjectLabel} — 1 Year Access`,
           theme:       { color: "#3B82F6" },
           handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
             try {
@@ -46,8 +50,8 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
                   razorpay_order_id:   response.razorpay_order_id,
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature:  response.razorpay_signature,
-                  plan_type:           "ALL",
-                  syllabus_id:         null,
+                  plan_type:           "SINGLE",
+                  syllabus_id:         syllabusId,
                 }),
               });
               if (!verifyRes.ok) { reject(new Error("Verification failed")); return; }
@@ -60,7 +64,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
       });
 
       setSuccess(true);
-      setTimeout(() => { setSuccess(false); onUpgrade(); }, 1800);
+      setTimeout(() => { setSuccess(false); onSuccess(); }, 1800);
     } catch {
       // dismissed or payment failed — stay on modal
     } finally {
@@ -103,21 +107,21 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
                 {/* Header */}
                 <div className="text-center mb-6">
                   <h2 className="text-xl font-bold text-white mb-1">
-                    You&apos;ve used your 10 free questions
+                    Unlock {subjectLabel}
                   </h2>
                   <p className="text-sm text-gray-400">
-                    Unlock unlimited practice for 1 year.
+                    ₹100 to unlock this entire subject with 1,000+ important exam questions.
                   </p>
                 </div>
 
-                {/* Plan */}
+                {/* Plan card */}
                 <div
                   className="rounded-2xl p-5 mb-5 text-center"
                   style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.1)" }}
                 >
-                  <div className="text-3xl font-bold text-white mb-1">₹499</div>
-                  <div className="text-sm font-semibold text-white">All Subjects</div>
-                  <div className="text-xs text-gray-500 mt-1.5">Unlimited practice · All subjects · 1 year</div>
+                  <div className="text-3xl font-bold text-white mb-1">₹100</div>
+                  <div className="text-sm font-semibold text-white">{subjectLabel}</div>
+                  <div className="text-xs text-gray-500 mt-1.5">1,000+ exam questions · 1 year access</div>
                 </div>
 
                 <button
@@ -130,7 +134,7 @@ export default function PaywallModal({ open, userId, onUpgrade }: Props) {
                     boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)",
                   }}
                 >
-                  {paying ? "Processing…" : "Proceed to Payment · ₹499"}
+                  {paying ? "Processing…" : "Proceed to Payment · ₹100"}
                 </button>
               </>
             )}

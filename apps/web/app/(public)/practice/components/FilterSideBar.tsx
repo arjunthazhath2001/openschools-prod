@@ -40,13 +40,14 @@ type Option      = { id: number; name?: string; level?: string; value?: number }
 type InstitutionType = "school" | "college" | "competitive" | "";
 
 export type Filters = {
-  syllabusId:   number | null;
-  unitId:       number | null;
-  chapterId:    number | null;
-  subtopicId:   number | null;
-  markId:       number | null;
-  typeId:       number | null;
-  difficultyId: number | null;
+  syllabusId:    number | null;
+  syllabusTitle: string | null; // carried so paywall can show the subject name
+  unitId:        number | null;
+  chapterId:     number | null;
+  subtopicId:    number | null;
+  markId:        number | null;
+  typeId:        number | null;
+  difficultyId:  number | null;
 };
 
 type Props = {
@@ -205,7 +206,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   function onSubjectSelect(subjectIdStr: string) {
     if (!subjectIdStr) {
       setSyllabusId(null);
-      onChange({ ...filters, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null });
+      onChange({ ...filters, syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null });
       return;
     }
     const subjectId = Number(subjectIdStr);
@@ -216,13 +217,14 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
     onChange({
-      syllabusId:   found?.id ?? null,
-      unitId:       null,
-      chapterId:    null,
-      subtopicId:   null,
-      markId:       null,
-      typeId:       null,
-      difficultyId: filters.difficultyId,
+      syllabusId:    found?.id    ?? null,
+      syllabusTitle: found?.title ?? null,
+      unitId:        null,
+      chapterId:     null,
+      subtopicId:    null,
+      markId:        null,
+      typeId:        null,
+      difficultyId:  filters.difficultyId,
     });
   }
 
@@ -233,7 +235,7 @@ function SidebarContent({ filters, onChange, onClose, isMobile }: Props & { isMo
   // ── Reset ──
   function resetAll() {
     setInstType(""); setBoardId(null); setStateId(null); setGradeId(null); setSyllabusId(null);
-    onChange({ syllabusId: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
+    onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
 
   const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.markId].filter(Boolean).length;

@@ -24,11 +24,16 @@ type SubscriptionStatus = {
   syllabus_id:             number | null;
 };
 
+type SubInfo = {
+  planType:   "SINGLE" | "ALL" | null;
+  syllabusId: number | null;
+};
+
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 const EMPTY_FILTERS: Filters = {
-  syllabusId: null, unitId: null, chapterId: null, subtopicId: null,
-  markId: null, typeId: null, difficultyId: null,
+  syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null,
+  subtopicId: null, markId: null, typeId: null, difficultyId: null,
 };
 
 function useTheme() {
@@ -65,6 +70,9 @@ export default function PracticePage() {
   // Subscription state
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
   const [hasActiveSub, setHasActiveSub]           = useState(false);
+  const [subInfo, setSubInfo]                     = useState<SubInfo>({ planType: null, syllabusId: null });
+  // chapter_id of the first question in the current loaded set — free chapter
+  const [freeChapterId, setFreeChapterId]         = useState<number | null>(null);
 
 
   // Onboarding state
@@ -79,6 +87,7 @@ export default function PracticePage() {
       .then((d: SubscriptionStatus) => {
         setFreeQuestionsUsed(d.free_questions_used);
         setHasActiveSub(d.has_active_subscription);
+        setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       })
       .catch(() => {});
   }, []);
@@ -180,31 +189,35 @@ export default function PracticePage() {
     setLoading(true);
     fetch(`${API}/questions?${p}`)
       .then((r) => r.json())
-      .then((data: Question[]) => { setQuestions(data); setIndex(0); setView("question"); })
+      .then((data: Question[]) => {
+        setQuestions(data);
+        setIndex(0);
+        setView("question");
+        // First question's chapter is always free — gate starts at chapter 2+
+        setFreeChapterId(data[0]?.chapter_id ?? null);
+      })
       .finally(() => setLoading(false));
   }, [filters]);
 
-  const handleNext = useCallback(async () => {
-    // Guest gate
-    if (index >= 4 && !isSignedIn) { setShowAuthGate(true); return; }
+  const handleNext = useCallback(() => {
+    // Guest gate — prompt sign-up when viewing the 10th question
+    if (index >= 9 && !isSignedIn) { setShowAuthGate(true); return; }
 
-    // Logged-in gate — record view server-side
-    if (isSignedIn && dbUserId) {
-      try {
-        const res = await fetch(`${API}/subscriptions/questions/${current?.id ?? 0}/record-view`, {
-          method:  "POST",
-          headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ user_id: dbUserId, syllabus_id: filters.syllabusId ?? 0 }),
-        });
-        const data = await res.json() as { allowed: boolean; questions_used: number };
-        setFreeQuestionsUsed(data.questions_used);
-        if (!data.allowed) { setShowPaywall(true); return; }
-      } catch { /* network error — allow locally */ }
+    // Chapter-based paywall for signed-in users:
+    // The first chapter in the loaded set is free; anything beyond that requires a subscription.
+    if (isSignedIn) {
+      const nextQ = questions[index + 1];
+      if (nextQ && freeChapterId !== null && nextQ.chapter_id !== freeChapterId) {
+        const covered =
+          subInfo.planType === "ALL" ||
+          (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId);
+        if (!covered) { setShowPaywall(true); return; }
+      }
     }
 
     setIndex((i) => i + 1);
     setView("question");
-  }, [index, isSignedIn, dbUserId, current, filters.syllabusId]);
+  }, [index, isSignedIn, questions, freeChapterId, subInfo, filters.syllabusId]);
   const handlePrev = useCallback(() => { setIndex((i) => i - 1); setView("question"); }, []);
 
   useEffect(() => {
@@ -271,13 +284,6 @@ export default function PracticePage() {
                   <span className="text-[11px]">toggle Q&amp;A</span>
                 </div>
               </div>
-            )}
-
-            {/* ── Free question counter ── */}
-            {isSignedIn && !hasActiveSub && freeQuestionsUsed > 0 && (
-              <span className="hidden sm:block text-[11px] text-[var(--muted)]">
-                {Math.max(0, 10 - freeQuestionsUsed)} free left
-              </span>
             )}
 
             {/* ── Upgrade button (signed-in, no active subscription) ── */}
@@ -505,9 +511,11 @@ export default function PracticePage() {
       <PaywallModal
         open={showPaywall}
         userId={dbUserId}
-        onUpgrade={() => {
+        syllabusId={filters.syllabusId}
+        syllabusTitle={filters.syllabusTitle ?? undefined}
+        onSuccess={() => {
           setShowPaywall(false);
-          setShowUpgrade(true);
+          if (dbUserId) fetchSubStatus(dbUserId);
         }}
       />
 

@@ -11,6 +11,7 @@ import "github-markdown-css/github-markdown.css";
 
 export type Question = {
   id: number;
+  chapter_id:         number | null;
   question_text:      string;
   answer_text:        string;
   question_image_url: string | null;
