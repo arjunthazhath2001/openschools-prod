@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, X } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -12,9 +12,10 @@ interface Props {
   syllabusId:     number | null;
   syllabusTitle?: string;
   onSuccess:      () => void;
+  onClose:        () => void;
 }
 
-export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, onSuccess }: Props) {
+export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, onSuccess, onClose }: Props) {
   const [paying, setPaying]   = useState(false);
   const [success, setSuccess] = useState(false);
 
@@ -81,19 +82,29 @@ export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, 
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(10px)" }}
+          onClick={onClose}
         >
           <motion.div
             initial={{ scale: 0.9, opacity: 0, y: 16 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0 }}
             transition={{ type: "spring", stiffness: 320, damping: 28 }}
-            className="rounded-3xl p-8 max-w-sm w-full"
+            className="relative rounded-3xl p-8 max-w-sm w-full"
             style={{
               background: "#0d0d0d",
               border:     "1px solid rgba(255,255,255,0.10)",
               boxShadow:  "0 32px 80px rgba(0,0,0,0.6)",
             }}
+            onClick={(e) => e.stopPropagation()}
           >
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 p-1.5 rounded-xl cursor-pointer text-gray-500 hover:text-gray-300 transition-colors"
+              style={{ background: "rgba(255,255,255,0.06)" }}
+            >
+              <X size={15} />
+            </button>
+
             {success ? (
               <div className="flex flex-col items-center py-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-green-500/20 border border-green-500/30 flex items-center justify-center mb-4">

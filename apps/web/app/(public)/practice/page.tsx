@@ -544,6 +544,7 @@ export default function PracticePage() {
         userId={dbUserId}
         syllabusId={filters.syllabusId}
         syllabusTitle={filters.syllabusTitle ?? undefined}
+        onClose={() => setShowPaywall(false)}
         onSuccess={() => {
           setShowPaywall(false);
           if (dbUserId) fetchSubStatus(dbUserId);
