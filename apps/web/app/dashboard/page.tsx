@@ -288,8 +288,9 @@ function ProfileCard({
   stats:            UserStats | null;
   statsLoading:     boolean;
 }) {
-  const [sharingWA, setSharingWA] = useState(false);
-  const [sharingIG, setSharingIG] = useState(false);
+  const [sharingWA,    setSharingWA]    = useState(false);
+  const [sharingIG,    setSharingIG]    = useState(false);
+  const [cardHovered,  setCardHovered]  = useState(false);
   // Prefer backend-assigned spirit; fall back to computing from userId for existing sessions
   const spirit = (() => {
     const animalName = storedAnimal ?? null;
@@ -323,7 +324,8 @@ function ProfileCard({
   }
 
   return (
-    <GlareCard className="relative overflow-hidden" style={{ background: "#2563EB" }}>
+    <div onMouseEnter={() => setCardHovered(true)} onMouseLeave={() => setCardHovered(false)}>
+    <GlareCard className="relative overflow-hidden" style={{ background: cardHovered ? "#1e3a8a" : "#2563EB", transition: "background 0.3s ease" }}>
       <DottedGlowBackground
         color="rgba(255,255,255,0.75)"
         glowColor="rgba(255,255,255,0.95)"
@@ -337,11 +339,11 @@ function ProfileCard({
       <div className="flex items-center justify-between mb-3">
         <span
           className="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
-          style={{ background: "rgba(96,165,250,0.2)", border: "1px solid rgba(96,165,250,0.4)", color: "#60a5fa" }}
+          style={{ background: "rgba(255,255,255,0.15)", border: "1px solid rgba(255,255,255,0.35)", color: "white" }}
         >
           Student
         </span>
-        <p className="text-[10px] font-semibold" style={{ color: "rgba(255,255,255,0.6)" }}>
+        <p className="text-[10px] font-semibold" style={{ color: "rgba(255,255,255,0.9)" }}>
           HP&nbsp;<span className="text-sm font-bold text-white tabular-nums">{statsLoading ? "…" : hp}</span>
         </p>
       </div>
@@ -367,32 +369,32 @@ function ProfileCard({
       </p>
 
       {/* Real name */}
-      <p className="text-[11px] mt-0.5 mb-3 text-center" style={{ color: "rgba(148,163,184,0.7)" }}>{name}</p>
+      <p className="text-[11px] mt-0.5 mb-3 text-center" style={{ color: "rgba(255,255,255,0.8)" }}>{name}</p>
 
       {/* Divider */}
-      <div className="h-px w-full mb-2" style={{ background: "linear-gradient(to right, transparent, rgba(255,255,255,0.2), transparent)" }} />
+      <div className="h-px w-full mb-2" style={{ background: "linear-gradient(to right, transparent, rgba(255,255,255,0.35), transparent)" }} />
 
       {/* Symbolism */}
       {spirit && (
-        <p className="text-[10px] text-center leading-relaxed italic mb-3" style={{ color: "rgba(255,255,255,0.45)" }}>
+        <p className="text-[10px] text-center leading-relaxed italic mb-3" style={{ color: "rgba(255,255,255,0.8)" }}>
           {spirit.animal.symbol}
         </p>
       )}
 
-      {/* Stats */}
-      <div className="space-y-2 mb-3">
+      {/* Stats — 3 centered columns */}
+      <div className="grid grid-cols-3 mb-3">
         {[
-          { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                    : "—", color: "#60a5fa" },
-          { label: "Questions",  value: stats ? String(stats.total_questions_attempted)            : "—", color: "#a78bfa" },
-          { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}` : "—", color: "#34d399" },
-        ].map(({ label, value, color }) => (
-          <div key={label} className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: "rgba(255,255,255,0.45)" }}>{label}</span>
+          { label: "Study Time", value: stats ? formatTime(stats.total_seconds)                    : "—" },
+          { label: "Questions",  value: stats ? String(stats.total_questions_attempted)            : "—" },
+          { label: "Contests",   value: stats ? `${stats.contests_won}/${stats.contests_attended}` : "—" },
+        ].map(({ label, value }, i) => (
+          <div key={label} className={`flex flex-col items-center text-center${i > 0 ? " border-l border-white/25" : ""}`}>
             {statsLoading ? (
-              <div className="w-8 h-3 rounded animate-pulse" style={{ background: "rgba(255,255,255,0.1)" }} />
+              <div className="w-10 h-5 rounded animate-pulse mb-1" style={{ background: "rgba(255,255,255,0.2)" }} />
             ) : (
-              <span className="text-[12px] font-bold tabular-nums" style={{ color }}>{value}</span>
+              <span className="text-[18px] font-bold text-white tabular-nums leading-tight">{value}</span>
             )}
+            <span className="text-[8px] font-semibold uppercase tracking-widest mt-1" style={{ color: "rgba(255,255,255,0.75)" }}>{label}</span>
           </div>
         ))}
       </div>
@@ -458,6 +460,7 @@ function ProfileCard({
       </div>
       </div>
     </GlareCard>
+    </div>
   );
 }
 
