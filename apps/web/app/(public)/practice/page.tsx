@@ -71,8 +71,10 @@ export default function PracticePage() {
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
   const [hasActiveSub, setHasActiveSub]           = useState(false);
   const [subInfo, setSubInfo]                     = useState<SubInfo>({ planType: null, syllabusId: null });
-  // chapter_id of the first question in the current loaded set — free chapter
+  // Free tier anchor — locked in once per syllabus selection, never overwritten.
+  // Only the first chapter/unit the user lands on is free; everything else is gated.
   const [freeChapterId, setFreeChapterId]         = useState<number | null>(null);
+  const [freeUnitId,    setFreeUnitId]            = useState<number | null>(null);
 
 
   // Onboarding state
@@ -175,6 +177,10 @@ export default function PracticePage() {
     } catch { /* keep optimistic state */ }
   }, [isSignedIn, dbUserId, current, mobileLiked]);
 
+  // Reset the free-tier anchor whenever the user picks a completely different syllabus.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setFreeChapterId(null); setFreeUnitId(null); }, [filters.syllabusId]);
+
   useEffect(() => {
     const p = new URLSearchParams();
     p.set("is_approved", "true");
@@ -193,8 +199,10 @@ export default function PracticePage() {
         setQuestions(data);
         setIndex(0);
         setView("question");
-        // First question's chapter is always free — gate starts at chapter 2+
-        setFreeChapterId(data[0]?.chapter_id ?? null);
+        // Lock the free-tier anchor on first load for this syllabus; never overwrite it.
+        // This ensures chapter 2 (and any other unit) cannot become "free" by being selected.
+        setFreeChapterId((prev) => prev ?? (data[0]?.chapter_id ?? null));
+        setFreeUnitId((prev) => prev ?? filters.unitId);
       })
       .finally(() => setLoading(false));
   }, [filters]);
@@ -220,6 +228,29 @@ export default function PracticePage() {
   }, [index, isSignedIn, questions, freeChapterId, subInfo, filters.syllabusId]);
   const handlePrev = useCallback(() => { setIndex((i) => i - 1); setView("question"); }, []);
 
+  // Intercepts every filter change from the sidebar.
+  // If the user tries to navigate to a unit or chapter beyond the free tier,
+  // show the paywall and DO NOT update the filters.
+  const handleFiltersChange = useCallback((newFilters: Filters) => {
+    if (isSignedIn && freeChapterId !== null) {
+      const covered =
+        subInfo.planType === "ALL" ||
+        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId);
+
+      if (!covered) {
+        // Selecting a chapter that isn't the free chapter
+        if (newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId) {
+          setShowPaywall(true); return;
+        }
+        // Selecting a unit that isn't the free unit (when free unit is known)
+        if (freeUnitId !== null && newFilters.unitId !== null && newFilters.unitId !== freeUnitId) {
+          setShowPaywall(true); return;
+        }
+      }
+    }
+    setFilters(newFilters);
+  }, [isSignedIn, freeChapterId, freeUnitId, subInfo]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName;
@@ -239,7 +270,7 @@ export default function PracticePage() {
 
       <FilterSidebar
         filters={filters}
-        onChange={setFilters}
+        onChange={handleFiltersChange}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
