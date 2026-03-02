@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Lock } from "lucide-react";
-import { SparklesCore } from "@/components/ui/sparkles";
+import { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import { GlowingEffect } from "@/components/ui/glowing-effect";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -16,8 +16,20 @@ interface Props {
 export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuccess }: Props) {
   const [paying, setPaying]   = useState(false);
   const [success, setSuccess] = useState(false);
+  const cardRef = useRef<HTMLDivElement>(null);
 
   const subjectLabel = syllabusTitle ?? "this subject";
+
+  // GlowingEffect normally activates only on mouse proximity.
+  // Force --active: 1 immediately so the gradient border is always visible.
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (!cardRef.current) return;
+      const glowEl = cardRef.current.querySelector(".glow")?.parentElement as HTMLElement | null;
+      if (glowEl) glowEl.style.setProperty("--active", "1");
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   const handlePay = async () => {
     if (!userId) return;
@@ -72,23 +84,21 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
   };
 
   return (
-    <div
-      className="relative rounded-xl overflow-hidden flex flex-col items-center justify-center text-center gap-5 py-16 px-8 min-h-[320px]"
-      style={{ background: "#0a0a0a", border: "1px solid rgba(255,255,255,0.08)" }}
-    >
-      {/* Sparkle background */}
-      <SparklesCore
-        background="transparent"
-        minSize={0.4}
-        maxSize={1.2}
-        particleDensity={90}
-        particleColor="#c0c0c0"
-        speed={1.2}
-        className="absolute inset-0 w-full h-full"
+    <div ref={cardRef} className="relative rounded-2xl border p-2" style={{ borderColor: "rgba(255,255,255,0.08)", minHeight: "380px" }}>
+      <GlowingEffect
+        spread={50}
+        glow={true}
+        disabled={false}
+        proximity={9999}
+        inactiveZone={0}
+        borderWidth={2}
       />
 
-      {/* Content sits above sparkles */}
-      <div className="relative z-10 flex flex-col items-center gap-5">
+      {/* Inner card */}
+      <div
+        className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
+        style={{ background: "#0a0a0a", minHeight: "356px" }}
+      >
         {success ? (
           <>
             <div className="w-14 h-14 rounded-full bg-green-500/20 border border-green-500/30 flex items-center justify-center">
@@ -101,13 +111,6 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
           </>
         ) : (
           <>
-            <div
-              className="w-14 h-14 rounded-full flex items-center justify-center"
-              style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.25)" }}
-            >
-              <Lock size={24} className="text-blue-400" />
-            </div>
-
             <div>
               <h2 className="text-lg font-bold text-white mb-2">Unlock {subjectLabel}</h2>
               <p className="text-sm text-[var(--muted)] max-w-xs">
