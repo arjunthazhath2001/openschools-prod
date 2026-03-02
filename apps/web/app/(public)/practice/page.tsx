@@ -300,7 +300,7 @@ export default function PracticePage() {
         </header>
 
         {/* ── Content ── */}
-        <div className="flex-1 p-4 md:p-6">
+        <div className="flex-1 p-4 md:p-6 pb-28 md:pb-6">
           {loading ? (
             <div className="flex items-center justify-center py-40">
               <Loader2 size={24} className="animate-spin text-blue-400" />
@@ -369,6 +369,57 @@ export default function PracticePage() {
         </div>
 
       </main>
+
+      {/* ── Mobile floating dock (md and below only) ── */}
+      {current && (
+        <div
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex md:hidden items-center gap-1.5 p-1.5 rounded-2xl"
+          style={{
+            background:    "rgba(4, 8, 15, 0.88)",
+            border:        "1px solid var(--card-border)",
+            backdropFilter:"blur(24px)",
+            boxShadow:     "0 8px 32px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)",
+          }}
+        >
+          <button
+            onClick={handlePrev}
+            disabled={index === 0}
+            className="w-12 h-12 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
+            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}
+          >
+            <ChevronLeft size={20} />
+          </button>
+          <button
+            onClick={() => setView("question")}
+            className="w-12 h-12 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{
+              background: view === "question" ? "#2563EB" : "var(--card-bg)",
+              color:      view === "question" ? "#fff"    : "var(--muted)",
+            }}
+          >
+            Q
+          </button>
+          <button
+            onClick={() => setView("answer")}
+            className="w-12 h-12 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{
+              background: view === "answer" ? "#2563EB" : "var(--card-bg)",
+              color:      view === "answer" ? "#fff"    : "var(--muted)",
+            }}
+          >
+            A
+          </button>
+          <button
+            onClick={handleNext}
+            disabled={index === questions.length - 1}
+            className="w-12 h-12 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
+            style={{ background: "var(--card-bg)", color: "var(--foreground)" }}
+          >
+            <ChevronRight size={20} />
+          </button>
+        </div>
+      )}
+
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
 
       <PaywallModal

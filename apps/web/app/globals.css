@@ -164,6 +164,12 @@ body {
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
 }
 
+.markdown-body table {
+  display: block;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .markdown-body table th,
 .markdown-body table td {
   border-color: var(--card-border) !important;
