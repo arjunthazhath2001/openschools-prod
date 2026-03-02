@@ -95,8 +95,9 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
       />
 
       {/* Inner card */}
+      <style>{`[data-theme="light"] .paywall-inner { background: #ffffff !important; }`}</style>
       <div
-        className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
+        className="paywall-inner relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
         style={{ background: "#0a0a0a", minHeight: "356px" }}
       >
         {success ? (
