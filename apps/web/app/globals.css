@@ -70,6 +70,10 @@
   scrollbar-color: rgba(37, 99, 235, 0.3) transparent;
 }
 
+html {
+  overflow-x: hidden; /* iOS Safari ignores overflow-x:hidden on body alone */
+}
+
 body {
   font-family: "Inter", sans-serif;
   overflow-x: hidden;
@@ -171,10 +175,14 @@ body {
   width: 100%;
 }
 
-/* Force tables to use natural width so the wrapper scrolls instead of squeezing columns */
+/* Force tables to use natural width so the wrapper scrolls instead of squeezing columns.
+   github-markdown-css sets display:block and overflow:auto on tables which fights our
+   wrapper pattern. Reset both so the wrapper is the sole scroll container. */
 .table-scroll-wrapper table {
-  width: max-content !important;
-  max-width: none !important;
+  display: table !important;    /* reset github-markdown-css display:block */
+  overflow: visible !important; /* reset github-markdown-css overflow:auto  */
+  width: auto !important;       /* let table shrink-wrap to content         */
+  max-width: none !important;   /* don't let github-markdown-css squeeze it */
 }
 
 .markdown-body table th,
