@@ -112,6 +112,10 @@ export default function SessionTracker({ userId: propUserId }: { userId?: number
 
     // Tick every 30 seconds
     intervalRef.current = setInterval(async () => {
+      // Never count time while the tab is not visible — the visibilitychange
+      // handler already ended the session; don't restart it behind the scenes.
+      if (document.hidden) return;
+
       const idleMs = Date.now() - lastActivityRef.current;
 
       if (idleMs >= IDLE_TIMEOUT) {
