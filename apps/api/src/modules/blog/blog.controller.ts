@@ -19,7 +19,7 @@ export const blogController = {
   },
 
   async getPostBySlug(req: Request, res: Response) {
-    const { slug } = req.params;
+    const slug = String(req.params["slug"]);
     const data = await blogService.getPostBySlug(slug);
     if (!data) return void res.status(404).json({ message: "Post not found" });
     res.json(data);
