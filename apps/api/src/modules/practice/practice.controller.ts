@@ -4,6 +4,11 @@ import { addCommentSchema, reportSchema } from "./practice.schema.js";
 
 export const practiceController = {
 
+  async getActiveSessionCount(_req: Request, res: Response) {
+    const result = await practiceService.getActiveSessionCount();
+    res.json(result);
+  },
+
   async getLikeCount(req: Request, res: Response) {
     const id = Number(req.params.questionId);
     const result = await practiceService.getLikeCount(id);

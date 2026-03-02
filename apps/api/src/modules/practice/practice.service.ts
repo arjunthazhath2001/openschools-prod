@@ -2,6 +2,11 @@ import { practiceRepository } from "./practice.repository.js";
 
 export const practiceService = {
 
+  async getActiveSessionCount() {
+    const count = await practiceRepository.getActiveSessionCount();
+    return { count };
+  },
+
   async getLikeCount(question_id: number) {
     const count = await practiceRepository.getLikeCount(question_id);
     return { count };

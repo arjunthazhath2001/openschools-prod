@@ -66,6 +66,9 @@ export default function PracticePage() {
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
   const [hasActiveSub, setHasActiveSub]           = useState(false);
 
+  // Online count
+  const [onlineCount, setOnlineCount] = useState<number | null>(null);
+
   // Onboarding state
   const [dbUserId, setDbUserId]               = useState<number | null>(null);
   const [dbUsername, setDbUsername]           = useState<string | null>(null);
@@ -106,6 +109,19 @@ export default function PracticePage() {
     window.addEventListener("usersync", onUserSync);
     return () => window.removeEventListener("usersync", onUserSync);
   }, [fetchSubStatus]);
+
+  // Fetch online count on mount and refresh every 60 s
+  useEffect(() => {
+    function fetchCount() {
+      fetch(`${API}/practice/sessions/active-count`)
+        .then((r) => r.json())
+        .then((d: { count: number }) => setOnlineCount(d.count))
+        .catch(() => {});
+    }
+    fetchCount();
+    const interval = setInterval(fetchCount, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Session polling — every 30 s, verify session still valid.
   // Read session_id INSIDE the callback (not at mount) so that if UserSync
@@ -209,6 +225,17 @@ export default function PracticePage() {
             >
               <Menu size={18} />
             </button>
+
+            {/* Online count pill */}
+            {onlineCount !== null && onlineCount > 0 && (
+              <div
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+                style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#22c55e" }}
+              >
+                <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                {onlineCount} online
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-3">

@@ -94,6 +94,15 @@ export const practiceRepository = {
     return { liked, count };
   },
 
+  // ─── Active session count ─────────────────────────────────────────────────
+  getActiveSessionCount: () =>
+    prisma.practiceSession.count({
+      where: {
+        ended_at:          null,
+        last_heartbeat_at: { gte: new Date(Date.now() - 90_000) },
+      },
+    }),
+
   // ─── Session tracking ────────────────────────────────────────────────────
   startSession: (user_id: number) =>
     prisma.practiceSession.create({ data: { user_id }, select: { id: true } }),

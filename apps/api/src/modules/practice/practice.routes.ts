@@ -3,6 +3,7 @@ import { practiceController } from "./practice.controller.js";
 
 const router = Router();
 
+router.get("/sessions/active-count",                 practiceController.getActiveSessionCount);
 router.post("/sessions/start",                       practiceController.startSession);
 router.post("/sessions/:sessionId/heartbeat",        practiceController.heartbeatSession);
 router.post("/sessions/:sessionId/end",              practiceController.endSession);
