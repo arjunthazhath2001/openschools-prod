@@ -35,7 +35,7 @@ export default function RootLayout({
         },
       }}
     >
-      <html lang="en">
+      <html lang="en" suppressHydrationWarning>
         <body className={geist.className}>
           <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
 
