@@ -93,6 +93,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [allStates,  setAllStates]      = useState<{ id: number; name: string }[]>([]);
   const [allGrades,  setAllGrades]      = useState<{ id: number; name: string }[]>([]);
   const [allSubjects,setAllSubjects]    = useState<{ id: number; name: string }[]>([]);
+  const [allCompExams,setAllCompExams]  = useState<{ id: number; name: string }[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
   const [chapters, setChapters]         = useState<Option[]>([]);
   const [subtopics, setSubtopics]       = useState<Option[]>([]);
@@ -120,7 +121,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       fetch(`${API}/geography/public/states`).then((r) => r.json()),
       fetch(`${API}/academic/grades/public`).then((r) => r.json()),
       fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
-    ]).then(([s, d, b, st, g, sub]) => {
+      fetch(`${API}/competitive-exams/public`).then((r) => r.json()),
+    ]).then(([s, d, b, st, g, sub, ce]) => {
       setAllSyllabi(s);
       setDifficulties(d);
       setAllBoards(b);
@@ -133,6 +135,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         })
       );
       setAllSubjects(sub);
+      setAllCompExams(ce);
     });
   }, []);
 
@@ -199,11 +202,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     (s) => s.affiliated_university_id!,
   ).map((s) => ({ value: s.affiliated_university_id!.toString(), label: s.affiliated_university!.name }));
 
-  // Competitive exams (still derived from syllabi)
-  const competitiveExams = unique(
-    competitiveSyllabi.filter((s) => s.competitive_exam !== null),
-    (s) => s.competitive_exam_id!,
-  ).map((s) => ({ value: s.competitive_exam_id!.toString(), label: s.competitive_exam!.name }));
+  // Competitive exams — fetched independently so all active exams appear even without syllabi
+  const competitiveExams = allCompExams.map((e) => ({ value: e.id.toString(), label: e.name }));
 
   // A board is "national" if it has at least one syllabus with state_id = null
   // (e.g. CBSE, ICSE — curriculum is state-agnostic).
