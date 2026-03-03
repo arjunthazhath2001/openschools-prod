@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Instagram, Mail } from "lucide-react";
 import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
 import {
   Navbar,
@@ -45,6 +46,16 @@ export default function MarketingNavbar() {
         <Logo />
         <NavItems items={NAV_ITEMS} />
         <div className="relative z-20 flex items-center gap-2">
+          <a href="https://www.instagram.com/openschools.space/" target="_blank" rel="noopener noreferrer"
+            className="p-1.5 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+            title="Follow us on Instagram">
+            <Instagram size={17} />
+          </a>
+          <a href="mailto:founder@openschools.space"
+            className="p-1.5 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
+            title="founder@openschools.space">
+            <Mail size={17} />
+          </a>
           <SignedOut>
             <NavbarButton href="/sign-in" variant="secondary">Sign In</NavbarButton>
             <NavbarButton href="/practice" variant="gradient">Get Started</NavbarButton>
