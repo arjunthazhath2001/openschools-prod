@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { RotateCcw, X, Trophy, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Inter } from "next/font/google";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import Dropdown from "./Dropdown";
