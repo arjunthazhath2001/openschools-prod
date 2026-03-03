@@ -332,6 +332,9 @@ export const academicService = {
   createSubtopic: (chapter_id: number, name: string) => academicRepository.createSubtopic(chapter_id, name.trim()),
   updateSubtopic: (id: number, data: any) => academicRepository.updateSubtopic(id, data),
 
+  // ─── Content Counts ────────────────────────────────────────────────────
+  getContentCounts: (syllabus_id: number) => academicRepository.getContentCounts(syllabus_id),
+
   // ─── Syllabus Prompts ──────────────────────────────────────────────────
   getSyllabusPrompts:   (syllabus_id?: number) => academicRepository.getSyllabusPrompts(syllabus_id),
   createSyllabusPrompt: (syllabus_id: number, prompt_rules: string) =>

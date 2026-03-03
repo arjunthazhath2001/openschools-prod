@@ -405,6 +405,7 @@ export default function SyllabiPage() {
   // Content tree
   const [units,          setUnits]          = useState<Unit[]>([]);
   const [loadingUnits,   setLoadingUnits]   = useState(false);
+  const [contentCounts,  setContentCounts]  = useState<{ units: number; chapters: number; subtopics: number } | null>(null);
   const [newUnit,        setNewUnit]        = useState("");
   const [addingUnit,     setAddingUnit]     = useState(false);
   const [togglingUnitId, setTogglingUnitId] = useState<number | null>(null);
@@ -524,13 +525,15 @@ export default function SyllabiPage() {
   // Load units + marks + prompt + config when syllabus selected
   useEffect(() => {
     if (!selectedSyl) {
-      setUnits([]); setAllowedMarks([]);
+      setUnits([]); setAllowedMarks([]); setContentCounts(null);
       setSyllabusPrompt(null); setPromptRules(""); setSyllabusConfig([]);
       return;
     }
     setLoadingUnits(true);
     fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
+    fetch(`${API}/academic/units/content-counts?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then(setContentCounts).catch(() => {});
     setLoadingMarks(true);
     fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setAllowedMarks).finally(() => setLoadingMarks(false));
@@ -724,6 +727,8 @@ export default function SyllabiPage() {
       if (selectedSyl) {
         const refreshed = await fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`).then((r) => r.json());
         setUnits(refreshed);
+        fetch(`${API}/academic/units/content-counts?syllabus_id=${selectedSyl.id}`)
+          .then((r) => r.json()).then(setContentCounts).catch(() => {});
       }
     } catch (e: any) { setError(e.message ?? "Upload failed"); }
     finally { setUploadingContent(false); e.target.value = ""; }
@@ -1007,6 +1012,22 @@ export default function SyllabiPage() {
             {/* Content Tree tab */}
             {rightTab === "content" && (
               <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-4 gap-3">
+                {/* Counts summary */}
+                {contentCounts && (
+                  <div className="flex items-center gap-3 flex-shrink-0">
+                    <span className="text-xs px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-300">
+                      <span className="text-white font-semibold">{contentCounts.units}</span> unit{contentCounts.units !== 1 ? "s" : ""}
+                    </span>
+                    <span className="text-gray-600">·</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-300">
+                      <span className="text-white font-semibold">{contentCounts.chapters}</span> chapter{contentCounts.chapters !== 1 ? "s" : ""}
+                    </span>
+                    <span className="text-gray-600">·</span>
+                    <span className="text-xs px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-gray-300">
+                      <span className="text-white font-semibold">{contentCounts.subtopics}</span> subtopic{contentCounts.subtopics !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+                )}
                 {/* Bulk upload */}
                 <div className="flex items-center justify-between flex-shrink-0">
                   <p className="text-xs text-gray-500">

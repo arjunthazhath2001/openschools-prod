@@ -271,6 +271,14 @@ export const academicController = {
     res.json(result);
   },
 
+  // ─── Content Counts ───────────────────────────────────────────────────────
+  async getContentCounts(req: Request, res: Response) {
+    const syllabus_id = Number(req.query["syllabus_id"]);
+    if (!syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
+    const data = await academicService.getContentCounts(syllabus_id);
+    res.json(data);
+  },
+
   // ─── Content Bulk Upload (Units + Chapters + Subtopics) ───────────────────
   async bulkUploadContent(req: Request, res: Response) {
     try {

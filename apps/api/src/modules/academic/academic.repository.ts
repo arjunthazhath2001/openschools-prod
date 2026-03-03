@@ -274,6 +274,16 @@ export const academicRepository = {
     await prisma.subtopic.updateMany({ where: { chapter_id }, data: { is_active } });
   },
 
+  // ─── Content Counts ──────────────────────────────────────────────────────
+  getContentCounts: async (syllabus_id: number) => {
+    const units = await prisma.unit.count({ where: { syllabus_id } });
+    const unitIds = await prisma.unit.findMany({ where: { syllabus_id }, select: { id: true } }).then((u) => u.map((x) => x.id));
+    const chapters = await prisma.chapter.count({ where: { unit_id: { in: unitIds } } });
+    const chapterIds = await prisma.chapter.findMany({ where: { unit_id: { in: unitIds } }, select: { id: true } }).then((c) => c.map((x) => x.id));
+    const subtopics = await prisma.subtopic.count({ where: { chapter_id: { in: chapterIds } } });
+    return { units, chapters, subtopics };
+  },
+
   // ─── Syllabus Prompts ────────────────────────────────────────────────────
   getSyllabusPrompts: (syllabus_id?: number) =>
     prisma.syllabusPrompt.findMany({

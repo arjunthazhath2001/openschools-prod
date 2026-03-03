@@ -47,6 +47,7 @@ router.patch("/syllabus-allowed-marks/:id",        academicController.updateAllo
 
 // ─── Units (also handles bulk content upload) ────────────────────────────────
 router.post("/units/bulk-upload",          upload.single("file"), academicController.bulkUploadContent);
+router.get("/units/content-counts",        academicController.getContentCounts);
 router.get("/units",                       academicController.getUnits);
 router.post("/units",                      academicController.createUnit);
 router.patch("/units/:id",                 academicController.updateUnit);
