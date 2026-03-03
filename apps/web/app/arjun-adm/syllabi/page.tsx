@@ -413,7 +413,7 @@ export default function SyllabiPage() {
   // Allowed marks
   const [allowedMarks,    setAllowedMarks]    = useState<AllowedMark[]>([]);
   const [loadingMarks,    setLoadingMarks]    = useState(false);
-  const [newMarkId,       setNewMarkId]       = useState("");
+  const [selectedMarkIds, setSelectedMarkIds] = useState<Set<number>>(new Set());
   const [addingAllowed,   setAddingAllowed]   = useState(false);
 
   // Syllabus prompt
@@ -698,14 +698,17 @@ export default function SyllabiPage() {
   }
 
   // ─── Allowed marks ────────────────────────────────────────────────────────
-  async function addAllowedMark(e: React.FormEvent) {
-    e.preventDefault(); if (!newMarkId || !selectedSyl) return;
+  async function addAllowedMarks(e: React.FormEvent) {
+    e.preventDefault(); if (selectedMarkIds.size === 0 || !selectedSyl) return;
     setAddingAllowed(true); setError(null);
     try {
-      const res = await fetch(`${API}/academic/syllabus-allowed-marks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: selectedSyl.id, mark_id: Number(newMarkId) }) });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
-      const created = await res.json();
-      setAllowedMarks((p) => [...p, created]); setNewMarkId("");
+      const added: AllowedMark[] = [];
+      for (const mark_id of Array.from(selectedMarkIds)) {
+        const res = await fetch(`${API}/academic/syllabus-allowed-marks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: selectedSyl.id, mark_id }) });
+        if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
+        added.push(await res.json());
+      }
+      setAllowedMarks((p) => [...p, ...added]); setSelectedMarkIds(new Set());
     } catch (e: any) { setError(e.message ?? "Failed"); }
     finally { setAddingAllowed(false); }
   }
@@ -1173,18 +1176,38 @@ export default function SyllabiPage() {
                   </ul>
                 )}
 
-                <form onSubmit={addAllowedMark} className="flex gap-2 flex-shrink-0">
-                  <select value={newMarkId} onChange={(e) => setNewMarkId(e.target.value)} className={`${selectCls} flex-1`}>
-                    <option value="">Select a mark</option>
-                    {masterMarks.filter((m) => m.is_active && !allowedMarks.some((am) => am.mark_id === m.id)).map((m) => (
-                      <option key={m.id} value={m.id}>{m.value} marks</option>
-                    ))}
-                  </select>
-                  <button type="submit" disabled={addingAllowed || !newMarkId}
-                    className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors flex-shrink-0">
-                    {addingAllowed ? "..." : "Add Mark"}
-                  </button>
-                </form>
+                {(() => {
+                  const available = masterMarks.filter((m) => m.is_active && !allowedMarks.some((am) => am.mark_id === m.id));
+                  if (available.length === 0) return null;
+                  return (
+                    <form onSubmit={addAllowedMarks} className="flex flex-col gap-2 flex-shrink-0 pt-1 border-t border-gray-800">
+                      <p className="text-xs text-gray-500">Add marks:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {available.map((m) => {
+                          const checked = selectedMarkIds.has(m.id);
+                          return (
+                            <label key={m.id}
+                              className={`flex items-center gap-1.5 px-2.5 py-1 rounded border cursor-pointer transition-colors text-xs select-none ${
+                                checked ? "border-blue-600 bg-blue-950/40 text-blue-300" : "border-gray-700 bg-gray-800/40 text-gray-400 hover:border-gray-600"
+                              }`}>
+                              <input type="checkbox" checked={checked} className="hidden"
+                                onChange={() => setSelectedMarkIds((prev) => {
+                                  const next = new Set(prev);
+                                  next.has(m.id) ? next.delete(m.id) : next.add(m.id);
+                                  return next;
+                                })} />
+                              {m.value}m
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <button type="submit" disabled={addingAllowed || selectedMarkIds.size === 0}
+                        className="self-start text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
+                        {addingAllowed ? "Adding..." : `Add ${selectedMarkIds.size > 0 ? selectedMarkIds.size : ""} Mark${selectedMarkIds.size !== 1 ? "s" : ""}`}
+                      </button>
+                    </form>
+                  );
+                })()}
               </div>
             )}
           </div>
