@@ -84,6 +84,9 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClose, isMobile }: Props & { isMobile: boolean }) {
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
+  const [allBoards,  setAllBoards]      = useState<{ id: number; name: string }[]>([]);
+  const [allGrades,  setAllGrades]      = useState<{ id: number; name: string }[]>([]);
+  const [allSubjects,setAllSubjects]    = useState<{ id: number; name: string }[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
   const [chapters, setChapters]         = useState<Option[]>([]);
   const [subtopics, setSubtopics]       = useState<Option[]>([]);
@@ -92,11 +95,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
   const [difficulties, setDifficulties] = useState<Option[]>([]);
 
   // ── Cascading UI state ──
-  const [instType,       setInstType]       = useState<InstitutionType>("");
-  const [boardId,        setBoardId]        = useState<number | null>(null);
-  const [stateId,        setStateId]        = useState<number | null>(null);
-  const [gradeId,        setGradeId]        = useState<number | null>(null);
-  const [syllabusId,     setSyllabusId]     = useState<number | null>(null);
+  const [instType,         setInstType]         = useState<InstitutionType>("");
+  const [boardId,          setBoardId]          = useState<number | null>(null);
+  const [stateId,          setStateId]          = useState<number | null>(null);
+  const [gradeId,          setGradeId]          = useState<number | null>(null);
+  const [syllabusId,       setSyllabusId]       = useState<number | null>(null);
+  const [selectedSubjectId,setSelectedSubjectId]= useState<string>("");
 
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
@@ -106,7 +110,22 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     Promise.all([
       fetch(`${API}/academic/syllabi`).then((r) => r.json()),
       fetch(`${API}/academic/difficulty-levels`).then((r) => r.json()),
-    ]).then(([s, d]) => { setAllSyllabi(s); setDifficulties(d); });
+      fetch(`${API}/academic/school/boards`).then((r) => r.json()),
+      fetch(`${API}/academic/grades/public`).then((r) => r.json()),
+      fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
+    ]).then(([s, d, b, g, sub]) => {
+      setAllSyllabi(s);
+      setDifficulties(d);
+      setAllBoards(b);
+      // Grades 6–12 only (filter by numeric value in name)
+      setAllGrades(
+        (g as { id: number; name: string }[]).filter((gr) => {
+          const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
+          return n >= 6 && n <= 12;
+        })
+      );
+      setAllSubjects(sub);
+    });
   }, []);
 
   // ── Load units when syllabus known ──
@@ -143,6 +162,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     const found = allSyllabi.find((s) => s.id === filters.syllabusId);
     if (!found) return;
     setSyllabusId(found.id);
+    setSelectedSubjectId(found.subject_id.toString());
     if (found.competitive_exam_id !== null) {
       setInstType("competitive");
       setBoardId(found.competitive_exam_id);
@@ -157,30 +177,27 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     }
   }, [allSyllabi, filters.syllabusId, instType]);
 
-  // ── Derived lists (client-side from syllabi) ──
+  // ── Derived lists ──
   const schoolSyllabi      = allSyllabi.filter((s) => s.board_id !== null);
   const collegeSyllabi     = allSyllabi.filter((s) => s.affiliated_university_id !== null);
   const competitiveSyllabi = allSyllabi.filter((s) => s.competitive_exam_id !== null);
 
-  // Boards for school
-  const boards = unique(
-    schoolSyllabi.filter((s) => s.board !== null),
-    (s) => s.board_id!,
-  ).map((s) => ({ value: s.board_id!.toString(), label: s.board!.name }));
+  // Boards — all active boards (independent of syllabi so every board is always visible)
+  const boards = allBoards.map((b) => ({ value: b.id.toString(), label: b.name }));
 
-  // Universities for college
+  // Universities for college (still derived from syllabi — college content is limited)
   const universities = unique(
     collegeSyllabi.filter((s) => s.affiliated_university !== null),
     (s) => s.affiliated_university_id!,
   ).map((s) => ({ value: s.affiliated_university_id!.toString(), label: s.affiliated_university!.name }));
 
-  // Competitive exams
+  // Competitive exams (still derived from syllabi)
   const competitiveExams = unique(
     competitiveSyllabi.filter((s) => s.competitive_exam !== null),
     (s) => s.competitive_exam_id!,
   ).map((s) => ({ value: s.competitive_exam_id!.toString(), label: s.competitive_exam!.name }));
 
-  // States — shown only for school boards that have state-differentiated syllabi
+  // States — only shown for boards that have state-differentiated syllabi in the DB
   const statesForBoard = boardId
     ? unique(
         schoolSyllabi.filter((s) => s.board_id === boardId && s.state !== null),
@@ -189,40 +206,31 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     : [];
   const isStateRequired = statesForBoard.length > 0;
 
-  // Grades (classes) — only for school, filtered by board + state
-  const gradesForBoard = boardId
-    ? unique(
-        schoolSyllabi.filter(
-          (s) =>
-            s.board_id === boardId &&
-            (!isStateRequired || s.state_id === stateId) &&
-            s.grade !== null,
-        ),
-        (s) => s.grade_id!,
-      ).map((s) => ({ value: s.grade_id!.toString(), label: s.grade!.name }))
+  // Grades — all grades 6–12 (independent of syllabi); only visible once board (+state) chosen
+  const gradesForBoard = (boardId && instType === "school" && (!isStateRequired || stateId !== null))
+    ? allGrades.map((g) => ({ value: g.id.toString(), label: g.name }))
     : [];
 
-  // Subjects — filtered by institution type + board/state/univ/exam + grade
+  // Subjects — all active subjects for school (independent of syllabi so every subject is visible)
+  // College / competitive still derived from syllabi.
   const subjectsForSelection = (() => {
-    let pool = allSyllabi;
     if (instType === "school") {
-      if (!boardId) return [];
-      pool = pool.filter((s) => s.board_id === boardId);
-      if (isStateRequired && stateId) pool = pool.filter((s) => s.state_id === stateId);
-      if (gradeId) pool = pool.filter((s) => s.grade_id === gradeId);
+      if (!boardId || !gradeId) return [];
+      return allSubjects.map((s) => ({ value: s.id.toString(), label: s.name }));
     } else if (instType === "college") {
-      if (!boardId) return []; // boardId holds universityId here
-      pool = pool.filter((s) => s.affiliated_university_id === boardId);
+      if (!boardId) return [];
+      return unique(
+        collegeSyllabi.filter((s) => s.affiliated_university_id === boardId),
+        (s) => s.subject_id,
+      ).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     } else if (instType === "competitive") {
-      if (!boardId) return []; // boardId holds examId here
-      pool = pool.filter((s) => s.competitive_exam_id === boardId);
-    } else {
-      return [];
+      if (!boardId) return [];
+      return unique(
+        competitiveSyllabi.filter((s) => s.competitive_exam_id === boardId),
+        (s) => s.subject_id,
+      ).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     }
-    return unique(pool, (s) => s.subject_id).map((s) => ({
-      value: s.subject_id.toString(),
-      label: s.subject.name,
-    }));
+    return [];
   })();
 
   // ── Filter set helper ──
@@ -235,6 +243,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
 
   // ── When subject is selected, find the matching syllabus ──
   function onSubjectSelect(subjectIdStr: string) {
+    setSelectedSubjectId(subjectIdStr);
     if (!subjectIdStr) {
       setSyllabusId(null);
       onChange({ ...filters, syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null });
@@ -259,13 +268,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     });
   }
 
-  // Derive current subject selection from syllabusId
-  const currentSyllabus  = allSyllabi.find((s) => s.id === syllabusId) ?? null;
-  const currentSubjectId = currentSyllabus?.subject_id.toString() ?? "";
+  // Current subject shown in the dropdown
+  const currentSubjectId = selectedSubjectId;
 
   // ── Reset ──
   function resetAll() {
-    setInstType(""); setBoardId(null); setStateId(null); setGradeId(null); setSyllabusId(null);
+    setInstType(""); setBoardId(null); setStateId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
     onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
 
@@ -354,7 +362,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
           ]}
           onChange={(v) => {
             setInstType(v as InstitutionType);
-            setBoardId(null); setGradeId(null); setSyllabusId(null);
+            setBoardId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
@@ -367,7 +375,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
           disabled={instType === ""}
           onChange={(v) => {
             const id = v ? Number(v) : null;
-            setBoardId(id); setStateId(null); setGradeId(null); setSyllabusId(null);
+            setBoardId(id); setStateId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
@@ -381,7 +389,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
             disabled={!boardId}
             onChange={(v) => {
               const id = v ? Number(v) : null;
-              setStateId(id); setGradeId(null); setSyllabusId(null);
+              setStateId(id); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
               onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
             }}
           />
@@ -395,7 +403,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
           disabled={instType !== "school" || !boardId || (isStateRequired && !stateId)}
           onChange={(v) => {
             const id = v ? Number(v) : null;
-            setGradeId(id); setSyllabusId(null);
+            setGradeId(id); setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
@@ -405,7 +413,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
           label="Subject"
           value={currentSubjectId}
           options={subjectsForSelection}
-          disabled={!boardId}
+          disabled={instType === "school" ? (!boardId || !gradeId) : !boardId}
           onChange={onSubjectSelect}
         />
 

@@ -34,7 +34,7 @@ export const academicRepository = {
   getPublicSchoolBoards: () =>
     prisma.board.findMany({
       where: { is_active: true },
-      select: { slug: true, name: true },
+      select: { id: true, slug: true, name: true },
       orderBy: { name: "asc" },
     }),
 
