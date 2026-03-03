@@ -58,8 +58,8 @@ function Hero() {
 
         {/* Sub-headline */}
         <p className="text-[17px] text-white/60 leading-relaxed max-w-xl">
-          From CBSE to JEE to university exams — practice curated questions,
-          track your leaderboard rank, and never miss a topic again.
+          Structured question bank for CBSE, ICSE, IB, IGCSE, State boards, JEE, NEET
+          and University students
         </p>
 
         {/* CTAs */}
