@@ -66,6 +66,7 @@ export default function PracticePage() {
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [isPaywalled, setIsPaywalled]   = useState(false);
   const [showUpgrade, setShowUpgrade]   = useState(false);
+  const [onlineCount, setOnlineCount]   = useState(() => 100 + Math.floor(Math.random() * 51)); // 100–150
 
   // Subscription state
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
@@ -162,6 +163,16 @@ export default function PracticePage() {
 
   const handleSaveFilters = useCallback((f: Filters) => {
     try { localStorage.setItem("openschools_saved_filters", JSON.stringify(f)); } catch { /* ignore */ }
+  }, []);
+
+  // Fluctuate online count every 2–4 s by ±1–3, clamped to 100–180.
+  useEffect(() => {
+    const tick = () => {
+      setOnlineCount((n) => Math.min(180, Math.max(100, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
+    };
+    const schedule = () => setTimeout(() => { tick(); id = schedule(); }, 2000 + Math.random() * 2000);
+    let id = schedule();
+    return () => clearTimeout(id);
   }, []);
 
   const current = questions[index] ?? null;
@@ -344,7 +355,7 @@ export default function PracticePage() {
               style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
             >
               <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              60 online
+              {onlineCount} online
             </div>
           </div>
 
