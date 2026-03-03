@@ -13,8 +13,6 @@ type Props = {
   disabled?:   boolean;
 };
 
-const SEARCH_THRESHOLD = 8;
-
 export default function Dropdown({ label, value, options, onChange, placeholder = "All", disabled = false }: Props) {
   const [isOpen,  setIsOpen]  = useState(false);
   const [search,  setSearch]  = useState("");
@@ -40,8 +38,7 @@ export default function Dropdown({ label, value, options, onChange, placeholder 
     if (!isOpen) setSearch("");
   }, [isOpen]);
 
-  const showSearch    = options.length > SEARCH_THRESHOLD;
-  const filtered      = showSearch && search.trim()
+  const filtered      = search.trim()
     ? options.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
     : options;
   const selectedLabel = options.find((o) => o.value === value)?.label || placeholder;
@@ -71,21 +68,19 @@ export default function Dropdown({ label, value, options, onChange, placeholder 
             className="absolute z-50 w-full mt-1 rounded-lg border border-[var(--card-border)] overflow-hidden"
             style={{ background: "var(--dropdown-bg)", backdropFilter: "blur(20px)" }}
           >
-            {showSearch && (
-              <div
-                className="flex items-center gap-1.5 px-2.5 py-2 border-b border-[var(--card-border)]"
-                onMouseDown={(e) => e.stopPropagation()}
-              >
-                <Search size={11} className="text-[var(--muted)] shrink-0" />
-                <input
-                  ref={searchRef}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search…"
-                  className="flex-1 bg-transparent outline-none text-xs text-[var(--foreground)] placeholder:text-[var(--muted)]"
-                />
-              </div>
-            )}
+            <div
+              className="flex items-center gap-1.5 px-2.5 py-2 border-b border-[var(--card-border)]"
+              onMouseDown={(e) => e.stopPropagation()}
+            >
+              <Search size={11} className="text-[var(--muted)] shrink-0" />
+              <input
+                ref={searchRef}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search…"
+                className="flex-1 bg-transparent outline-none text-xs text-[var(--foreground)] placeholder:text-[var(--muted)]"
+              />
+            </div>
             <ul className="py-0.5 max-h-44 overflow-y-auto">
               {!search.trim() && (
                 <li>
