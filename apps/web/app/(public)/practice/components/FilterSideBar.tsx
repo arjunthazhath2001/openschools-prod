@@ -85,6 +85,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [allBoards,  setAllBoards]      = useState<{ id: number; name: string }[]>([]);
+  const [allStates,  setAllStates]      = useState<{ id: number; name: string }[]>([]);
   const [allGrades,  setAllGrades]      = useState<{ id: number; name: string }[]>([]);
   const [allSubjects,setAllSubjects]    = useState<{ id: number; name: string }[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
@@ -111,12 +112,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
       fetch(`${API}/academic/syllabi`).then((r) => r.json()),
       fetch(`${API}/academic/difficulty-levels`).then((r) => r.json()),
       fetch(`${API}/academic/school/boards`).then((r) => r.json()),
+      fetch(`${API}/geography/public/states`).then((r) => r.json()),
       fetch(`${API}/academic/grades/public`).then((r) => r.json()),
       fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
-    ]).then(([s, d, b, g, sub]) => {
+    ]).then(([s, d, b, st, g, sub]) => {
       setAllSyllabi(s);
       setDifficulties(d);
       setAllBoards(b);
+      setAllStates(st);
       // Grades 6–12 only (filter by numeric value in name)
       setAllGrades(
         (g as { id: number; name: string }[]).filter((gr) => {
@@ -197,12 +200,24 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
     (s) => s.competitive_exam_id!,
   ).map((s) => ({ value: s.competitive_exam_id!.toString(), label: s.competitive_exam!.name }));
 
-  // States — only shown for boards that have state-differentiated syllabi in the DB
-  const statesForBoard = boardId
-    ? unique(
-        schoolSyllabi.filter((s) => s.board_id === boardId && s.state !== null),
-        (s) => s.state_id!,
-      ).map((s) => ({ value: s.state_id!.toString(), label: s.state!.name }))
+  // A board is "national" if it has at least one syllabus with state_id = null
+  // (e.g. CBSE, ICSE — curriculum is state-agnostic).
+  // Any board without such syllabi (state boards, or boards with no syllabi yet)
+  // needs a State selection so the user can identify which state board they mean.
+  const boardHasNationalSyllabi = boardId
+    ? schoolSyllabi.some((s) => s.board_id === boardId && s.state_id === null)
+    : false;
+
+  // For state boards: use all states from the geography API.
+  // For national boards: derive from existing syllabi (handles the rare case where
+  // a national board also has state-specific variants in the DB).
+  const statesForBoard = boardId && instType === "school"
+    ? boardHasNationalSyllabi
+      ? unique(
+          schoolSyllabi.filter((s) => s.board_id === boardId && s.state !== null),
+          (s) => s.state_id!,
+        ).map((s) => ({ value: s.state_id!.toString(), label: s.state!.name }))
+      : allStates.map((s) => ({ value: s.id.toString(), label: s.name }))
     : [];
   const isStateRequired = statesForBoard.length > 0;
 
