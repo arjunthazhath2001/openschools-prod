@@ -122,6 +122,33 @@ export const higherEducationController = {
 
   // ─── BULK UPLOAD ─────────────────────────────────────────────────────────
 
+  async bulkUploadUniversities(req: Request, res: Response) {
+    try {
+      const file = (req as any).file as { buffer: Buffer } | undefined;
+      if (!file) { res.status(400).json({ message: "No file uploaded" }); return; }
+
+      const workbook  = XLSX.read(file.buffer, { type: "buffer" });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) { res.status(400).json({ message: "Excel file is empty" }); return; }
+
+      const raw: any[] = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]!);
+      if (raw.length === 0) { res.status(400).json({ message: "Sheet has no rows" }); return; }
+
+      const rows = raw.map((row) => {
+        const n: Record<string, string> = {};
+        for (const key of Object.keys(row)) {
+          n[key.toLowerCase().trim()] = String(row[key] ?? "").trim();
+        }
+        return { university: n["university"] ?? "" };
+      });
+
+      const stats = await higherEducationService.bulkUploadUniversities(rows);
+      res.json({ message: "Bulk upload complete", stats });
+    } catch (err: any) {
+      res.status(500).json({ message: err?.message ?? "Bulk upload failed" });
+    }
+  },
+
   async bulkUpload(req: Request, res: Response) {
     try {
       const file = (req as any).file as { buffer: Buffer } | undefined;

@@ -67,6 +67,13 @@ export const higherEducationRepository = {
 
   // ─── BULK UPLOAD helpers ──────────────────────────────────────────────────
 
+  findOrCreateUniversity: async (name: string) => {
+    const existing = await prisma.affiliatedUniversity.findFirst({ where: { name } });
+    if (existing) return { record: existing, created: false };
+    const record = await prisma.affiliatedUniversity.create({ data: { name } });
+    return { record, created: true };
+  },
+
   findOrCreateProgram: async (name: string) => {
     const existing = await prisma.program.findFirst({ where: { name } });
     if (existing) return { record: existing, created: false };

@@ -64,6 +64,20 @@ export const higherEducationService = {
     return higherEducationRepository.updateSemester(id, data);
   },
 
+  // ─── BULK UPLOAD (universities) ───────────────────────────────────────────
+
+  async bulkUploadUniversities(rows: Array<{ university: string }>) {
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
+    for (const row of rows) {
+      const name = row.university?.trim();
+      if (!name) { stats.skippedRows++; continue; }
+      const { created } = await higherEducationRepository.findOrCreateUniversity(name);
+      if (created) stats.inserted++;
+      else stats.skipped++;
+    }
+    return stats;
+  },
+
   // ─── BULK UPLOAD (programs + specializations) ─────────────────────────────
 
   async bulkUpload(rows: Array<{ program: string; specialization: string }>) {

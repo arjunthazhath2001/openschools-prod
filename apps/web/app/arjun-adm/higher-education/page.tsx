@@ -13,6 +13,10 @@ interface BulkStats {
   skippedRows:     number;
 }
 
+interface UnivBulkStats {
+  inserted: number; skipped: number; skippedRows: number;
+}
+
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 const inputCls  = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
@@ -146,9 +150,13 @@ export default function HigherEducationPage() {
   const [addingProgram,      setAddingProgram]      = useState(false);
   const [addingSpec,         setAddingSpec]         = useState(false);
 
-  const fileInputRef                    = useRef<HTMLInputElement>(null);
-  const [uploading,    setUploading]    = useState(false);
-  const [uploadResult, setUploadResult] = useState<BulkStats | null>(null);
+  const fileInputRef                          = useRef<HTMLInputElement>(null);
+  const [uploading,       setUploading]       = useState(false);
+  const [uploadResult,    setUploadResult]    = useState<BulkStats | null>(null);
+
+  const univFileInputRef                          = useRef<HTMLInputElement>(null);
+  const [univUploading,    setUnivUploading]      = useState(false);
+  const [univUploadResult, setUnivUploadResult]   = useState<UnivBulkStats | null>(null);
 
   const [error, setError] = useState<string | null>(null);
 
@@ -304,6 +312,19 @@ export default function HigherEducationPage() {
     finally { setUploading(false); e.target.value = ""; }
   }
 
+  async function handleUnivBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setUnivUploading(true); setError(null); setUnivUploadResult(null);
+    try {
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${API}/higher-education/universities/bulk-upload`, { method: "POST", body: form });
+      if (!res.ok) { const body = await res.json().catch(() => ({})); throw new Error(body.message ?? `Server error: ${res.status}`); }
+      const data = await res.json(); setUnivUploadResult(data.stats);
+      fetch(`${API}/higher-education/universities`).then((r) => r.json()).then(setUniversities);
+    } catch (e: any) { setError(e.message ?? "Upload failed"); }
+    finally { setUnivUploading(false); e.target.value = ""; }
+  }
+
   const rowProps = {
     editingId, editValue, savingEdit, togglingId,
     onEditStart: (key: string, name: string) => { setEditingId(key); setEditValue(name); },
@@ -340,6 +361,27 @@ export default function HigherEducationPage() {
 
       {/* Universities & Semesters Tab */}
       {activeTab === "lookup" && (
+        <div className="flex flex-col gap-3 flex-1 min-h-0">
+
+          {/* University bulk upload bar */}
+          <div className="flex items-center gap-3 flex-shrink-0">
+            <p className="text-xs text-gray-600">Excel format: one column — <span className="text-gray-500 font-mono">university</span></p>
+            <div className="ml-auto flex items-center gap-3">
+              {univUploadResult && (
+                <span className="text-xs text-green-400">
+                  +{univUploadResult.inserted} universities added
+                  {univUploadResult.skipped > 0 && <span className="text-gray-600 ml-1">({univUploadResult.skipped} already existed)</span>}
+                  {univUploadResult.skippedRows > 0 && <span className="text-gray-600 ml-1">({univUploadResult.skippedRows} rows skipped)</span>}
+                </span>
+              )}
+              <input ref={univFileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleUnivBulkUpload} />
+              <button onClick={() => { setUnivUploadResult(null); univFileInputRef.current?.click(); }} disabled={univUploading}
+                className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
+                {univUploading ? "Uploading..." : "Upload Excel"}
+              </button>
+            </div>
+          </div>
+
         <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
           <Column title="Affiliated Universities" count={universities.length} loading={loadingLookup}
             footer={
@@ -364,6 +406,7 @@ export default function HigherEducationPage() {
             }>
             {semesters.map((x) => <Row key={x.id} type="semester" id={x.id} name={String(x.number)} isActive={x.is_active} {...rowProps} />)}
           </Column>
+        </div>
         </div>
       )}
 

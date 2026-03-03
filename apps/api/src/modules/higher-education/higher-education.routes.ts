@@ -25,6 +25,9 @@ router.get("/semesters",       higherEducationController.getAdminSemesters);
 router.post("/semesters",      higherEducationController.createSemester);
 router.patch("/semesters/:id", higherEducationController.updateSemester);
 
+// ADMIN – Bulk upload (universities)
+router.post("/universities/bulk-upload", upload.single("file"), higherEducationController.bulkUploadUniversities);
+
 // ADMIN – Bulk upload (programs + specializations)
 router.post("/bulk-upload", upload.single("file"), higherEducationController.bulkUpload);
 
