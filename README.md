@@ -124,7 +124,7 @@ We use **PostgreSQL** with **Prisma** as the ORM. The schema (`prisma/schema.pri
 
 | Table | Stores |
 |-------|--------|
-| `User` | Name, email, username, role (student/teacher/admin), spirit animal |
+| `User` | Name, email, username, role (student/teacher/admin), spirit animal, `free_questions_used`, `active_session_id` |
 | `StudentProfile` | Which school + grade + language the student belongs to |
 | `Syllabus` | A specific course: e.g. "CBSE Grade 10 Science (Tamil medium)" |
 | `Unit / Chapter / Subtopic` | The topic hierarchy within a syllabus |
@@ -133,13 +133,137 @@ We use **PostgreSQL** with **Prisma** as the ORM. The schema (`prisma/schema.pri
 | `Contest` | A timed competition with start/end times |
 | `ContestSubmission` | User's answers to each contest question |
 | `Purchase` | Razorpay payment records |
+| `Subscription` | Active subscription rows (`SINGLE` or `ALL` plan, expiry date) |
 | `BlogPost` | Blog articles (title, slug, content, published status) |
 | `QuestionLike / QuestionComment / QuestionReport` | Engagement and moderation |
 | `PracticeSession` | Tracks how long each user practices each day |
 
 **Geography hierarchy:** Country → State → District → School
 
-**Syllabus flexibility:** One table handles CBSE (grade-based), university courses (semester-based), and competitive exams (exam-based). Different foreign keys are populated depending on the type.
+**Syllabus flexibility:** One `Syllabus` table handles all institution types — school (grade-based), college (semester-based), and competitive exams (exam-based). Different foreign keys are populated depending on the type. See the [Curriculum Data Model](#curriculum-data-model) section for the full breakdown.
+
+---
+
+## Curriculum Data Model
+
+### The Syllabus row — central record
+
+Every `Syllabus` row is the **leaf node** of a curriculum tree. It uniquely identifies one course via a `container_slug` (e.g. `cbse-class-10-mathematics`) and holds all FK references that describe exactly what it is.
+
+```
+institution_id           — always set; see Institution Types below
+country_id               — always set
+state_id                 — school state boards only (null for CBSE/ICSE)
+board_id                 — school only
+grade_id                 — school only
+affiliated_university_id — college only
+program_id               — college only (B.E., MCA, ...)
+specialization_id        — college only (Computer Science, Civil, ...)
+semester_id              — college only
+competitive_exam_id      — competitive exam only
+exam_level_id            — competitive: Prelims / Mains / Foundation / ... (nullable)
+exam_paper_id            — competitive: Paper 1 / GS Paper 1 / CSAT / ... (nullable)
+subject_id               — always set
+supermemory_api_key      — per-syllabus AI key (set via Neon SQL editor, never in git)
+```
+
+---
+
+### Institution Types (`institutions` table)
+
+The `Institution` table stores the **type** of institution — it acts as a category picker in the filter chain.
+
+| `Institution.name` | Used for |
+|---|---|
+| UG | College — undergraduate programmes |
+| PG | College — postgraduate programmes |
+| *(others as needed)* | Extensible |
+
+> For School and Competitive Exam syllabi, `institution_id` still points to a row in this table (it is always required), but the meaningful filter key is `board_id` / `competitive_exam_id` respectively.
+
+---
+
+### School
+
+**Filter chain:** Board → State (optional) → Class → Subject
+
+| Table | Key |
+|---|---|
+| `boards` | `board_id` on Syllabus — CBSE, ICSE, Tamil Nadu State Board, … |
+| `states` | `state_id` — null for national boards (CBSE/ICSE/IB) |
+| `grades` | `grade_id` — Class 1–12; practice page shows only 6–12 |
+| `subjects` | `subject_id` — shared across all institution types |
+
+**State logic:** If a board has at least one syllabus with `state_id = null`, it is treated as a national board and the State dropdown is hidden. Otherwise all states are shown (state boards need state selection).
+
+---
+
+### College / Higher Education
+
+**Filter chain:** Affiliated University → Programme Type → Programme → Specialization → Semester → Subject
+
+| Table | FK on Syllabus | Examples |
+|---|---|---|
+| `affiliated_universities` | `affiliated_university_id` | Anna University, University of Madras |
+| `institutions` | `institution_id` | UG, PG (the "Programme Type" shown in UI) |
+| `programs` | `program_id` | B.E., B.Tech, M.E., MCA |
+| `specializations` | `specialization_id` | Computer Science, Mechanical, Civil *(linked to a program)* |
+| `semesters` | `semester_id` | Semester 1 – Semester 8 |
+| `subjects` | `subject_id` | Shared with school |
+
+Subjects for college are derived from existing `syllabi` rows — all 5 selectors must be chosen before the Subject dropdown is enabled.
+
+---
+
+### Competitive Exams
+
+**Filter chain:** Exam → Level (if applicable) → Paper (if applicable) → Subject
+
+| Table | FK on Syllabus | Examples |
+|---|---|---|
+| `competitive_exams` | `competitive_exam_id` | UPSC, JEE, NEET, GATE, CA, CLAT |
+| `exam_levels` | `exam_level_id` (nullable) | Prelims, Mains, Foundation, Intermediate, Final, Tier 1 |
+| `exam_papers` | `exam_paper_id` (nullable) | Paper 1, Paper 2, GS Paper 1, CSAT, Civil Engineering |
+| `subjects` | `subject_id` | Shared with school and college |
+
+**ExamLevel rules:**
+- Always linked to a `competitive_exam_id`
+- Represents the stage/round of an exam (Prelims, Mains, Foundation, etc.)
+- Nullable on Syllabus — simple exams (e.g. NEET) have no levels
+
+**ExamPaper rules:**
+- Always has a `competitive_exam_id`
+- Optionally has an `exam_level_id` — if null, the paper belongs directly to the exam (e.g. GATE papers)
+- Nullable on Syllabus — simple exams have no papers
+
+**Exam type examples:**
+
+| Exam | Levels? | Papers? | Filter path |
+|---|---|---|---|
+| UPSC | Yes (Prelims, Mains) | Yes (Paper 1, Paper 2, GS Paper 1, CSAT) | Exam → Level → Paper → Subject |
+| CA | Yes (Foundation, Inter, Final) | Yes (Paper 1, Paper 2, …) | Exam → Level → Paper → Subject |
+| GATE | No | Yes (Civil, Mechanical, CS, …) | Exam → Paper → Subject |
+| NEET | No | No | Exam → Subject |
+| JEE (simple) | No | No | Exam → Subject |
+
+**Filter sidebar behaviour:**
+- Level dropdown only appears if the selected exam has levels in `exam_levels`
+- Paper dropdown only appears if the selected exam/level has papers in `exam_papers`
+- Subject is disabled until all required selections are made
+
+---
+
+### Question topic hierarchy
+
+Within each Syllabus, questions are organised as:
+```
+Syllabus
+└── Unit
+    └── Chapter
+        └── Subtopic ← questions linked here
+```
+
+Questions are stored in the `questions` table with direct FKs to `syllabus_id`, `chapter_id`, and `subtopic_id`.
 
 ---
 
@@ -246,12 +370,31 @@ pnpm --filter @repo/database exec prisma migrate dev    # Create a new migration
 
 ### Subscription / Paywall
 
-- First 10 questions are **free** for all users
-- Beyond that, users subscribe via **Razorpay**:
-  - **SINGLE** plan: access to one syllabus only
-  - **ALL** plan: unlimited access to everything
-- Subscriptions expire after 30 days
-- Teachers purchase paper generation separately (priced per mark)
+**Guest users:** First 5 questions are free. On the 6th, an auth gate modal appears — they must sign up.
+
+**Signed-in users:** 20 lifetime free questions (`users.free_questions_used` counter, incremented on the backend by `POST /practice/questions/:id/record-view`). On the 21st, a paywall modal appears.
+
+**Paid plans (via Razorpay):**
+- **SINGLE** plan (₹199/year): access to one chosen syllabus only
+- **ALL** plan (₹499/year): unlimited access across all syllabi
+
+Subscriptions expire after 1 year (`expiry_date`). The `Subscription` table records each payment with `razorpay_order_id` and `razorpay_payment_id`.
+
+**Single-device enforcement:** Every `/auth/sync` call writes a new UUID to `users.active_session_id`. The frontend polls `GET /auth/session-check?user_id=X&session_id=Y` every 30 seconds. If the session no longer matches (user logged in on another device), the current session is signed out automatically.
+
+**Access control matrix:**
+
+| User state | Action | Result |
+|---|---|---|
+| Guest, ≤ 5 questions | Next question | Allowed |
+| Guest, > 5 questions | Next question | AuthGate modal (sign up) |
+| Signed in, `free_questions_used` < 20 | Next question | Allowed, counter incremented |
+| Signed in, `free_questions_used` ≥ 20, no subscription | Next question | Paywall modal |
+| Signed in, active `ALL` plan | Next question | Always allowed |
+| Signed in, active `SINGLE` plan for syllabus X | Next on syllabus X | Allowed |
+| Signed in, active `SINGLE` plan for syllabus X | Next on syllabus Y | Paywall modal |
+
+Teachers purchase exam paper generation separately (priced per mark via `PricingConfig`).
 
 ### Spirit Animals
 
@@ -285,14 +428,116 @@ The admin panel is only accessible to users with the `ADMIN` role. It controls t
 
 | Section | What You Can Do |
 |---------|----------------|
-| **Geography** | Add countries, states, districts (needed before adding schools) |
-| **Institutions** | Add schools and boards; supports bulk Excel upload |
-| **Academic Structure** | Build the full topic hierarchy for any syllabus |
+| **Geography** | Add countries, states, districts (needed before adding schools) — cascade activate/deactivate |
+| **Institutions** | Add schools and boards; bulk Excel upload for schools (`School`, `Board`, `District` columns) |
+| **Higher Education** | Add affiliated universities, programmes, specializations, semesters; each has Excel upload |
+| **Competitive Exams** | 3 tabs — **Exams** (Excel: `Exam`), **Levels** (Excel: `Exam`, `Level`), **Papers** (Excel: `Exam`, `Level` optional, `Paper`) |
+| **Academic Structure** | Build the full topic hierarchy for any syllabus (units, chapters, subtopics) |
 | **Documents** | Upload PDFs/DOCXs that Claude reads when generating questions |
-| **Question Generator** | Trigger AI generation; set number of questions per subtopic |
+| **Question Generator** | Trigger AI generation; set subtopic, mark, difficulty, question type |
 | **Questions** | Review, approve, or reject AI-generated questions |
 | **Blog** | Write and publish articles with SEO metadata |
-| **Syllabi** | Configure per-syllabus Supermemory keys and metadata |
+| **Syllabi** | View, activate/deactivate syllabi; per-syllabus Supermemory keys set via Neon SQL editor |
+
+---
+
+## API Routes Reference
+
+All routes are registered in `apps/api/src/routes/main.route.ts`. Base URL in production: `https://api.openschools.in` (or `http://localhost:5000` locally).
+
+### Competitive Exams — `/competitive-exams`
+```
+GET  /public                            — active exams { id, name }
+GET  /public/levels?exam_id=X           — active levels for exam
+GET  /public/papers?exam_id=X[&level_id=Y] — active papers (by level if given)
+
+GET  /                                  — admin: all exams
+POST /            { name }              — create exam
+PATCH /:id        { name?, is_active? } — update exam
+POST /bulk-upload  (file)               — Excel: Exam column
+
+GET  /levels                            — admin: all levels (with exam name)
+POST /levels      { competitive_exam_id, name }     — create level
+PATCH /levels/:id { name?, is_active? }             — update level
+POST /levels/bulk-upload  (file)                    — Excel: Exam, Level columns
+
+GET  /papers                            — admin: all papers (with exam + level names)
+POST /papers      { competitive_exam_id, name, exam_level_id? } — create paper
+PATCH /papers/:id { name?, is_active? }             — update paper
+POST /papers/bulk-upload  (file)                    — Excel: Exam, Level (opt), Paper columns
+```
+
+### Higher Education — `/higher-education`
+```
+GET  /public/universities               — active affiliated universities
+GET  /public/programs                   — active programs
+GET  /public/specializations?program_id=X — active specializations for program
+GET  /public/semesters                  — active semesters
+... admin CRUD + Excel upload for each entity
+```
+
+### Academic — `/academic`
+```
+GET  /syllabi                           — all syllabi (all relations included)
+GET  /school/boards                     — active boards
+GET  /grades/public                     — active grades
+GET  /subjects/public                   — active subjects
+GET  /units?syllabus_id=X
+GET  /chapters?unit_id=X
+GET  /subtopics?chapter_id=X
+GET  /syllabus-allowed-marks?syllabus_id=X
+GET  /difficulty-levels
+```
+
+### Auth — `/auth`
+```
+POST /sync                              — Clerk webhook → upserts User row, returns session_id
+GET  /session-check?user_id=X&session_id=Y — returns { valid: bool } for single-device check
+```
+
+### Practice — `/practice`
+```
+GET  /questions                         — paginated question feed with filters
+POST /questions/:questionId/record-view { user_id } — increment counter, check paywall
+```
+
+### Subscriptions — `/subscriptions`
+```
+GET  /status?user_id=X                  — { free_questions_used, has_active_subscription, plan_type, syllabus_id }
+GET  /user-syllabi?user_id=X            — syllabi enrolled by user (for plan picker modal)
+POST /order    { user_id, plan_type, syllabus_id? } — create Razorpay order (mocked)
+POST /verify   { user_id, razorpay_payment_id, razorpay_order_id, razorpay_signature, plan_type, syllabus_id? }
+```
+
+### Institutions — `/institutions`
+```
+GET  /public/institutions               — active institution types (UG, PG, ...)
+... admin CRUD for institutions, boards, grades, schools
+POST /schools/bulk-upload               — Excel: School, Board, District
+```
+
+### Geography — `/geography`
+```
+GET  /public/states                     — all active states
+GET  /public/states/:state_id/districts
+... admin CRUD + cascade activate/deactivate
+```
+
+---
+
+## Excel Upload Formats
+
+All endpoints accept `.xlsx`, `.xls`, or `.csv`. Column names are **case-insensitive** and trimmed.
+
+| Entity | Required columns | Optional columns | Notes |
+|---|---|---|---|
+| Competitive Exams | `Exam` | — | Creates exam if not found |
+| Exam Levels | `Exam`, `Level` | — | Creates exam if not found |
+| Exam Papers | `Exam`, `Paper` | `Level` | Creates exam and level if not found; Level links paper under a level |
+| Schools | `School`, `Board`, `District` | — | District must exist; board is auto-created |
+| Affiliated Universities | `University` | — | |
+| Programs | `Program` | — | |
+| Specializations | `Program`, `Specialization` | — | Creates program if not found |
 
 ---
 
@@ -320,4 +565,4 @@ The admin panel is only accessible to users with the `ADMIN` role. It controls t
 
 ---
 
-*Last updated: March 2026*
+*Last updated: 2026-03-04*
