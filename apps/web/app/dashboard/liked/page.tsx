@@ -244,12 +244,6 @@ export default function LikedPage() {
         {/* Page header */}
         <div className="mb-6 flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3">
-            <div
-              className="p-2.5 rounded-xl"
-              style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.20)" }}
-            >
-              <Heart size={18} className="text-blue-400" />
-            </div>
             <div>
               <h1 className="text-xl font-semibold text-[var(--foreground)]">Liked Questions</h1>
               <p className="text-[12px] text-[var(--muted)] mt-0.5">
