@@ -396,6 +396,7 @@ export default function SyllabiPage() {
   const [syllabi,        setSyllabi]        = useState<Syllabus[]>([]);
   const [loading,        setLoading]        = useState(true);
   const [filterInstId,   setFilterInstId]   = useState("");
+  const [searchQuery,    setSearchQuery]    = useState("");
   const [selectedSyl,   setSelectedSyl]    = useState<Syllabus | null>(null);
 
   // Right panel
@@ -431,6 +432,7 @@ export default function SyllabiPage() {
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
   const [uploadingSyllabi,  setUploadingSyllabi]  = useState(false);
   const [syllabusUploadResult, setSyllabusUploadResult] = useState<any | null>(null);
+  const [showExcelFormat,  setShowExcelFormat]  = useState(false);
 
   // Content bulk upload
   const bulkInputRef                         = useRef<HTMLInputElement>(null);
@@ -728,7 +730,16 @@ export default function SyllabiPage() {
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
-  const filteredSyllabi = syllabi;
+  const filteredSyllabi = searchQuery.trim()
+    ? syllabi.filter((s) => {
+        const q = searchQuery.toLowerCase();
+        return (
+          s.subject.name.toLowerCase().includes(q) ||
+          s.container_slug.toLowerCase().includes(q) ||
+          s.title.toLowerCase().includes(q)
+        );
+      })
+    : syllabi;
 
   return (
     <div className="flex flex-col h-full gap-4">
@@ -737,7 +748,9 @@ export default function SyllabiPage() {
       <div className="flex-shrink-0 flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Syllabi</h1>
-          <p className="text-sm text-gray-500 mt-1">{syllabi.length} syllab{syllabi.length === 1 ? "us" : "i"}</p>
+          <p className="text-sm text-gray-500 mt-1">
+            {filteredSyllabi.length}{searchQuery ? ` of ${syllabi.length}` : ""} syllab{syllabi.length === 1 ? "us" : "i"}
+          </p>
         </div>
         <div className="flex items-center gap-3">
           {syllabusUploadResult && (
@@ -748,6 +761,10 @@ export default function SyllabiPage() {
             </span>
           )}
           <input ref={syllabiInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleSyllabiUpload} />
+          <button onClick={() => setShowExcelFormat((p) => !p)}
+            className="text-xs px-2.5 py-1.5 bg-gray-900 hover:bg-gray-800 border border-gray-700 text-gray-400 hover:text-gray-200 rounded-md transition-colors">
+            {showExcelFormat ? "Hide format" : "Column format"}
+          </button>
           <button onClick={() => { setSyllabusUploadResult(null); syllabiInputRef.current?.click(); }} disabled={uploadingSyllabi}
             className="text-sm px-4 py-2 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-lg transition-colors">
             {uploadingSyllabi ? "Uploading..." : "Upload Excel"}
@@ -758,6 +775,39 @@ export default function SyllabiPage() {
           </button>
         </div>
       </div>
+
+      {/* Excel column format reference */}
+      {showExcelFormat && (
+        <div className="flex-shrink-0 bg-gray-900 border border-gray-800 rounded-lg p-4">
+          <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-3">Excel Column Format — exact case-sensitive column titles</p>
+          <div className="grid grid-cols-3 gap-6 text-xs">
+            <div>
+              <p className="text-gray-300 font-medium mb-2">School</p>
+              <p className="text-gray-400 mb-1">Required:</p>
+              <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>board<br/>grade<br/>subject</p>
+              <p className="text-gray-400 mt-2 mb-1">Optional:</p>
+              <p className="font-mono text-gray-500 leading-relaxed">state<br/>title<br/>meta_title<br/>meta_description</p>
+            </div>
+            <div>
+              <p className="text-gray-300 font-medium mb-2">College (UG / PG)</p>
+              <p className="text-gray-400 mb-1">Required:</p>
+              <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>affiliated_university<br/>program<br/>semester<br/>subject</p>
+              <p className="text-gray-400 mt-2 mb-1">Optional:</p>
+              <p className="font-mono text-gray-500 leading-relaxed">specialization<br/>title<br/>meta_title<br/>meta_description</p>
+            </div>
+            <div>
+              <p className="text-gray-300 font-medium mb-2">Competitive Exam</p>
+              <p className="text-gray-400 mb-1">Required:</p>
+              <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>competitive_exam<br/>subject</p>
+              <p className="text-gray-400 mt-2 mb-1">Optional:</p>
+              <p className="font-mono text-gray-500 leading-relaxed">title<br/>meta_title<br/>meta_description</p>
+            </div>
+          </div>
+          <p className="text-xs text-gray-600 mt-3 border-t border-gray-800 pt-2">
+            Content tree upload (in the detail panel) uses separate columns: <span className="font-mono">syllabus_id | unit | chapter | subtopic</span>
+          </p>
+        </div>
+      )}
 
       {error && (
         <div className="flex items-center justify-between px-4 py-3 bg-red-950 border border-red-800 text-red-400 text-sm rounded-lg flex-shrink-0">
@@ -898,11 +948,18 @@ export default function SyllabiPage() {
 
         {/* Left: Syllabi list */}
         <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden w-80 flex-shrink-0">
-          <div className="px-3 py-2.5 border-b border-gray-800 flex-shrink-0">
+          <div className="px-3 py-2.5 border-b border-gray-800 flex-shrink-0 space-y-2">
             <select value={filterInstId} onChange={(e) => setFilterInstId(e.target.value)} className={`${selectCls} w-full`}>
               <option value="">All institution types</option>
               {institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </select>
+            <input
+              type="text"
+              placeholder="Search by subject, slug, or title..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`${inputCls} w-full`}
+            />
           </div>
           <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
             {loading ? (
