@@ -77,19 +77,19 @@ function Pill({
   return (
     <button
       onClick={onClick}
-      className={`px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer ${
-        selected ? "text-white" : "text-gray-700 hover:border-blue-400"
-      }`}
+      className="px-3.5 py-1.5 rounded-full text-[12px] font-medium transition-all cursor-pointer"
       style={
         selected
           ? {
               background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
               border: "1px solid rgba(255,255,255,0.28)",
               boxShadow: "inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 5px rgba(0,0,0,0.15)",
+              color: "#ffffff",
             }
           : {
-              background: "#f3f4f6",
-              border: "1px solid #e5e7eb",
+              background: "var(--card-hover)",
+              border: "1px solid var(--card-border)",
+              color: "var(--foreground)",
             }
       }
     >
@@ -145,7 +145,7 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
       fetch(`${API}/institutions/public/boards`).then((r) => r.json()),
       fetch(`${API}/geography/public/states`).then((r) => r.json()),
     ]).then(([b, s]) => { setBoards(b); setStates(s); }).catch(() => {});
-  }, [showSuggest]);
+  }, [showSuggest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Load districts when state changes
   useEffect(() => {
@@ -176,34 +176,42 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
     finally { setSuggesting(false); }
   }
 
-  const inputStyle = { background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: "10px", padding: "8px 12px", fontSize: "13px", color: "#111827", width: "100%", outline: "none" };
-  const selectStyle = { ...inputStyle, cursor: "pointer" };
+  const fieldStyle: React.CSSProperties = {
+    background: "var(--code-bg)",
+    border: "1px solid var(--card-border)",
+    borderRadius: "10px",
+    padding: "8px 12px",
+    fontSize: "13px",
+    color: "var(--foreground)",
+    width: "100%",
+    outline: "none",
+  };
 
   if (showSuggest) {
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <button onClick={() => setShowSuggest(false)} className="text-gray-400 hover:text-gray-600 transition-colors cursor-pointer">
+          <button onClick={() => setShowSuggest(false)} className="text-[var(--muted)] hover:text-[var(--foreground)] transition-colors cursor-pointer">
             <ChevronRight size={16} className="rotate-180" />
           </button>
-          <p className="text-[13px] font-semibold text-gray-800">Add your {label}</p>
+          <p className="text-[13px] font-semibold text-[var(--foreground)]">Add your {label}</p>
         </div>
         <input
           value={suggestName}
           onChange={(e) => setSuggestName(e.target.value)}
           placeholder={`${labelCapitalized} name`}
-          style={inputStyle}
+          style={fieldStyle}
           autoFocus
         />
-        <select value={boardId} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : "")} style={selectStyle}>
+        <select value={boardId} onChange={(e) => setBoardId(e.target.value ? Number(e.target.value) : "")} style={{ ...fieldStyle, cursor: "pointer" }}>
           <option value="">Select board</option>
           {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
-        <select value={stateId} onChange={(e) => setStateId(e.target.value ? Number(e.target.value) : "")} style={selectStyle}>
+        <select value={stateId} onChange={(e) => setStateId(e.target.value ? Number(e.target.value) : "")} style={{ ...fieldStyle, cursor: "pointer" }}>
           <option value="">Select state</option>
           {states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <select value={districtId} onChange={(e) => setDistrictId(e.target.value ? Number(e.target.value) : "")} style={selectStyle} disabled={loadingDistricts || !stateId}>
+        <select value={districtId} onChange={(e) => setDistrictId(e.target.value ? Number(e.target.value) : "")} style={{ ...fieldStyle, cursor: "pointer" }} disabled={loadingDistricts || !stateId}>
           <option value="">{loadingDistricts ? "Loading…" : "Select district"}</option>
           {districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>
@@ -218,18 +226,14 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
     <div className="relative w-full">
       <div
         className="flex items-center gap-2 px-3 py-2.5 rounded-xl"
-        style={{
-          background:   "#f9fafb",
-          border:       "1px solid #e5e7eb",
-          boxShadow:    "inset 0 1px 3px rgba(0,0,0,0.06)",
-        }}
+        style={{ background: "var(--code-bg)", border: "1px solid var(--card-border)" }}
       >
-        <Search size={14} className="text-gray-400 shrink-0" />
+        <Search size={14} className="text-[var(--muted)] shrink-0" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Search your ${label}…`}
-          className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+          className="flex-1 bg-transparent outline-none text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted)]"
           autoFocus
         />
         {loading && (
@@ -244,20 +248,16 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             className="absolute z-50 mt-1.5 w-full rounded-xl overflow-hidden"
-            style={{
-              background:  "#ffffff",
-              border:      "1px solid #e5e7eb",
-              boxShadow:   "0 12px 32px rgba(0,0,0,0.12)",
-            }}
+            style={{ background: "var(--dropdown-bg)", border: "1px solid var(--card-border)", boxShadow: "0 12px 32px rgba(0,0,0,0.25)" }}
           >
             {results.map((s) => (
               <button
                 key={s.id}
                 onClick={() => { onSelect(s); setQuery(""); setResults([]); }}
-                className="w-full text-left px-3.5 py-2.5 hover:bg-gray-50 transition-colors cursor-pointer"
+                className="w-full text-left px-3.5 py-2.5 hover:bg-[var(--card-hover)] transition-colors cursor-pointer"
               >
-                <p className="text-[13px] font-medium text-gray-900">{s.name}</p>
-                <p className="text-[11px] text-gray-500">{s.board.name} · {s.district.name}</p>
+                <p className="text-[13px] font-medium text-[var(--foreground)]">{s.name}</p>
+                <p className="text-[11px] text-[var(--muted)]">{s.board.name} · {s.district.name}</p>
               </button>
             ))}
           </motion.div>
@@ -268,14 +268,14 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
         <button
           onClick={() => setShowSuggest(true)}
           className="mt-2 w-full flex items-center gap-3 px-4 py-3 rounded-xl cursor-pointer transition-all text-left"
-          style={{ background: "#f0f7ff", border: "1.5px dashed #93c5fd" }}
+          style={{ background: "rgba(59,130,246,0.1)", border: "1.5px dashed rgba(59,130,246,0.4)" }}
         >
-          <div className="w-7 h-7 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
-            <Plus size={14} className="text-blue-600" />
+          <div className="w-7 h-7 rounded-lg bg-blue-500/20 flex items-center justify-center shrink-0">
+            <Plus size={14} className="text-blue-400" />
           </div>
           <div>
-            <p className="text-[13px] font-semibold text-gray-800">Can&apos;t find your {label}?</p>
-            <p className="text-[11px] text-gray-500 mt-0.5">Add it and we&apos;ll review it shortly</p>
+            <p className="text-[13px] font-semibold text-[var(--foreground)]">Can&apos;t find your {label}?</p>
+            <p className="text-[11px] text-[var(--muted)] mt-0.5">Add it and we&apos;ll review it shortly</p>
           </div>
         </button>
       )}
@@ -302,17 +302,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   // ── Teacher state ──
   const [teacherSchools, setTeacherSchools] = useState<School[]>([]);
-
-  // Grades per school: Map<schoolId, Set<gradeId>>
   const [teacherSchoolGrades, setTeacherSchoolGrades] = useState<Map<number, Set<number>>>(new Map());
-
-  // Subjects per (school, grade): Map<"schoolId_gradeId", Set<subjectId>>
   const [teacherSchoolGradeSubjects, setTeacherSchoolGradeSubjects] = useState<Map<string, Set<number>>>(new Map());
-
-  // Which school we're selecting grades for (teacher-grades step)
   const [teacherGradeSchoolIndex, setTeacherGradeSchoolIndex] = useState(0);
-
-  // Which grade (within current school) we're selecting subjects for (teacher-subjects step)
   const [teacherSubjectGradeIndex, setTeacherSubjectGradeIndex] = useState(0);
 
   useEffect(() => {
@@ -358,7 +350,6 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
         body.grade_id    = studentGradeId;
         body.subject_ids = [...studentSubjectIds];
       } else {
-        // Flatten to [{school_id, grade_id, subject_ids}] for each (school, grade) pair
         body.school_grade_subjects = teacherSchools.flatMap((s) => {
           const schoolGrades = Array.from(teacherSchoolGrades.get(s.id) ?? new Set<number>());
           return schoolGrades.map((gradeId) => ({
@@ -385,10 +376,10 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     return (
       <div className="flex flex-col gap-8">
         <div>
-          <h2 className="text-[18px] font-bold text-gray-900 leading-snug mb-3 text-center">
+          <h2 className="text-[18px] font-bold text-[var(--foreground)] leading-snug mb-3 text-center">
             Your school might be on the leaderboard!
           </h2>
-          <p className="text-[13px] text-gray-500 leading-relaxed text-center">
+          <p className="text-[13px] text-[var(--muted)] leading-relaxed text-center">
             Students from your school could already be practising here. Set up your profile to see where you stand.
           </p>
         </div>
@@ -402,7 +393,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   function renderRole() {
     return (
       <div className="flex flex-col gap-8">
-        <h2 className="text-[17px] font-bold text-gray-900 text-center">I am a…</h2>
+        <h2 className="text-[17px] font-bold text-[var(--foreground)] text-center">I am a…</h2>
         <div className="flex gap-3 w-full">
           {(["STUDENT", "TEACHER"] as const).map((r) => (
             <button
@@ -418,9 +409,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
                       color:      "#ffffff",
                     }
                   : {
-                      background: "#f3f4f6",
-                      border:     "1px solid #e5e7eb",
-                      color:      "#374151",
+                      background: "var(--card-hover)",
+                      border:     "1px solid var(--card-border)",
+                      color:      "var(--foreground)",
                     }
               }
             >
@@ -481,7 +472,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
     return (
       <div className="flex flex-col gap-6">
-        <h2 className="text-[17px] font-bold text-gray-900 text-center">Where are you studying?</h2>
+        <h2 className="text-[17px] font-bold text-[var(--foreground)] text-center">Where are you studying?</h2>
         <div className="flex gap-2.5 w-full">
           {options.map((o) => (
             <button
@@ -497,9 +488,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
                       color:      "#ffffff",
                     }
                   : {
-                      background: "#f3f4f6",
-                      border:     "1px solid #e5e7eb",
-                      color:      "#374151",
+                      background: "var(--card-hover)",
+                      border:     "1px solid var(--card-border)",
+                      color:      "var(--foreground)",
                     }
               }
             >
@@ -507,7 +498,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
               <span className="text-[12px] font-semibold">{o.label}</span>
               <span
                 className="text-[10px] leading-tight text-center"
-                style={{ color: institutionType === o.value ? "rgba(255,255,255,0.75)" : "#9ca3af" }}
+                style={{ color: institutionType === o.value ? "rgba(255,255,255,0.75)" : "var(--muted)" }}
               >
                 {o.sub}
               </span>
@@ -532,18 +523,18 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[17px] font-bold text-gray-900 text-center">{heading}</h2>
+        <h2 className="text-[17px] font-bold text-[var(--foreground)] text-center">{heading}</h2>
         <SchoolSearch label={label} onSelect={(s) => { setStudentSchool(s); setStudentGradeId(null); }} />
         {studentSchool && (
           <div
             className="flex items-center justify-between px-3.5 py-2.5 rounded-xl"
-            style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}
+            style={{ background: "var(--code-bg)", border: "1px solid var(--card-border)" }}
           >
             <div>
-              <p className="text-[13px] font-medium text-gray-900">{studentSchool.name}</p>
-              <p className="text-[11px] text-gray-500">{studentSchool.board.name} · {studentSchool.district.name}</p>
+              <p className="text-[13px] font-medium text-[var(--foreground)]">{studentSchool.name}</p>
+              <p className="text-[11px] text-[var(--muted)]">{studentSchool.board.name} · {studentSchool.district.name}</p>
             </div>
-            <button onClick={() => setStudentSchool(null)} className="text-gray-400 hover:text-red-400 transition-colors cursor-pointer">
+            <button onClick={() => setStudentSchool(null)} className="text-[var(--muted)] hover:text-red-400 transition-colors cursor-pointer">
               <X size={14} />
             </button>
           </div>
@@ -558,7 +549,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   function renderStudentGrade() {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[17px] font-bold text-gray-900 text-center">What grade are you in?</h2>
+        <h2 className="text-[17px] font-bold text-[var(--foreground)] text-center">What grade are you in?</h2>
         <div className="flex flex-wrap gap-2 justify-center">
           {grades.map((g) => (
             <Pill key={g.id} label={g.name} selected={studentGradeId === g.id} onClick={() => setStudentGradeId(g.id)} />
@@ -576,8 +567,8 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     return (
       <div className="flex flex-col gap-3">
         <div>
-          <h2 className="text-[17px] font-bold text-gray-900">What subjects are you studying?</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5">Pick all that apply</p>
+          <h2 className="text-[17px] font-bold text-[var(--foreground)]">What subjects are you studying?</h2>
+          <p className="text-[12px] text-[var(--muted)] mt-0.5">Pick all that apply</p>
         </div>
         {subjects.length === 0 ? (
           <div className="flex items-center justify-center py-6">
@@ -585,29 +576,29 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
-              <Search size={13} className="text-gray-400 shrink-0" />
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "var(--code-bg)", border: "1px solid var(--card-border)" }}>
+              <Search size={13} className="text-[var(--muted)] shrink-0" />
               <input
                 value={subjectSearch}
                 onChange={(e) => setSubjectSearch(e.target.value)}
                 placeholder="Search subjects…"
-                className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+                className="flex-1 bg-transparent outline-none text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted)]"
               />
               {subjectSearch && (
-                <button onClick={() => setSubjectSearch("")} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                <button onClick={() => setSubjectSearch("")} className="text-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer">
                   <X size={12} />
                 </button>
               )}
             </div>
             <div className="flex flex-wrap gap-2 max-h-44 overflow-y-auto pr-1">
               {filtered.length === 0 ? (
-                <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
+                <p className="text-[12px] text-[var(--muted)] py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
               ) : filtered.map((s) => (
                 <Pill key={s.id} label={s.name} selected={studentSubjectIds.has(s.id)} onClick={() => toggleStudentSubject(s.id)} />
               ))}
             </div>
             {studentSubjectIds.size > 0 && (
-              <p className="text-[11px] text-blue-500">{studentSubjectIds.size} subject{studentSubjectIds.size !== 1 ? "s" : ""} selected</p>
+              <p className="text-[11px] text-blue-400">{studentSubjectIds.size} subject{studentSubjectIds.size !== 1 ? "s" : ""} selected</p>
             )}
           </>
         )}
@@ -622,8 +613,8 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[17px] font-bold text-gray-900">Add your school(s)</h2>
-          <p className="text-[12px] text-gray-500 mt-0.5">You can add multiple schools</p>
+          <h2 className="text-[17px] font-bold text-[var(--foreground)]">Add your school(s)</h2>
+          <p className="text-[12px] text-[var(--muted)] mt-0.5">You can add multiple schools</p>
         </div>
         <SchoolSearch onSelect={(s) => setTeacherSchools((prev) => prev.find((p) => p.id === s.id) ? prev : [...prev, s])} />
         {teacherSchools.length > 0 && (
@@ -632,13 +623,13 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
               <div
                 key={s.id}
                 className="flex items-center justify-between px-3.5 py-2 rounded-xl"
-                style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}
+                style={{ background: "var(--code-bg)", border: "1px solid var(--card-border)" }}
               >
                 <div>
-                  <p className="text-[13px] font-medium text-gray-900">{s.name}</p>
-                  <p className="text-[11px] text-gray-500">{s.board.name} · {s.district.name}</p>
+                  <p className="text-[13px] font-medium text-[var(--foreground)]">{s.name}</p>
+                  <p className="text-[11px] text-[var(--muted)]">{s.board.name} · {s.district.name}</p>
                 </div>
-                <button onClick={() => setTeacherSchools((prev) => prev.filter((p) => p.id !== s.id))} className="text-gray-400 hover:text-red-400 transition-colors cursor-pointer">
+                <button onClick={() => setTeacherSchools((prev) => prev.filter((p) => p.id !== s.id))} className="text-[var(--muted)] hover:text-red-400 transition-colors cursor-pointer">
                   <X size={14} />
                 </button>
               </div>
@@ -658,14 +649,14 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   function renderTeacherGrades() {
     const school         = teacherSchools[teacherGradeSchoolIndex];
-    const selectedGrades = teacherSchoolGrades.get(school.id) ?? new Set<number>();
+    const selectedGrades = teacherSchoolGrades.get(school?.id ?? 0) ?? new Set<number>();
 
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[17px] font-bold text-gray-900">Which classes do you teach at</h2>
-          <p className="text-[15px] font-semibold text-blue-600 mt-0.5 truncate">{school.name}?</p>
-          <p className="text-[11px] text-gray-500 mt-1">
+          <h2 className="text-[17px] font-bold text-[var(--foreground)]">Which classes do you teach at</h2>
+          <p className="text-[15px] font-semibold text-blue-400 mt-0.5 truncate">{school?.name}?</p>
+          <p className="text-[11px] text-[var(--muted)] mt-1">
             School {teacherGradeSchoolIndex + 1} of {teacherSchools.length} · pick all that apply
           </p>
         </div>
@@ -676,7 +667,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
         ) : (
           <div className="flex flex-wrap gap-2 justify-center">
             {grades.map((g) => (
-              <Pill key={g.id} label={g.name} selected={selectedGrades.has(g.id)} onClick={() => toggleTeacherGrade(school.id, g.id)} />
+              <Pill key={g.id} label={g.name} selected={selectedGrades.has(g.id)} onClick={() => toggleTeacherGrade(school?.id ?? 0, g.id)} />
             ))}
           </div>
         )}
@@ -693,10 +684,10 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   function renderTeacherSubjects() {
     const school       = teacherSchools[teacherGradeSchoolIndex];
-    const schoolGrades = Array.from(teacherSchoolGrades.get(school.id) ?? new Set<number>());
+    const schoolGrades = Array.from(teacherSchoolGrades.get(school?.id ?? 0) ?? new Set<number>());
     const gradeId      = schoolGrades[teacherSubjectGradeIndex];
     const grade        = grades.find((g) => g.id === gradeId);
-    const key          = `${school.id}_${gradeId}`;
+    const key          = `${school?.id}_${gradeId}`;
     const selectedSubs = teacherSchoolGradeSubjects.get(key) ?? new Set<number>();
 
     const isLastGrade  = teacherSubjectGradeIndex === schoolGrades.length - 1;
@@ -717,11 +708,11 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[17px] font-bold text-gray-900">
-            What do you teach in <span className="text-blue-600">{grade?.name}</span> at
+          <h2 className="text-[17px] font-bold text-[var(--foreground)]">
+            What do you teach in <span className="text-blue-400">{grade?.name}</span> at
           </h2>
-          <p className="text-[15px] font-semibold text-blue-600 mt-0.5 truncate">{school.name}?</p>
-          <p className="text-[11px] text-gray-500 mt-1">Pick all that apply</p>
+          <p className="text-[15px] font-semibold text-blue-400 mt-0.5 truncate">{school?.name}?</p>
+          <p className="text-[11px] text-[var(--muted)] mt-1">Pick all that apply</p>
         </div>
         {subjects.length === 0 ? (
           <div className="flex items-center justify-center py-6">
@@ -731,29 +722,29 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
           const filtered = subjects.filter((s) => s.name.toLowerCase().includes(subjectSearch.toLowerCase()));
           return (
             <>
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "#f9fafb", border: "1px solid #e5e7eb" }}>
-                <Search size={13} className="text-gray-400 shrink-0" />
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "var(--code-bg)", border: "1px solid var(--card-border)" }}>
+                <Search size={13} className="text-[var(--muted)] shrink-0" />
                 <input
                   value={subjectSearch}
                   onChange={(e) => setSubjectSearch(e.target.value)}
                   placeholder="Search subjects…"
-                  className="flex-1 bg-transparent outline-none text-[13px] text-gray-900 placeholder:text-gray-400"
+                  className="flex-1 bg-transparent outline-none text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted)]"
                 />
                 {subjectSearch && (
-                  <button onClick={() => setSubjectSearch("")} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                  <button onClick={() => setSubjectSearch("")} className="text-[var(--muted)] hover:text-[var(--foreground)] cursor-pointer">
                     <X size={12} />
                   </button>
                 )}
               </div>
               <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1">
                 {filtered.length === 0 ? (
-                  <p className="text-[12px] text-gray-400 py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
+                  <p className="text-[12px] text-[var(--muted)] py-3 w-full text-center">No subjects match &quot;{subjectSearch}&quot;</p>
                 ) : filtered.map((s) => (
-                  <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => toggleTeacherGradeSubject(school.id, gradeId, s.id)} />
+                  <Pill key={s.id} label={s.name} selected={selectedSubs.has(s.id)} onClick={() => gradeId !== undefined && toggleTeacherGradeSubject(school?.id ?? 0, gradeId, s.id)} />
                 ))}
               </div>
               {selectedSubs.size > 0 && (
-                <p className="text-[11px] text-blue-500">{selectedSubs.size} subject{selectedSubs.size !== 1 ? "s" : ""} selected</p>
+                <p className="text-[11px] text-blue-400">{selectedSubs.size} subject{selectedSubs.size !== 1 ? "s" : ""} selected</p>
               )}
             </>
           );
@@ -794,10 +785,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
     if (step === "teacher-schools")  { setStep("role"); return; }
     if (step === "teacher-grades") {
       if (teacherGradeSchoolIndex > 0) {
-        // Go back to the last subject step of the previous school
         const prevSchoolIdx   = teacherGradeSchoolIndex - 1;
         const prevSchool      = teacherSchools[prevSchoolIdx];
-        const prevGradeCount  = (teacherSchoolGrades.get(prevSchool.id) ?? new Set()).size;
+        const prevGradeCount  = (teacherSchoolGrades.get(prevSchool?.id ?? 0) ?? new Set()).size;
         setTeacherGradeSchoolIndex(prevSchoolIdx);
         setTeacherSubjectGradeIndex(Math.max(0, prevGradeCount - 1));
         setStep("teacher-subjects");
@@ -824,7 +814,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   const teacherSteps: Step[] = ["teaser", "role", "teacher-schools", "teacher-grades", "teacher-subjects"];
   const dotSteps = role === "TEACHER" ? teacherSteps : studentSteps;
 
-  // ── Motion key (unique per animated step) ──
+  // ── Motion key ──
 
   function motionKey() {
     if (step === "teacher-grades")   return `teacher-grades-${teacherGradeSchoolIndex}`;
@@ -846,16 +836,16 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
           transition={{ duration: 0.16, ease: "easeOut" }}
           className="relative w-full max-w-sm mx-4 rounded-3xl p-6"
           style={{
-            background: "#ffffff",
-            border:     "1px solid #e5e7eb",
-            boxShadow:  "0 24px 60px rgba(0,0,0,0.25)",
+            background: "var(--dropdown-bg)",
+            border:     "1px solid var(--card-border)",
+            boxShadow:  "0 24px 60px rgba(0,0,0,0.35)",
           }}
         >
           {/* Back button */}
           {canGoBack() && (
             <button
               onClick={goBack}
-              className="absolute top-4 left-4 text-gray-400 hover:text-gray-700 transition-colors cursor-pointer"
+              className="absolute top-4 left-4 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
             >
               <ChevronRight size={18} className="rotate-180" />
             </button>
@@ -870,7 +860,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
                 style={{
                   width:      step === s ? "16px" : "6px",
                   height:     "6px",
-                  background: step === s ? "#3B82F6" : "#d1d5db",
+                  background: step === s ? "#3B82F6" : "var(--card-border)",
                 }}
               />
             ))}
