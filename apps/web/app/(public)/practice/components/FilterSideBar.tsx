@@ -27,6 +27,8 @@ type Syllabus = {
   specialization_id:       number | null;
   semester_id:             number | null;
   competitive_exam_id:     number | null;
+  exam_level_id:           number | null;
+  exam_paper_id:           number | null;
   subject_id:              number;
   subject:                 { name: string };
   board:                   { name: string } | null;
@@ -37,6 +39,8 @@ type Syllabus = {
   specialization:          { name: string } | null;
   semester:                { number: number } | null;
   competitive_exam:        { name: string } | null;
+  exam_level:              { name: string } | null;
+  exam_paper:              { name: string } | null;
 };
 
 type AllowedMark = { id: number; mark: { id: number; value: number } };
@@ -119,6 +123,11 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [collegeProgramId,   setCollegeProgramId]   = useState<number | null>(null);
   const [collegeSpecId,      setCollegeSpecId]      = useState<number | null>(null);
   const [collegeSemesterId,  setCollegeSemesterId]  = useState<number | null>(null);
+  // Competitive-specific cascade
+  const [competitiveExamLevels, setCompetitiveExamLevels] = useState<{ id: number; name: string }[]>([]);
+  const [competitiveExamPapers, setCompetitiveExamPapers] = useState<{ id: number; name: string }[]>([]);
+  const [competitiveLevelId,    setCompetitiveLevelId]    = useState<number | null>(null);
+  const [competitivePaperId,    setCompetitivePaperId]    = useState<number | null>(null);
   const [syllabusId,         setSyllabusId]         = useState<number | null>(null);
   const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
 
@@ -167,6 +176,22 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       .then((r) => r.json()).then(setCollegeSpecs);
   }, [collegeProgramId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Load exam levels when competitive exam chosen ──
+  useEffect(() => {
+    if (instType !== "competitive" || !boardId) { setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); return; }
+    fetch(`${API}/competitive-exams/public/levels?exam_id=${boardId}`)
+      .then((r) => r.json()).then(setCompetitiveExamLevels).catch(() => setCompetitiveExamLevels([]));
+  }, [boardId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load exam papers when competitive exam or level chosen ──
+  useEffect(() => {
+    if (instType !== "competitive" || !boardId) { setCompetitiveExamPapers([]); return; }
+    const url = competitiveLevelId
+      ? `${API}/competitive-exams/public/papers?exam_id=${boardId}&level_id=${competitiveLevelId}`
+      : `${API}/competitive-exams/public/papers?exam_id=${boardId}`;
+    fetch(url).then((r) => r.json()).then(setCompetitiveExamPapers).catch(() => setCompetitiveExamPapers([]));
+  }, [boardId, competitiveLevelId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Load units when syllabus known ──
   useEffect(() => {
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
@@ -205,6 +230,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (found.competitive_exam_id !== null) {
       setInstType("competitive");
       setBoardId(found.competitive_exam_id);
+      setCompetitiveLevelId(found.exam_level_id ?? null);
+      setCompetitivePaperId(found.exam_paper_id ?? null);
     } else if (found.affiliated_university_id !== null) {
       setInstType("college");
       setBoardId(found.affiliated_university_id);
@@ -280,10 +307,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       ).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     } else if (instType === "competitive") {
       if (!boardId) return [];
-      return unique(
-        competitiveSyllabi.filter((s) => s.competitive_exam_id === boardId),
-        (s) => s.subject_id,
-      ).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
+      if (competitiveExamLevels.length > 0 && !competitiveLevelId) return [];
+      if (competitiveExamPapers.length > 0 && !competitivePaperId) return [];
+      let filtered = competitiveSyllabi.filter((s) => s.competitive_exam_id === boardId);
+      if (competitiveLevelId) filtered = filtered.filter((s) => s.exam_level_id === competitiveLevelId);
+      if (competitivePaperId) filtered = filtered.filter((s) => s.exam_paper_id === competitivePaperId);
+      return unique(filtered, (s) => s.subject_id).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     }
     return [];
   })();
@@ -308,7 +337,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     let candidates = allSyllabi.filter((s) => s.subject_id === subjectId);
     if (instType === "school")       candidates = candidates.filter((s) => s.board_id === boardId && (!isStateRequired || !stateId || s.state_id === stateId) && (!gradeId || s.grade_id === gradeId));
     if (instType === "college")      candidates = candidates.filter((s) => s.affiliated_university_id === boardId && s.institution_id === collegeInstTypeId && s.program_id === collegeProgramId && s.specialization_id === collegeSpecId && s.semester_id === collegeSemesterId);
-    if (instType === "competitive")  candidates = candidates.filter((s) => s.competitive_exam_id === boardId);
+    if (instType === "competitive")  candidates = candidates.filter((s) => s.competitive_exam_id === boardId && (!competitiveLevelId || s.exam_level_id === competitiveLevelId) && (!competitivePaperId || s.exam_paper_id === competitivePaperId));
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
     onChange({
@@ -330,6 +359,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   function resetAll() {
     setInstType(""); setBoardId(null); setStateId(null); setGradeId(null);
     setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+    setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); setCompetitiveLevelId(null); setCompetitivePaperId(null);
     setSyllabusId(null); setSelectedSubjectId("");
     onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
@@ -429,6 +459,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             setInstType(v as InstitutionType);
             setBoardId(null); setGradeId(null);
             setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+            setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); setCompetitiveLevelId(null); setCompetitivePaperId(null);
             setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
@@ -444,10 +475,41 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             const id = v ? Number(v) : null;
             setBoardId(id); setStateId(null); setGradeId(null);
             setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+            setCompetitiveLevelId(null); setCompetitivePaperId(null);
             setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
+
+        {/* Competitive cascade: Level → Paper */}
+        {instType === "competitive" && competitiveExamLevels.length > 0 && (
+          <Dropdown
+            label="Level"
+            value={competitiveLevelId?.toString() ?? ""}
+            options={competitiveExamLevels.map((l) => ({ value: l.id.toString(), label: l.name }))}
+            disabled={!boardId}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCompetitiveLevelId(id); setCompetitivePaperId(null);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+        )}
+        {instType === "competitive" && competitiveExamPapers.length > 0 && (
+          <Dropdown
+            label="Paper"
+            value={competitivePaperId?.toString() ?? ""}
+            options={competitiveExamPapers.map((p) => ({ value: p.id.toString(), label: p.name }))}
+            disabled={!boardId || (competitiveExamLevels.length > 0 && !competitiveLevelId)}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCompetitivePaperId(id);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+        )}
 
         {/* College cascade: Programme Type → Programme → Specialization → Semester */}
         {instType === "college" && (<>
@@ -539,6 +601,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           disabled={
             instType === "school"      ? (!boardId || !gradeId) :
             instType === "college"     ? (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) :
+            instType === "competitive" ? (!boardId || (competitiveExamLevels.length > 0 && !competitiveLevelId) || (competitiveExamPapers.length > 0 && !competitivePaperId)) :
             !boardId
           }
           onChange={onSubjectSelect}

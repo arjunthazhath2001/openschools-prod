@@ -148,6 +148,8 @@ export const academicRepository = {
         specialization:        { select: { name: true } },
         semester:              { select: { number: true } },
         competitive_exam:      { select: { name: true } },
+        exam_level:            { select: { name: true } },
+        exam_paper:            { select: { name: true } },
       },
     }),
 
@@ -165,6 +167,8 @@ export const academicRepository = {
         semester:              { select: { number: true } },
         grade:                 { select: { name: true } },
         competitive_exam:      { select: { name: true } },
+        exam_level:            { select: { name: true } },
+        exam_paper:            { select: { name: true } },
         subject:               { select: { name: true } },
       },
     }),

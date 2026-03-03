@@ -235,9 +235,38 @@ model CompetitiveExam {
   name      String
   is_active Boolean @default(true)
 
-  syllabi Syllabus[]
+  syllabi     Syllabus[]
+  exam_levels ExamLevel[]
+  exam_papers ExamPaper[]
 
   @@map("competitive_exams")
+}
+
+model ExamLevel {
+  id                  Int     @id @default(autoincrement())
+  competitive_exam_id Int
+  name                String
+  is_active           Boolean @default(true)
+
+  competitive_exam CompetitiveExam @relation(fields: [competitive_exam_id], references: [id])
+  exam_papers      ExamPaper[]
+  syllabi          Syllabus[]
+
+  @@map("exam_levels")
+}
+
+model ExamPaper {
+  id                  Int     @id @default(autoincrement())
+  competitive_exam_id Int
+  exam_level_id       Int?
+  name                String
+  is_active           Boolean @default(true)
+
+  competitive_exam CompetitiveExam @relation(fields: [competitive_exam_id], references: [id])
+  exam_level       ExamLevel?      @relation(fields: [exam_level_id], references: [id])
+  syllabi          Syllabus[]
+
+  @@map("exam_papers")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -267,6 +296,8 @@ model Syllabus {
   semester_id              Int?
   grade_id                 Int?
   competitive_exam_id      Int?
+  exam_level_id            Int?
+  exam_paper_id            Int?
   subject_id               Int
   container_slug           String   @unique
   supermemory_api_key      String?
@@ -288,6 +319,8 @@ model Syllabus {
   semester              Semester?             @relation(fields: [semester_id], references: [id])
   grade                 Grade?                @relation(fields: [grade_id], references: [id])
   competitive_exam      CompetitiveExam?      @relation(fields: [competitive_exam_id], references: [id])
+  exam_level            ExamLevel?            @relation(fields: [exam_level_id], references: [id])
+  exam_paper            ExamPaper?            @relation(fields: [exam_paper_id], references: [id])
   subject               Subject               @relation(fields: [subject_id], references: [id])
 
   units                        Unit[]
