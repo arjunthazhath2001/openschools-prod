@@ -30,7 +30,6 @@ const COLUMNS = [
   {
     heading: "Account",
     links: [
-      { href: "/sign-up",   label: "Sign Up"   },
       { href: "/sign-in",   label: "Sign In"   },
       { href: "/dashboard", label: "Dashboard" },
     ],
