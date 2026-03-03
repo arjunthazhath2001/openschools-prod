@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Zap, Heart, MessageCircle, Share2, Flag, X } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,6 @@ import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
 import InlinePaywall from "./components/InlinePaywall";
-import UpgradeModal from "./components/UpgradeModal";
 import SessionTracker from "@/app/components/SessionTracker";
 
 type SubscriptionStatus = {
@@ -65,12 +64,10 @@ export default function PracticePage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [isPaywalled, setIsPaywalled]   = useState(false);
-  const [showUpgrade, setShowUpgrade]   = useState(false);
   const [onlineCount, setOnlineCount]   = useState(() => 100 + Math.floor(Math.random() * 51)); // 100–150
 
   // Subscription state
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
-  const [hasActiveSub, setHasActiveSub]           = useState(false);
   const [subInfo, setSubInfo]                     = useState<SubInfo>({ planType: null, syllabusId: null });
   // Free tier anchor — locked in once per syllabus selection, never overwritten.
   // Only the first chapter/unit the user lands on is free; everything else is gated.
@@ -89,8 +86,7 @@ export default function PracticePage() {
       .then((r) => r.json())
       .then((d: SubscriptionStatus) => {
         setFreeQuestionsUsed(d.free_questions_used);
-        setHasActiveSub(d.has_active_subscription);
-        setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
+setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       })
       .catch(() => {});
   }, []);
@@ -376,23 +372,7 @@ export default function PracticePage() {
               </div>
             )}
 
-            {/* ── Upgrade button (signed-in, no active subscription) ── */}
-            {isSignedIn && !hasActiveSub && (
-              <button
-                onClick={() => setShowUpgrade(true)}
-                className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white transition-smooth cursor-pointer"
-                style={{
-                  background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-                  border:     "1px solid rgba(255,255,255,0.18)",
-                  boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(59,130,246,0.25)",
-                }}
-              >
-                <Zap size={12} />
-                Upgrade
-              </button>
-            )}
-
-            {/* ── User menu ── */}
+{/* ── User menu ── */}
             <UserMenu />
 
             {/* ── Theme toggle ── */}
@@ -610,16 +590,7 @@ export default function PracticePage() {
 
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
 
-      <UpgradeModal
-        open={showUpgrade}
-        onClose={() => setShowUpgrade(false)}
-        userId={dbUserId}
-        onSuccess={() => {
-          if (dbUserId) fetchSubStatus(dbUserId);
-        }}
-      />
-
-      {showOnboarding && dbUserId !== null && (
+{showOnboarding && dbUserId !== null && (
         <OnboardingModal
           userId={dbUserId}
           onComplete={() => setShowOnboarding(false)}
