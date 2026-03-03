@@ -93,7 +93,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [allStates,  setAllStates]      = useState<{ id: number; name: string }[]>([]);
   const [allGrades,  setAllGrades]      = useState<{ id: number; name: string }[]>([]);
   const [allSubjects,setAllSubjects]    = useState<{ id: number; name: string }[]>([]);
-  const [allCompExams,setAllCompExams]  = useState<{ id: number; name: string }[]>([]);
+  const [allCompExams,  setAllCompExams]   = useState<{ id: number; name: string }[]>([]);
+  const [allUniversities,setAllUniversities] = useState<{ id: number; name: string }[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
   const [chapters, setChapters]         = useState<Option[]>([]);
   const [subtopics, setSubtopics]       = useState<Option[]>([]);
@@ -122,7 +123,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       fetch(`${API}/academic/grades/public`).then((r) => r.json()),
       fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
       fetch(`${API}/competitive-exams/public`).then((r) => r.json()),
-    ]).then(([s, d, b, st, g, sub, ce]) => {
+      fetch(`${API}/higher-education/public/universities`).then((r) => r.json()),
+    ]).then(([s, d, b, st, g, sub, ce, uni]) => {
       setAllSyllabi(s);
       setDifficulties(d);
       setAllBoards(b);
@@ -136,6 +138,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       );
       setAllSubjects(sub);
       setAllCompExams(ce);
+      setAllUniversities(uni);
     });
   }, []);
 
@@ -196,11 +199,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // Boards — all active boards (independent of syllabi so every board is always visible)
   const boards = allBoards.map((b) => ({ value: b.id.toString(), label: b.name }));
 
-  // Universities for college (still derived from syllabi — college content is limited)
-  const universities = unique(
-    collegeSyllabi.filter((s) => s.affiliated_university !== null),
-    (s) => s.affiliated_university_id!,
-  ).map((s) => ({ value: s.affiliated_university_id!.toString(), label: s.affiliated_university!.name }));
+  // Universities — fetched independently so all active universities appear even without syllabi
+  const universities = allUniversities.map((u) => ({ value: u.id.toString(), label: u.name }));
 
   // Competitive exams — fetched independently so all active exams appear even without syllabi
   const competitiveExams = allCompExams.map((e) => ({ value: e.id.toString(), label: e.name }));
@@ -422,18 +422,20 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           />
         )}
 
-        {/* 3. Class — only relevant for school; disabled otherwise */}
-        <Dropdown
-          label="Class"
-          value={gradeId?.toString() ?? ""}
-          options={gradesForBoard}
-          disabled={instType !== "school" || !boardId || (isStateRequired && !stateId)}
-          onChange={(v) => {
-            const id = v ? Number(v) : null;
-            setGradeId(id); setSyllabusId(null); setSelectedSubjectId("");
-            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
-          }}
-        />
+        {/* 3. Class — only relevant for school */}
+        {instType === "school" && (
+          <Dropdown
+            label="Class"
+            value={gradeId?.toString() ?? ""}
+            options={gradesForBoard}
+            disabled={!boardId || (isStateRequired && !stateId)}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setGradeId(id); setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+        )}
 
         {/* 4. Subject */}
         <Dropdown
