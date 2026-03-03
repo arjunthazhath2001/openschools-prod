@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Instagram } from "lucide-react";
 import { StarsBackground } from "@/components/ui/stars-background";
 
 const COLUMNS = [
@@ -65,6 +66,16 @@ export default function Footer() {
           <p className="text-[12px] mt-1" style={{ color: "rgba(147,197,253,0.4)" }}>
             © {new Date().getFullYear()} OpenSchools.
           </p>
+          <a
+            href="https://www.instagram.com/openschools.space/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 w-fit mt-1 transition-colors hover:text-white"
+            style={{ color: "rgba(147,197,253,0.5)" }}
+          >
+            <Instagram size={15} />
+            <span className="text-[12px]">Follow us on Instagram</span>
+          </a>
         </div>
 
         {/* Link columns */}
