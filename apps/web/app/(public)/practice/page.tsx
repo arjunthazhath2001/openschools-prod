@@ -326,6 +326,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         onChange={handleFiltersChange}
         onSubmit={handleSaveFilters}
         onFreeUnitResolved={(unitId) => setFreeUnitId((prev) => prev ?? unitId)}
+        onLeaderboardClick={() => setShowAuthGate(true)}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />

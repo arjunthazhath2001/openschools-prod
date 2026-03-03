@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { RotateCcw, X, Trophy, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Inter } from "next/font/google";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
 import Dropdown from "./Dropdown";
 
 const inter = Inter({ subsets: ["latin"], weight: ["700"] });
@@ -55,6 +56,7 @@ type Props = {
   onChange:             (f: Filters) => void;
   onSubmit?:            (f: Filters) => void;
   onFreeUnitResolved?:  (unitId: number | null) => void;
+  onLeaderboardClick?:  () => void;
   open:                 boolean;
   onClose:              () => void;
 };
@@ -81,7 +83,9 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 
 // ── Sidebar content ───────────────────────────────────────────────────────────
 
-function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClose, isMobile }: Props & { isMobile: boolean }) {
+function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLeaderboardClick, onClose, isMobile }: Props & { isMobile: boolean }) {
+  const { isSignedIn } = useUser();
+  const router = useRouter();
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [allBoards,  setAllBoards]      = useState<{ id: number; name: string }[]>([]);
@@ -349,14 +353,21 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onClo
       {/* Leaderboard CTA */}
       <div className="px-3 pt-3 pb-1">
         <div className="dashboard-stroke p-[1px] rounded-xl">
-          <Link
-            href="/dashboard/leaderboard"
+          <button
+            type="button"
+            onClick={() => {
+              if (isSignedIn) {
+                router.push("/dashboard/leaderboard");
+              } else {
+                onLeaderboardClick?.();
+              }
+            }}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-[11px] text-[13px] font-semibold text-white cursor-pointer"
             style={{ background: "linear-gradient(to bottom, #3B82F6, #2563EB)" }}
           >
             <Trophy size={14} className="shrink-0" />
             Leaderboard
-          </Link>
+          </button>
         </div>
       </div>
 
