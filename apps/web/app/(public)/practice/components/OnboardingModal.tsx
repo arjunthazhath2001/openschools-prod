@@ -286,7 +286,7 @@ function SchoolSearch({ onSelect, label = "school" }: { onSelect: (school: Schoo
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function OnboardingModal({ userId, onComplete }: Props) {
-  const [step, setStep]           = useState<Step>("teaser");
+  const [step, setStep]           = useState<Step>("role");
   const [role, setRole]           = useState<"STUDENT" | "TEACHER" | null>(null);
   const [institutionType, setInstitutionType] = useState<InstitutionType | null>(null);
   const [saving, setSaving]       = useState(false);
@@ -373,17 +373,26 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   // ── Step renderers ──────────────────────────────────────────────────────────
 
   function renderTeaser() {
+    const isTeacher = role === "TEACHER";
+    const heading   = isTeacher
+      ? "Your students might be on the leaderboard!"
+      : "Your classmates might be on the leaderboard!";
+    const body      = isTeacher
+      ? "They could already be practising here. Set up your profile to see how they rank."
+      : "Set up your profile to see how they rank.";
+    const nextStep  = isTeacher ? "teacher-schools" : "institution-type";
+
     return (
       <div className="flex flex-col gap-8">
         <div>
           <h2 className="text-[18px] font-bold text-[var(--foreground)] leading-snug mb-3 text-center">
-            Your school might be on the leaderboard!
+            {heading}
           </h2>
           <p className="text-[13px] text-[var(--muted)] leading-relaxed text-center">
-            Students from your school could already be practising here. Set up your profile to see where you stand.
+            {body}
           </p>
         </div>
-        <BlueBtn onClick={() => setStep("role")} className="w-full">
+        <BlueBtn onClick={() => setStep(nextStep)} className="w-full">
           Let&apos;s get started <ChevronRight size={14} />
         </BlueBtn>
       </div>
@@ -425,7 +434,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
         </div>
         <BlueBtn
           disabled={!role}
-          onClick={() => setStep(role === "STUDENT" ? "institution-type" : "teacher-schools")}
+          onClick={() => setStep("teaser")}
           className="w-full"
         >
           Continue <ChevronRight size={14} />
@@ -770,11 +779,11 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
 
   // ── Back navigation ──
 
-  function canGoBack() { return step !== "teaser"; }
+  function canGoBack() { return step !== "role"; }
 
   function goBack() {
-    if (step === "role")             { setStep("teaser"); return; }
-    if (step === "institution-type") { setStep("role"); return; }
+    if (step === "teaser")           { setStep("role"); return; }
+    if (step === "institution-type") { setStep("teaser"); return; }
     if (step === "student-school")   { setStep("institution-type"); return; }
     if (step === "student-grade") {
       if (institutionType === "COMPETITIVE_EXAM") { setStep("institution-type"); }
@@ -782,7 +791,7 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
       return;
     }
     if (step === "student-subjects") { setSubjectSearch(""); setStep("student-grade"); return; }
-    if (step === "teacher-schools")  { setStep("role"); return; }
+    if (step === "teacher-schools")  { setStep("teaser"); return; }
     if (step === "teacher-grades") {
       if (teacherGradeSchoolIndex > 0) {
         const prevSchoolIdx   = teacherGradeSchoolIndex - 1;
@@ -809,9 +818,9 @@ export default function OnboardingModal({ userId, onComplete }: Props) {
   // ── Step dots ──
 
   const studentSteps: Step[] = institutionType === "COMPETITIVE_EXAM"
-    ? ["teaser", "role", "institution-type", "student-grade", "student-subjects"]
-    : ["teaser", "role", "institution-type", "student-school", "student-grade", "student-subjects"];
-  const teacherSteps: Step[] = ["teaser", "role", "teacher-schools", "teacher-grades", "teacher-subjects"];
+    ? ["role", "teaser", "institution-type", "student-grade", "student-subjects"]
+    : ["role", "teaser", "institution-type", "student-school", "student-grade", "student-subjects"];
+  const teacherSteps: Step[] = ["role", "teaser", "teacher-schools", "teacher-grades", "teacher-subjects"];
   const dotSteps = role === "TEACHER" ? teacherSteps : studentSteps;
 
   // ── Motion key ──
