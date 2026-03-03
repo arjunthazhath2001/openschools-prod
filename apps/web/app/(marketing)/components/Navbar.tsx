@@ -51,7 +51,7 @@ export default function MarketingNavbar() {
             title="Follow us on Instagram">
             <Instagram size={17} />
           </a>
-          <a href="mailto:founder@openschools.space"
+          <a href="https://mail.google.com/mail/?view=cm&to=founder@openschools.space" target="_blank" rel="noopener noreferrer"
             className="p-1.5 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
             title="founder@openschools.space">
             <Mail size={17} />
