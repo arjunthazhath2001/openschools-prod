@@ -145,6 +145,7 @@ export const academicRepository = {
         grade:                 { select: { name: true } },
         affiliated_university: { select: { name: true } },
         program:               { select: { name: true } },
+        specialization:        { select: { name: true } },
         semester:              { select: { number: true } },
         competitive_exam:      { select: { name: true } },
       },

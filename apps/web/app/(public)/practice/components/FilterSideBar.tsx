@@ -18,11 +18,13 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 type Syllabus = {
   id:                      number;
   title:                   string;
+  institution_id:          number;
   board_id:                number | null;
   state_id:                number | null;
   grade_id:                number | null;
   affiliated_university_id:number | null;
   program_id:              number | null;
+  specialization_id:       number | null;
   semester_id:             number | null;
   competitive_exam_id:     number | null;
   subject_id:              number;
@@ -32,6 +34,7 @@ type Syllabus = {
   grade:                   { name: string } | null;
   affiliated_university:   { name: string } | null;
   program:                 { name: string } | null;
+  specialization:          { name: string } | null;
   semester:                { number: number } | null;
   competitive_exam:        { name: string } | null;
 };
@@ -93,8 +96,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [allStates,  setAllStates]      = useState<{ id: number; name: string }[]>([]);
   const [allGrades,  setAllGrades]      = useState<{ id: number; name: string }[]>([]);
   const [allSubjects,setAllSubjects]    = useState<{ id: number; name: string }[]>([]);
-  const [allCompExams,  setAllCompExams]   = useState<{ id: number; name: string }[]>([]);
-  const [allUniversities,setAllUniversities] = useState<{ id: number; name: string }[]>([]);
+  const [allCompExams,      setAllCompExams]      = useState<{ id: number; name: string }[]>([]);
+  const [allUniversities,   setAllUniversities]   = useState<{ id: number; name: string }[]>([]);
+  const [allInstitutions,   setAllInstitutions]   = useState<{ id: number; name: string }[]>([]);
+  const [allPrograms,       setAllPrograms]       = useState<{ id: number; name: string }[]>([]);
+  const [allCollegeSemesters,setAllCollegeSemesters] = useState<{ id: number; number: number }[]>([]);
+  const [collegeSpecs,      setCollegeSpecs]      = useState<{ id: number; name: string }[]>([]);
   const [units, setUnits]               = useState<Option[]>([]);
   const [chapters, setChapters]         = useState<Option[]>([]);
   const [subtopics, setSubtopics]       = useState<Option[]>([]);
@@ -103,12 +110,17 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [difficulties, setDifficulties] = useState<Option[]>([]);
 
   // ── Cascading UI state ──
-  const [instType,         setInstType]         = useState<InstitutionType>("");
-  const [boardId,          setBoardId]          = useState<number | null>(null);
-  const [stateId,          setStateId]          = useState<number | null>(null);
-  const [gradeId,          setGradeId]          = useState<number | null>(null);
-  const [syllabusId,       setSyllabusId]       = useState<number | null>(null);
-  const [selectedSubjectId,setSelectedSubjectId]= useState<string>("");
+  const [instType,           setInstType]           = useState<InstitutionType>("");
+  const [boardId,            setBoardId]            = useState<number | null>(null);
+  const [stateId,            setStateId]            = useState<number | null>(null);
+  const [gradeId,            setGradeId]            = useState<number | null>(null);
+  // College-specific cascade
+  const [collegeInstTypeId,  setCollegeInstTypeId]  = useState<number | null>(null);
+  const [collegeProgramId,   setCollegeProgramId]   = useState<number | null>(null);
+  const [collegeSpecId,      setCollegeSpecId]      = useState<number | null>(null);
+  const [collegeSemesterId,  setCollegeSemesterId]  = useState<number | null>(null);
+  const [syllabusId,         setSyllabusId]         = useState<number | null>(null);
+  const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
 
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
@@ -124,7 +136,10 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
       fetch(`${API}/competitive-exams/public`).then((r) => r.json()),
       fetch(`${API}/higher-education/public/universities`).then((r) => r.json()),
-    ]).then(([s, d, b, st, g, sub, ce, uni]) => {
+      fetch(`${API}/institutions/public/institutions`).then((r) => r.json()),
+      fetch(`${API}/higher-education/public/programs`).then((r) => r.json()),
+      fetch(`${API}/higher-education/public/semesters`).then((r) => r.json()),
+    ]).then(([s, d, b, st, g, sub, ce, uni, inst, prog, sem]) => {
       setAllSyllabi(s);
       setDifficulties(d);
       setAllBoards(b);
@@ -139,8 +154,18 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       setAllSubjects(sub);
       setAllCompExams(ce);
       setAllUniversities(uni);
+      setAllInstitutions(inst);
+      setAllPrograms(prog);
+      setAllCollegeSemesters(sem);
     });
   }, []);
+
+  // ── Load college specializations when program chosen ──
+  useEffect(() => {
+    if (instType !== "college" || !collegeProgramId) { setCollegeSpecs([]); return; }
+    fetch(`${API}/higher-education/public/specializations?program_id=${collegeProgramId}`)
+      .then((r) => r.json()).then(setCollegeSpecs);
+  }, [collegeProgramId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load units when syllabus known ──
   useEffect(() => {
@@ -183,6 +208,10 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     } else if (found.affiliated_university_id !== null) {
       setInstType("college");
       setBoardId(found.affiliated_university_id);
+      setCollegeInstTypeId(found.institution_id);
+      setCollegeProgramId(found.program_id ?? null);
+      setCollegeSpecId(found.specialization_id ?? null);
+      setCollegeSemesterId(found.semester_id ?? null);
     } else {
       setInstType("school");
       setBoardId(found.board_id ?? null);
@@ -238,9 +267,15 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       if (!boardId || !gradeId) return [];
       return allSubjects.map((s) => ({ value: s.id.toString(), label: s.name }));
     } else if (instType === "college") {
-      if (!boardId) return [];
+      if (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) return [];
       return unique(
-        collegeSyllabi.filter((s) => s.affiliated_university_id === boardId),
+        collegeSyllabi.filter((s) =>
+          s.affiliated_university_id === boardId &&
+          s.institution_id === collegeInstTypeId &&
+          s.program_id === collegeProgramId &&
+          s.specialization_id === collegeSpecId &&
+          s.semester_id === collegeSemesterId
+        ),
         (s) => s.subject_id,
       ).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     } else if (instType === "competitive") {
@@ -272,7 +307,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     const subjectId = Number(subjectIdStr);
     let candidates = allSyllabi.filter((s) => s.subject_id === subjectId);
     if (instType === "school")       candidates = candidates.filter((s) => s.board_id === boardId && (!isStateRequired || !stateId || s.state_id === stateId) && (!gradeId || s.grade_id === gradeId));
-    if (instType === "college")      candidates = candidates.filter((s) => s.affiliated_university_id === boardId);
+    if (instType === "college")      candidates = candidates.filter((s) => s.affiliated_university_id === boardId && s.institution_id === collegeInstTypeId && s.program_id === collegeProgramId && s.specialization_id === collegeSpecId && s.semester_id === collegeSemesterId);
     if (instType === "competitive")  candidates = candidates.filter((s) => s.competitive_exam_id === boardId);
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
@@ -293,14 +328,16 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
 
   // ── Reset ──
   function resetAll() {
-    setInstType(""); setBoardId(null); setStateId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
+    setInstType(""); setBoardId(null); setStateId(null); setGradeId(null);
+    setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+    setSyllabusId(null); setSelectedSubjectId("");
     onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
   }
 
   const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.markId].filter(Boolean).length;
 
   // ── Second-level label ──
-  const boardLabel = instType === "school" ? "Board" : instType === "college" ? "University" : instType === "competitive" ? "Exam" : "Board";
+  const boardLabel = instType === "school" ? "Board" : instType === "college" ? "Affiliated University" : instType === "competitive" ? "Exam" : "Board";
   const boardOptions = instType === "school" ? boards : instType === "college" ? universities : competitiveExams;
   const boardValue   = boardId?.toString() ?? "";
 
@@ -381,6 +418,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         {/* 1. Institution type */}
         <Dropdown
           label="Institution"
+          placeholder="Select..."
           value={instType}
           options={[
             { value: "school",      label: "School" },
@@ -389,12 +427,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           ]}
           onChange={(v) => {
             setInstType(v as InstitutionType);
-            setBoardId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
+            setBoardId(null); setGradeId(null);
+            setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+            setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
 
-        {/* 2. Board / University / Exam */}
+        {/* 2. Board / Affiliated University / Exam */}
         <Dropdown
           label={boardLabel}
           value={boardValue}
@@ -402,10 +442,64 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           disabled={instType === ""}
           onChange={(v) => {
             const id = v ? Number(v) : null;
-            setBoardId(id); setStateId(null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
+            setBoardId(id); setStateId(null); setGradeId(null);
+            setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+            setSyllabusId(null); setSelectedSubjectId("");
             onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
           }}
         />
+
+        {/* College cascade: Programme Type → Programme → Specialization → Semester */}
+        {instType === "college" && (<>
+          <Dropdown
+            label="Programme Type"
+            value={collegeInstTypeId?.toString() ?? ""}
+            options={allInstitutions.map((i) => ({ value: i.id.toString(), label: i.name }))}
+            disabled={!boardId}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCollegeInstTypeId(id); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+          <Dropdown
+            label="Programme"
+            value={collegeProgramId?.toString() ?? ""}
+            options={allPrograms.map((p) => ({ value: p.id.toString(), label: p.name }))}
+            disabled={!collegeInstTypeId}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCollegeProgramId(id); setCollegeSpecId(null); setCollegeSemesterId(null);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+          <Dropdown
+            label="Specialization"
+            value={collegeSpecId?.toString() ?? ""}
+            options={collegeSpecs.map((s) => ({ value: s.id.toString(), label: s.name }))}
+            disabled={!collegeProgramId}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCollegeSpecId(id); setCollegeSemesterId(null);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+          <Dropdown
+            label="Semester"
+            value={collegeSemesterId?.toString() ?? ""}
+            options={allCollegeSemesters.map((s) => ({ value: s.id.toString(), label: `Semester ${s.number}` }))}
+            disabled={!collegeSpecId}
+            onChange={(v) => {
+              const id = v ? Number(v) : null;
+              setCollegeSemesterId(id);
+              setSyllabusId(null); setSelectedSubjectId("");
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            }}
+          />
+        </>)}
 
         {/* 2b. State — only for boards with state-differentiated syllabi (e.g. State Board) */}
         {isStateRequired && (
@@ -442,7 +536,11 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           label="Subject"
           value={currentSubjectId}
           options={subjectsForSelection}
-          disabled={instType === "school" ? (!boardId || !gradeId) : !boardId}
+          disabled={
+            instType === "school"      ? (!boardId || !gradeId) :
+            instType === "college"     ? (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) :
+            !boardId
+          }
           onChange={onSubjectSelect}
         />
 
