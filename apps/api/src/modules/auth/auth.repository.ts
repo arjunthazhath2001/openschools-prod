@@ -202,6 +202,46 @@ export const authRepository = {
     school_grade_subjects: { school_id: number; grade_id: number; subject_ids: number[] }[];
     medium_language_id?:   number;
   }) => {
+    // ── Group entries by school ──────────────────────────────────────────────
+    const bySchool = new Map<number, { grade_id: number; subject_ids: number[] }[]>();
+    for (const sgs of data.school_grade_subjects) {
+      if (!bySchool.has(sgs.school_id)) bySchool.set(sgs.school_id, []);
+      bySchool.get(sgs.school_id)!.push({ grade_id: sgs.grade_id, subject_ids: sgs.subject_ids });
+    }
+
+    // ── Pre-fetch syllabi outside the transaction (read-only, avoids tx timeout) ──
+    const schoolSyllabi = new Map<number, number[]>();
+    for (const [school_id, gradeSubjects] of bySchool) {
+      const school = await prisma.school.findUnique({
+        where:  { id: school_id },
+        select: { board_id: true, district: { select: { state_id: true } } },
+      });
+      const teacherStateId = school?.district?.state_id ?? null;
+      const syllabusIds: number[] = [];
+      if (school) {
+        for (const gs of gradeSubjects) {
+          if (gs.subject_ids.length > 0) {
+            const found = await prisma.syllabus.findMany({
+              where: {
+                is_active:  true,
+                board_id:   school.board_id,
+                OR: [
+                  { state_id: null },
+                  ...(teacherStateId !== null ? [{ state_id: teacherStateId }] : []),
+                ],
+                grade_id:   gs.grade_id,
+                subject_id: { in: gs.subject_ids },
+              },
+              select: { id: true },
+            });
+            syllabusIds.push(...found.map((s) => s.id));
+          }
+        }
+      }
+      schoolSyllabi.set(school_id, syllabusIds);
+    }
+
+    // ── Writes only — keep transaction short so it never times out ───────────
     return prisma.$transaction(async (tx) => {
       // Remove old assignments
       const oldAssignments = await tx.teacherSchoolAssignment.findMany({
@@ -214,44 +254,7 @@ export const authRepository = {
         await tx.teacherSchoolAssignment.deleteMany({ where: { user_id: data.user_id } });
       }
 
-      // Group entries by school so we create one TeacherSchoolAssignment per school
-      const bySchool = new Map<number, { grade_id: number; subject_ids: number[] }[]>();
-      for (const sgs of data.school_grade_subjects) {
-        if (!bySchool.has(sgs.school_id)) bySchool.set(sgs.school_id, []);
-        bySchool.get(sgs.school_id)!.push({ grade_id: sgs.grade_id, subject_ids: sgs.subject_ids });
-      }
-
-      for (const [school_id, gradeSubjects] of bySchool) {
-        const school = await prisma.school.findUnique({
-          where:  { id: school_id },
-          select: { board_id: true, district: { select: { state_id: true } } },
-        });
-
-        // Collect all matching syllabi across every (grade, subject) pair for this school.
-        // Use OR on state_id so CBSE (null) and state boards (stateX) both resolve correctly.
-        const teacherStateId = school?.district?.state_id ?? null;
-        const syllabi: { id: number }[] = [];
-        if (school) {
-          for (const gs of gradeSubjects) {
-            if (gs.subject_ids.length > 0) {
-              const found = await prisma.syllabus.findMany({
-                where: {
-                  is_active:  true,
-                  board_id:   school.board_id,
-                  OR: [
-                    { state_id: null },
-                    ...(teacherStateId !== null ? [{ state_id: teacherStateId }] : []),
-                  ],
-                  grade_id:   gs.grade_id,
-                  subject_id: { in: gs.subject_ids },
-                },
-                select: { id: true },
-              });
-              syllabi.push(...found);
-            }
-          }
-        }
-
+      for (const [school_id] of bySchool) {
         const assignment = await tx.teacherSchoolAssignment.create({
           data: {
             user_id:  data.user_id,
@@ -260,9 +263,10 @@ export const authRepository = {
           },
         });
 
-        if (syllabi.length > 0) {
+        const syllabusIds = schoolSyllabi.get(school_id) ?? [];
+        if (syllabusIds.length > 0) {
           await tx.teacherSyllabusAssignment.createMany({
-            data:           syllabi.map((s) => ({ teacher_school_id: assignment.id, syllabus_id: s.id })),
+            data:           syllabusIds.map((id) => ({ teacher_school_id: assignment.id, syllabus_id: id })),
             skipDuplicates: true,
           });
         }
