@@ -42,15 +42,15 @@ export default function RootLayout({
           {/* ContentSquare — heatmaps & session replay */}
           <Script
             src="https://t.contentsquare.net/uxa/505f150605190.js"
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
 
           {/* Google Analytics */}
           <Script
             src="https://www.googletagmanager.com/gtag/js?id=G-9ZT9CEFE61"
-            strategy="afterInteractive"
+            strategy="lazyOnload"
           />
-          <Script id="google-analytics" strategy="afterInteractive">{`
+          <Script id="google-analytics" strategy="lazyOnload">{`
             window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
