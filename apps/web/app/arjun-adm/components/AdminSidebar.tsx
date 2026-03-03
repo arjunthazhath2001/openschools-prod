@@ -21,11 +21,6 @@ const NAV = [
     soon: false,
   },
   {
-    label: "Seed DB",
-    href: "/arjun-adm/seed-db",
-    soon: true,
-  },
-  {
     label: "Question Generator",
     href: "/arjun-adm/question-generator",
     soon: false,

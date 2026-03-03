@@ -97,9 +97,9 @@ function Row({ type, id, name, isActive, sub, isSelected, editingId, editValue, 
 
 // ─── Column ───────────────────────────────────────────────────────────────────
 
-function Column({ title, count, loading, children, footer }: {
+function Column({ title, count, loading, children, footer, searchBar }: {
   title: string; count: number; loading: boolean;
-  children: React.ReactNode; footer?: React.ReactNode;
+  children: React.ReactNode; footer?: React.ReactNode; searchBar?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
@@ -107,6 +107,7 @@ function Column({ title, count, loading, children, footer }: {
         <h2 className="text-sm font-semibold text-white">{title}</h2>
         <p className="text-xs text-gray-600 mt-0.5">{count} total</p>
       </div>
+      {searchBar && <div className="px-3 py-2 border-b border-gray-800 flex-shrink-0">{searchBar}</div>}
       <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
         {loading ? (
           <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
@@ -158,7 +159,11 @@ export default function HigherEducationPage() {
   const [univUploading,    setUnivUploading]      = useState(false);
   const [univUploadResult, setUnivUploadResult]   = useState<UnivBulkStats | null>(null);
 
+  const [univSearch, setUnivSearch] = useState("");
+
   const [error, setError] = useState<string | null>(null);
+
+  const filteredUniversities = universities.filter((u) => u.name.toLowerCase().includes(univSearch.toLowerCase()));
 
   // Load lookup tab data
   useEffect(() => {
@@ -384,6 +389,10 @@ export default function HigherEducationPage() {
 
         <div className="grid grid-cols-2 gap-4 flex-1 min-h-0">
           <Column title="Affiliated Universities" count={universities.length} loading={loadingLookup}
+            searchBar={
+              <input value={univSearch} onChange={(e) => setUnivSearch(e.target.value)}
+                placeholder="Search universities..." className={`${inputCls} w-full`} />
+            }
             footer={
               <form onSubmit={addUniversity} className="flex gap-2">
                 <input value={newUniversity} onChange={(e) => setNewUniversity(e.target.value)} placeholder="University name" className={`${inputCls} w-full`} />
@@ -392,7 +401,9 @@ export default function HigherEducationPage() {
                 </button>
               </form>
             }>
-            {universities.map((x) => <Row key={x.id} type="university" id={x.id} name={x.name} isActive={x.is_active} {...rowProps} />)}
+            {filteredUniversities.length === 0 ? (
+              <li className="flex items-center justify-center h-20 text-xs text-gray-600">No results.</li>
+            ) : filteredUniversities.map((x) => <Row key={x.id} type="university" id={x.id} name={x.name} isActive={x.is_active} {...rowProps} />)}
           </Column>
 
           <Column title="Semesters" count={semesters.length} loading={loadingLookup}

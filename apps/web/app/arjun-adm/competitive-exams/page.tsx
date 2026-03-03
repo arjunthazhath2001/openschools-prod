@@ -85,9 +85,13 @@ export default function CompetitiveExamsPage() {
   const [newExam,    setNewExam]    = useState("");
   const [addingExam, setAddingExam] = useState(false);
 
+  const [searchQuery,  setSearchQuery]  = useState("");
+
   const fileInputRef                    = useRef<HTMLInputElement>(null);
   const [uploading,    setUploading]    = useState(false);
   const [uploadResult, setUploadResult] = useState<{ inserted: number; skipped: number; skippedRows: number } | null>(null);
+
+  const filteredExams = exams.filter((x) => x.name.toLowerCase().includes(searchQuery.toLowerCase()));
 
   useEffect(() => {
     fetch(`${API}/competitive-exams`)
@@ -185,12 +189,20 @@ export default function CompetitiveExamsPage() {
       )}
 
       <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg overflow-hidden flex-1 min-h-0">
+        <div className="px-3 py-2 border-b border-gray-800 flex-shrink-0">
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search exams..."
+            className={`${inputCls} w-full`}
+          />
+        </div>
         <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
           {loading ? (
             <li className="flex items-center justify-center h-20 text-xs text-gray-600">Loading...</li>
-          ) : exams.length === 0 ? (
-            <li className="flex items-center justify-center h-20 text-xs text-gray-600">No exams yet.</li>
-          ) : exams.map((x) => (
+          ) : filteredExams.length === 0 ? (
+            <li className="flex items-center justify-center h-20 text-xs text-gray-600">{exams.length === 0 ? "No exams yet." : "No results."}</li>
+          ) : filteredExams.map((x) => (
             <Row key={x.id} id={x.id} name={x.name} isActive={x.is_active}
               editingId={editingId} editValue={editValue} savingEdit={savingEdit} togglingId={togglingId}
               onEditStart={(key, name) => { setEditingId(key); setEditValue(name); }}
