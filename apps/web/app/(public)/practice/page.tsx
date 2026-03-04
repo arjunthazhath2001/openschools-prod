@@ -349,7 +349,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             {/* Online count pill */}
             <div
               className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium"
-              style={{ background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }}
+              style={
+                theme === "dark"
+                  ? { background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }
+                  : { background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.25)", color: "#15803d" }
+              }
             >
               <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
               {onlineCount} online
