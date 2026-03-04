@@ -11,6 +11,7 @@ const generateSchema = z.object({
   mode_id:             z.number().int().positive(),
   count:               z.number().int().min(1).max(50),
   question_type_ids:   z.array(z.number().int().positive()).min(1).optional(),
+  exam_track:          z.enum(["BASIC", "STANDARD"]).nullable().optional(),
 });
 
 const batchIdSchema     = z.object({ batch_id: z.coerce.number().int().positive() });

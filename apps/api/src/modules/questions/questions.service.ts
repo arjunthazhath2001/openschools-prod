@@ -55,7 +55,7 @@ export const questionsService = {
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestion: (id: number) => questionsRepository.getQuestion(id),
 
-  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean }) => {
+  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean; exam_track?: "BASIC" | "STANDARD" }) => {
     const where: Record<string, unknown> = {};
     if (filters.batch_id            !== undefined) where.generation_batch_id = filters.batch_id;
     if (filters.syllabus_id         !== undefined) where.syllabus_id         = filters.syllabus_id;
@@ -67,6 +67,10 @@ export const questionsService = {
     if (filters.mode_id             !== undefined) where.mode_id             = filters.mode_id;
     if (filters.is_approved         !== undefined) where.is_approved         = filters.is_approved;
     if (filters.is_active           !== undefined) where.is_active           = filters.is_active;
+    // exam_track filter: include questions tagged for the chosen track OR null (applies to all).
+    if (filters.exam_track !== undefined) {
+      where.OR = [{ exam_track: filters.exam_track }, { exam_track: null }];
+    }
     return questionsRepository.getQuestions(where);
   },
 

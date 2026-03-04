@@ -30,6 +30,7 @@ type Syllabus = {
   exam_level_id:           number | null;
   exam_paper_id:           number | null;
   subject_id:              number;
+  has_exam_tracks:         boolean;
   subject:                 { name: string };
   board:                   { name: string } | null;
   state:                   { name: string } | null;
@@ -57,6 +58,7 @@ export type Filters = {
   markId:        number | null;
   typeId:        number | null;
   difficultyId:  number | null;
+  examTrack:     "BASIC" | "STANDARD" | null;
 };
 
 type Props = {
@@ -130,6 +132,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [competitivePaperId,    setCompetitivePaperId]    = useState<number | null>(null);
   const [syllabusId,         setSyllabusId]         = useState<number | null>(null);
   const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
+  const [hasExamTracks,      setHasExamTracks]      = useState(false);
 
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
@@ -226,6 +229,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     const found = allSyllabi.find((s) => s.id === filters.syllabusId);
     if (!found) return;
     setSyllabusId(found.id);
+    setHasExamTracks(found.has_exam_tracks);
     setSelectedSubjectId(found.subject_id.toString());
     if (found.competitive_exam_id !== null) {
       setInstType("competitive");
@@ -340,6 +344,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (instType === "competitive")  candidates = candidates.filter((s) => s.competitive_exam_id === boardId && (!competitiveLevelId || s.exam_level_id === competitiveLevelId) && (!competitivePaperId || s.exam_paper_id === competitivePaperId));
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
+    setHasExamTracks(found?.has_exam_tracks ?? false);
     onChange({
       syllabusId:    found?.id    ?? null,
       syllabusTitle: found?.title ?? null,
@@ -349,6 +354,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       markId:        null,
       typeId:        null,
       difficultyId:  filters.difficultyId,
+      examTrack:     null,
     });
   }
 
@@ -360,8 +366,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     setInstType(""); setBoardId(null); setStateId(null); setGradeId(null);
     setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
     setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); setCompetitiveLevelId(null); setCompetitivePaperId(null);
-    setSyllabusId(null); setSelectedSubjectId("");
-    onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null });
+    setSyllabusId(null); setSelectedSubjectId(""); setHasExamTracks(false);
+    onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null, examTrack: null });
   }
 
   const activeCount = [filters.syllabusId, filters.unitId, filters.chapterId, filters.markId].filter(Boolean).length;
@@ -638,6 +644,21 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           disabled={!syllabusId}
           onChange={(v) => set("markId", v ? Number(v) : null)}
         />
+
+        {hasExamTracks && syllabusId && (
+          <Dropdown
+            label="Exam Track"
+            value={filters.examTrack ?? ""}
+            options={[
+              { value: "BASIC",    label: "Basic" },
+              { value: "STANDARD", label: "Standard" },
+            ]}
+            onChange={(v) => {
+              const next = { ...filters, examTrack: (v || null) as "BASIC" | "STANDARD" | null };
+              onChange(next);
+            }}
+          />
+        )}
 
         {/* ── Save Filters button ── */}
         {filters.syllabusId && onSubmit && (

@@ -34,6 +34,7 @@ export const questionQuerySchema = z.object({
   mode_id:             z.coerce.number().int().positive().optional(),
   is_approved:         z.coerce.boolean().optional(),
   is_active:           z.coerce.boolean().optional(),
+  exam_track:          z.enum(["BASIC", "STANDARD"]).optional(),
 });
 export const updateQuestionSchema  = z.object({
   is_approved: z.boolean().optional(),

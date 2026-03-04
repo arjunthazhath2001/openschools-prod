@@ -8,7 +8,7 @@ const selectCls = `${inputCls} cursor-pointer [color-scheme:dark]`;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Syllabus        { id: number; title: string; container_slug: string; }
+interface Syllabus        { id: number; title: string; container_slug: string; has_exam_tracks: boolean; }
 interface Unit            { id: number; name: string; }
 interface Chapter         { id: number; name: string; unit_id: number; }
 interface Subtopic        { id: number; name: string; chapter_id: number; }
@@ -131,11 +131,13 @@ export default function QuestionGeneratorPage() {
   const [allowedMarks,   setAllowedMarks]   = useState<AllowedMark[]>([]);
 
   // Form fields
-  const [selQTypeIds,  setSelQTypeIds]  = useState<number[]>([]);
-  const [selMarkIds,   setSelMarkIds]   = useState<number[]>([]);
-  const [selDiffId,    setSelDiffId]    = useState("");
-  const [selModeId,    setSelModeId]    = useState("");
-  const [count,        setCount]        = useState("10");
+  const [selQTypeIds,          setSelQTypeIds]          = useState<number[]>([]);
+  const [selMarkIds,           setSelMarkIds]           = useState<number[]>([]);
+  const [selDiffId,            setSelDiffId]            = useState("");
+  const [selModeId,            setSelModeId]            = useState("");
+  const [count,                setCount]                = useState("10");
+  const [syllabusHasExamTracks, setSyllabusHasExamTracks] = useState(false);
+  const [selExamTrack,         setSelExamTrack]         = useState<"" | "BASIC" | "STANDARD">("");
 
   // Results
   const [generating, setGenerating] = useState(false);
@@ -161,7 +163,10 @@ export default function QuestionGeneratorPage() {
 
   // Load units + question types + allowed marks when syllabus changes
   useEffect(() => {
-    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); setSelMarkIds([]); return; }
+    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); setSelMarkIds([]); setSyllabusHasExamTracks(false); setSelExamTrack(""); return; }
+    const found = syllabi.find((s) => s.id === Number(selSyllabusId));
+    setSyllabusHasExamTracks(found?.has_exam_tracks ?? false);
+    if (!found?.has_exam_tracks) setSelExamTrack("");
     Promise.all([
       fetch(`${API}/academic/units?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
       fetch(`${API}/questions/types?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
@@ -207,6 +212,7 @@ export default function QuestionGeneratorPage() {
         count:               Number(count),
       };
       if (selQTypeIds.length > 0) body.question_type_ids = selQTypeIds;
+      if (syllabusHasExamTracks) body.exam_track = selExamTrack || null;
 
       const res = await fetch(`${API}/question-generator/generate`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -412,6 +418,17 @@ export default function QuestionGeneratorPage() {
               {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>
           </div>
+
+          {syllabusHasExamTracks && (
+            <div>
+              <label htmlFor="sel-exam-track" className="block text-xs text-gray-500 mb-1">Exam Track</label>
+              <select id="sel-exam-track" value={selExamTrack} onChange={(e) => setSelExamTrack(e.target.value as "" | "BASIC" | "STANDARD")} className={`${selectCls} w-full`}>
+                <option value="">Both (Basic &amp; Standard)</option>
+                <option value="BASIC">Basic</option>
+                <option value="STANDARD">Standard</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label htmlFor="inp-count" className="block text-xs text-gray-500 mb-1">Count (1–50) *</label>

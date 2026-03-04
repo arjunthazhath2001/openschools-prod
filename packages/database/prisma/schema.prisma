@@ -46,6 +46,11 @@ enum PlanType {
   ALL
 }
 
+enum ExamTrack {
+  BASIC
+  STANDARD
+}
+
 enum JobStatus {
   PENDING
   PROCESSING
@@ -301,6 +306,7 @@ model Syllabus {
   subject_id               Int
   container_slug           String   @unique
   supermemory_api_key      String?
+  has_exam_tracks          Boolean  @default(false)
   is_active                Boolean  @default(true)
   title                    String
   meta_title               String
@@ -484,6 +490,7 @@ model Question {
   quiz_question        String         @db.Text
   quiz_expected_answer String         @db.Text
   evaluation_type      EvaluationType
+  exam_track           ExamTrack?
   is_approved          Boolean        @default(false)
   is_active            Boolean        @default(true)
 

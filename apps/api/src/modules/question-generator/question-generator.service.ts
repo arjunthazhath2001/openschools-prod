@@ -13,6 +13,7 @@ export interface GenerateParams {
   mode_id:              number;
   count:                number;
   question_type_ids?:   number[];
+  exam_track?:          "BASIC" | "STANDARD" | null;
 }
 
 interface GeneratedQuestion {
@@ -390,6 +391,7 @@ async function _doGenerate(params: GenerateParams) {
             quiz_question:        q.quiz_question ?? q.question_text ?? "",
             quiz_expected_answer: q.quiz_expected_answer ?? q.answer_text ?? "",
             evaluation_type:      q.evaluation_type === "NUMERIC" ? "NUMERIC" : "TEXT",
+            exam_track:           params.exam_track ?? null,
             question_image_url:   q.question_diagram_svg ?? null,
             answer_image_url:     q.answer_diagram_svg ?? null,
             is_approved:          false,

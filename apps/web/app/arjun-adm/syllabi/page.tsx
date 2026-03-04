@@ -28,6 +28,7 @@ interface Syllabus {
   subject_id: number;
   container_slug: string;
   is_active: boolean;
+  has_exam_tracks: boolean;
   title: string;
   meta_title: string;
   meta_description: string;
@@ -562,6 +563,15 @@ export default function SyllabiPage() {
     finally { setTogglingId(null); }
   }
 
+  async function toggleExamTracks(id: number, current: boolean) {
+    try {
+      const res = await fetch(`${API}/academic/syllabi/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ has_exam_tracks: !current }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setSyllabi((p) => p.map((x) => x.id === id ? { ...x, has_exam_tracks: !current } : x));
+      if (selectedSyl?.id === id) setSelectedSyl((s) => s ? { ...s, has_exam_tracks: !current } : s);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+  }
+
   async function submitAddSyllabus(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true); setError(null);
@@ -998,6 +1008,22 @@ export default function SyllabiPage() {
               <p className="text-xs text-gray-500 mt-0.5">
                 {selectedSyl.institution.name} · {selectedSyl.country.name} · {selectedSyl.subject.name}
               </p>
+              <div className="flex items-center gap-2 mt-2">
+                <button
+                  onClick={() => toggleExamTracks(selectedSyl.id, selectedSyl.has_exam_tracks)}
+                  className={`flex items-center gap-1.5 text-xs px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                    selectedSyl.has_exam_tracks
+                      ? "border-violet-600 bg-violet-950/40 text-violet-300"
+                      : "border-gray-700 bg-gray-800/40 text-gray-500 hover:border-gray-600"
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${selectedSyl.has_exam_tracks ? "bg-violet-400" : "bg-gray-600"}`} />
+                  Exam Tracks {selectedSyl.has_exam_tracks ? "ON" : "OFF"}
+                </button>
+                {selectedSyl.has_exam_tracks && (
+                  <span className="text-xs text-gray-500">Basic / Standard filter visible to students</span>
+                )}
+              </div>
             </div>
 
             {/* Tabs */}
