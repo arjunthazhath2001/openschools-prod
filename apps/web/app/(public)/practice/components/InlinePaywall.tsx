@@ -145,16 +145,16 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
               </p>
             </div>
 
-            {/* Benefits list */}
-            <ul className="w-full max-w-xs flex flex-col gap-2 text-left">
+            {/* Benefits grid — 2 × 2 */}
+            <ul className="w-full max-w-sm grid grid-cols-2 gap-x-4 gap-y-3 text-left">
               {[
-                { label: "Most liked questions by teachers", sub: "top picks across every chapter" },
-                { label: "Subtopic-wise filters", sub: "zero in on exactly what you need" },
+                { label: "Most liked questions", sub: "top picks every chapter" },
+                { label: "Subtopic-wise filters", sub: "zero in on what you need" },
                 { label: "Difficulty level filters", sub: "easy · medium · hard" },
-                { label: "Theory & Numerical filters", sub: "separate conceptual from numerical" },
+                { label: "Theory & Numerical", sub: "conceptual vs numerical" },
               ].map(({ label, sub }) => (
                 <li key={label}>
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex items-center gap-2">
                     <span
                       className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
                       style={{ background: "rgba(59,130,246,0.18)", border: "1px solid rgba(59,130,246,0.35)" }}
@@ -165,7 +165,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                       {label}
                     </span>
                   </div>
-                  <span className="block text-xs mt-0.5 pl-[26px]" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
+                  <span className="block text-xs mt-0.5 pl-[24px]" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
                     {sub}
                   </span>
                 </li>
@@ -179,7 +179,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 border:     isDark ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(59,130,246,0.2)",
               }}
             >
-              <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹101</div>
+              <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹100</div>
               <div className="text-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
                 1 year access · 1,000+ questions
               </div>
@@ -195,7 +195,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)",
               }}
             >
-              {paying ? "Processing…" : "Proceed to Payment · ₹101"}
+              {paying ? "Processing…" : "Proceed to Payment · ₹100"}
             </button>
           </>
         )}

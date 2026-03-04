@@ -55,7 +55,7 @@ export const subscriptionsRepository = {
     plan_type:   "SINGLE" | "ALL";
     syllabus_id: number | null;
   }) => {
-    const amount = data.plan_type === "SINGLE" ? 10100 : 49900; // paise (SINGLE = ₹101, ALL = ₹499)
+    const amount = data.plan_type === "SINGLE" ? 10000 : 49900; // paise (SINGLE = ₹100, ALL = ₹499)
     const order  = await rzp.orders.create({
       amount,
       currency: "INR",
