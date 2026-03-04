@@ -5,7 +5,6 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState } from "react";
 import TogglePill from "./TogglePill";
 import "github-markdown-css/github-markdown.css";
 
