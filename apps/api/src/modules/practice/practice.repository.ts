@@ -185,6 +185,35 @@ export const practiceRepository = {
       },
     }),
 
+  // ─── User comments list ──────────────────────────────────────────────────
+  getUserComments: (user_id: number) =>
+    prisma.questionComment.findMany({
+      where:   { user_id, is_active: true },
+      orderBy: { created_at: "desc" },
+      select: {
+        id:           true,
+        comment_text: true,
+        image_url:    true,
+        like_count:   true,
+        created_at:   true,
+        question: {
+          select: {
+            id:                  true,
+            question_text:       true,
+            question_image_url:  true,
+            answer_text:         true,
+            answer_image_url:    true,
+            chapter:          { select: { name: true } },
+            subtopic:         { select: { name: true } },
+            syllabus:         { select: { title: true } },
+            mark:             { select: { value: true } },
+            difficulty_level: { select: { level: true } },
+            question_type:    { select: { name: true } },
+          },
+        },
+      },
+    }),
+
   // ─── Reports ─────────────────────────────────────────────────────────────
   createReport: (data: {
     question_id:   number;

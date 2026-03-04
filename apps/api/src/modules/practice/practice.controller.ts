@@ -122,6 +122,13 @@ export const practiceController = {
     res.json(questions);
   },
 
+  async getMyComments(req: Request, res: Response) {
+    const user_id = Number(req.query.user_id);
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    const comments = await practiceService.getUserComments(user_id);
+    res.json(comments);
+  },
+
   async reportQuestion(req: Request, res: Response) {
     const id     = Number(req.params.questionId);
     const parsed = reportSchema.safeParse(req.body);

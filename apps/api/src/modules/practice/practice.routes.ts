@@ -9,6 +9,7 @@ router.post("/sessions/:sessionId/heartbeat",        practiceController.heartbea
 router.post("/sessions/:sessionId/end",              practiceController.endSession);
 router.get("/stats",                                 practiceController.getUserStats);
 router.get("/liked-questions",                       practiceController.getLikedQuestions);
+router.get("/my-comments",                           practiceController.getMyComments);
 router.get("/questions/:questionId/likes/count",    practiceController.getLikeCount);
 router.get("/questions/:questionId/likes/status",   practiceController.getQuestionLikeStatus);
 router.post("/questions/:questionId/like",          practiceController.toggleQuestionLike);

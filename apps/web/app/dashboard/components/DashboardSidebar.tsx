@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { Home, Trophy, Swords, CreditCard, Heart, Zap } from "lucide-react";
+import { Home, Trophy, Swords, CreditCard, Heart, Zap, MessageSquare } from "lucide-react";
 import { Inter } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
@@ -13,7 +13,8 @@ const NAV = [
   { href: "/dashboard/leaderboard",    icon: Trophy,      label: "Leaderboard"     },
   { href: "/dashboard/contests",       icon: Swords,      label: "Contests"        },
   { href: "/dashboard/subscriptions",  icon: CreditCard,  label: "Subscriptions"   },
-  { href: "/dashboard/liked",          icon: Heart,       label: "Liked Questions" },
+  { href: "/dashboard/liked",          icon: Heart,         label: "Liked Questions" },
+  { href: "/dashboard/comments",       icon: MessageSquare, label: "My Comments"     },
 ];
 
 export default function DashboardSidebar() {

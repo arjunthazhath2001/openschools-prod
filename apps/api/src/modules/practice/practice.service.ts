@@ -67,6 +67,18 @@ export const practiceService = {
     return rows.map((r) => ({ ...r.question, liked_at: r.created_at }));
   },
 
+  async getUserComments(user_id: number) {
+    const rows = await practiceRepository.getUserComments(user_id);
+    return rows.map((r) => ({
+      ...r.question,
+      comment_id:        r.id,
+      comment_text:      r.comment_text,
+      comment_image_url: r.image_url,
+      like_count:        r.like_count,
+      commented_at:      r.created_at,
+    }));
+  },
+
   async reportQuestion(question_id: number, body: { report_type: string; report_reason: string; reported_by?: number }) {
     return practiceRepository.createReport({ question_id, ...body });
   },
