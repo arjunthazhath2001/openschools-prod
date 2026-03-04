@@ -79,6 +79,15 @@ export const practiceService = {
     }));
   },
 
+  async getViewedIds(user_id: number) {
+    return practiceRepository.getViewedIds(user_id);
+  },
+
+  async recordView(user_id: number, question_id: number) {
+    await practiceRepository.recordView(user_id, question_id);
+    return { ok: true };
+  },
+
   async reportQuestion(question_id: number, body: { report_type: string; report_reason: string; reported_by?: number }) {
     return practiceRepository.createReport({ question_id, ...body });
   },

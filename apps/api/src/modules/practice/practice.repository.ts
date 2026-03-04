@@ -214,6 +214,19 @@ export const practiceRepository = {
       },
     }),
 
+  // ─── Question views ──────────────────────────────────────────────────────
+  getViewedIds: (user_id: number) =>
+    prisma.questionView
+      .findMany({ where: { user_id }, select: { question_id: true } })
+      .then((rows) => rows.map((r) => r.question_id)),
+
+  recordView: (user_id: number, question_id: number) =>
+    prisma.questionView.upsert({
+      where:  { user_id_question_id: { user_id, question_id } },
+      create: { user_id, question_id },
+      update: {},
+    }),
+
   // ─── Reports ─────────────────────────────────────────────────────────────
   createReport: (data: {
     question_id:   number;

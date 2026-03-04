@@ -66,6 +66,9 @@ export default function PracticePage() {
   const [isPaywalled, setIsPaywalled]   = useState(false);
   const [onlineCount, setOnlineCount]   = useState(() => 100 + Math.floor(Math.random() * 51)); // 100–150
 
+  // Seen question IDs
+  const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
+
   // Subscription state
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
   const [subInfo, setSubInfo]                     = useState<SubInfo>({ planType: null, syllabusId: null });
@@ -206,6 +209,27 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       setMobileLiked(data.liked);
     } catch { /* keep optimistic state */ }
   }, [isSignedIn, dbUserId, current, mobileLiked]);
+
+  // Fetch all viewed question IDs once per user load.
+  useEffect(() => {
+    if (!dbUserId) return;
+    fetch(`${API}/practice/viewed-ids?user_id=${dbUserId}`)
+      .then((r) => r.json())
+      .then((ids: number[]) => setViewedIds(new Set(ids)))
+      .catch(() => {});
+  }, [dbUserId]);
+
+  // Record a view whenever the current question changes (fire-and-forget).
+  useEffect(() => {
+    if (!current || !dbUserId) return;
+    fetch(`${API}/practice/questions/${current.id}/view`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_id: dbUserId }),
+    })
+      .then(() => setViewedIds((prev) => { const s = new Set(prev); s.add(current.id); return s; }))
+      .catch(() => {});
+  }, [current?.id, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset the free-tier anchor and paywall whenever the user picks a different syllabus.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -456,7 +480,8 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                   >
                     <QuestionViewer
                       question={current}
-                      questionNumber={index + 1}
+                      questionNumber={current.id}
+                      isSeen={viewedIds.has(current.id)}
                       totalCount={questions.length}
                       view={view}
                       onToggle={() => setView((v) => v === "question" ? "answer" : "question")}

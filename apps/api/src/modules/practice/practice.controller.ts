@@ -129,6 +129,25 @@ export const practiceController = {
     res.json(comments);
   },
 
+  async getViewedIds(req: Request, res: Response) {
+    const user_id = Number(req.query.user_id);
+    if (!user_id) { res.json([]); return; }
+    const ids = await practiceService.getViewedIds(user_id);
+    res.json(ids);
+  },
+
+  async recordView(req: Request, res: Response) {
+    const question_id = Number(req.params.questionId);
+    const { user_id } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
+    try {
+      const result = await practiceService.recordView(Number(user_id), question_id);
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   async reportQuestion(req: Request, res: Response) {
     const id     = Number(req.params.questionId);
     const parsed = reportSchema.safeParse(req.body);

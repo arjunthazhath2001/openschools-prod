@@ -26,6 +26,7 @@ export type Question = {
 type Props = {
   question:       Question;
   questionNumber: number;
+  isSeen:         boolean;
   view:           "question" | "answer";
   onToggle:       () => void;
   onPrev:         () => void;
@@ -51,7 +52,7 @@ function MarkdownBody({ content }: { content: string }) {
   return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export default function QuestionViewer({ question, questionNumber, view, onToggle, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
+export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
   const content = view === "question" ? question.question_text : question.answer_text;
 
   return (
@@ -93,13 +94,21 @@ export default function QuestionViewer({ question, questionNumber, view, onToggl
         <div className="hidden md:flex items-center">{nav}</div>
       </div>
 
-      {/* Breadcrumb */}
-      {question.chapter && (
-        <p className="text-[11px] text-[var(--muted)]">
-          {question.chapter.name}
-          {question.subtopic ? ` → ${question.subtopic.name}` : ""}
-        </p>
-      )}
+      {/* Breadcrumb + seen badge */}
+      <div className="flex items-center justify-between gap-2">
+        {question.chapter ? (
+          <p className="text-[11px] text-[var(--muted)]">
+            {question.chapter.name}
+            {question.subtopic ? ` → ${question.subtopic.name}` : ""}
+          </p>
+        ) : <span />}
+        {isSeen && (
+          <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md shrink-0"
+            style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#4ade80" }}>
+            ✓ Seen
+          </span>
+        )}
+      </div>
 
       {/* Content card */}
       <div className="rounded-xl glass">
