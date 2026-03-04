@@ -98,7 +98,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
       ref={cardRef}
       className="relative rounded-2xl p-2"
       style={{
-        minHeight: "380px",
+        minHeight: "520px",
         border:    isDark ? "1px solid rgba(255,255,255,0.08)" : "none",
         boxShadow: "none",
       }}
@@ -118,7 +118,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
       {/* Inner card */}
       <div
         className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-5 py-16 px-8"
-        style={{ background: isDark ? "#0a0a0a" : "#ffffff", minHeight: "356px" }}
+        style={{ background: isDark ? "#0a0a0a" : "#ffffff", minHeight: "496px" }}
       >
         {success ? (
           <>
@@ -141,9 +141,36 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 Unlock {subjectLabel}
               </h2>
               <p className="text-sm max-w-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
-                ₹100 to unlock this entire subject with 1,000+ important exam questions for 1 year.
+                1,000+ important exam questions curated for 1 year of full access.
               </p>
             </div>
+
+            {/* Benefits list */}
+            <ul className="w-full max-w-xs flex flex-col gap-2 text-left">
+              {[
+                { label: "Most liked questions by teachers", sub: "top picks across every chapter" },
+                { label: "Subtopic-wise filters", sub: "zero in on exactly what you need" },
+                { label: "Difficulty level filters", sub: "easy · medium · hard" },
+                { label: "Theory & Numerical filters", sub: "separate conceptual from numerical" },
+              ].map(({ label, sub }) => (
+                <li key={label} className="flex items-start gap-2.5">
+                  <span
+                    className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
+                    style={{ background: "rgba(59,130,246,0.18)", border: "1px solid rgba(59,130,246,0.35)" }}
+                  >
+                    <Check size={9} className="text-blue-400" />
+                  </span>
+                  <span>
+                    <span className="text-xs font-medium" style={{ color: isDark ? "#e5e7eb" : "#111827" }}>
+                      {label}
+                    </span>
+                    <span className="block text-xs" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
+                      {sub}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
 
             <div
               className="rounded-2xl px-10 py-4 text-center"
