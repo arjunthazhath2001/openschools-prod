@@ -121,7 +121,7 @@ export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, 
                     Unlock {subjectLabel}
                   </h2>
                   <p className="text-sm text-gray-400">
-                    ₹100 to unlock this entire subject with 1,000+ important exam questions.
+                    ₹101 to unlock this entire subject with 1,000+ important exam questions.
                   </p>
                 </div>
 
@@ -130,7 +130,7 @@ export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, 
                   className="rounded-2xl p-5 mb-5 text-center"
                   style={{ background: "#1a1a1a", border: "1px solid rgba(255,255,255,0.1)" }}
                 >
-                  <div className="text-3xl font-bold text-white mb-1">₹100</div>
+                  <div className="text-3xl font-bold text-white mb-1">₹101</div>
                   <div className="text-sm font-semibold text-white">{subjectLabel}</div>
                   <div className="text-xs text-gray-500 mt-1.5">1,000+ exam questions · 1 year access</div>
                 </div>
@@ -145,7 +145,7 @@ export default function PaywallModal({ open, userId, syllabusId, syllabusTitle, 
                     boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)",
                   }}
                 >
-                  {paying ? "Processing…" : "Proceed to Payment · ₹100"}
+                  {paying ? "Processing…" : "Proceed to Payment · ₹101"}
                 </button>
               </>
             )}
