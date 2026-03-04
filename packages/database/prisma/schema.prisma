@@ -586,6 +586,7 @@ model Subscription {
   is_active           Boolean  @default(true)
   razorpay_order_id   String?
   razorpay_payment_id String?
+  customer_phone      String?
   created_at          DateTime @default(now())
 
   user     User      @relation(fields: [user_id], references: [id])
