@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -68,6 +68,10 @@ export default function PracticePage() {
 
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
+
+  // Search by question ID
+  const [searchId,    setSearchId]    = useState("");
+  const [searchError, setSearchError] = useState(false);
 
   // Subscription state
   const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
@@ -330,6 +334,20 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     setFilters(newFilters);
   }, [isSignedIn, freeUnitId, freeChapterId, subInfo]);
 
+  const handleSearch = useCallback(async () => {
+    const id = parseInt(searchId, 10);
+    if (!id || id <= 0) return;
+    try {
+      const res  = await fetch(`${API}/questions/${id}`);
+      const data = await res.json();
+      if (!data?.id) { setSearchError(true); setTimeout(() => setSearchError(false), 2000); return; }
+      setQuestions([data]);
+      setIndex(0);
+      setView("question");
+      setSearchId("");
+    } catch { setSearchError(true); setTimeout(() => setSearchError(false), 2000); }
+  }, [searchId]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName;
@@ -387,6 +405,27 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Search by question ID */}
+            <div className="hidden sm:flex items-center gap-1">
+              <div className="relative flex items-center">
+                <Search size={12} className="absolute left-2 text-[var(--muted)] pointer-events-none" />
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="Go to #"
+                  value={searchId}
+                  onChange={(e) => { setSearchId(e.target.value); setSearchError(false); }}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
+                  className="pl-6 pr-2 py-1 text-[11px] rounded-lg w-24 focus:outline-none focus:w-28 transition-all"
+                  style={{
+                    background: searchError ? "rgba(239,68,68,0.10)" : "var(--card-bg)",
+                    border:     searchError ? "1px solid rgba(239,68,68,0.4)" : "1px solid var(--card-border)",
+                    color:      "var(--foreground)",
+                  }}
+                />
+              </div>
+            </div>
+
             {current && (
               <div className="hidden md:flex items-center gap-4 text-[var(--muted)]">
                 <div className="flex items-center gap-1.5">

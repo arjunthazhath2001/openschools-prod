@@ -61,8 +61,8 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
       <div className="flex items-center justify-between flex-wrap gap-2">
         {/* Left: badges */}
         <div className="flex items-center gap-1.5">
-          <span className="px-3 py-1 rounded-md text-[13px] font-semibold tabular-nums text-[var(--muted)]"
-            style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
+          <span className="px-3 py-1 rounded-md text-[13px] font-semibold tabular-nums"
+            style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
             #{questionNumber}
           </span>
           {question.mark && (
