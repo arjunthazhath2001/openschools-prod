@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
@@ -181,6 +181,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   const current = questions[index] ?? null;
 
   // ── Mobile dock engagement state ─────────────────────────────────────────
+  const mobileLikeInFlight = useRef(false);
   const [mobileLiked,        setMobileLiked]        = useState(false);
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
@@ -201,6 +202,8 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   const handleMobileLike = useCallback(async () => {
     if (!isSignedIn || !dbUserId) { setShowAuthGate(true); return; }
     if (!current) return;
+    if (mobileLikeInFlight.current) return;
+    mobileLikeInFlight.current = true;
     const next = !mobileLiked;
     setMobileLiked(next);
     try {
@@ -212,6 +215,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       const data = await res.json() as { liked: boolean; count: number };
       setMobileLiked(data.liked);
     } catch { /* keep optimistic state */ }
+    finally { mobileLikeInFlight.current = false; }
   }, [isSignedIn, dbUserId, current, mobileLiked]);
 
   // Fetch all viewed question IDs once per user load.

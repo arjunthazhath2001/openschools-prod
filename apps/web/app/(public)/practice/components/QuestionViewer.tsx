@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { X } from "lucide-react";
@@ -38,16 +38,20 @@ type Props = {
 };
 
 function MarkdownBody({ content }: { content: string }) {
-  const html = useMemo(() => {
-    const raw = marked(content, { async: false }) as string;
-    if (typeof window === "undefined") return raw;
+  // Always produce the same raw HTML on server and client initial render
+  // to avoid hydration mismatches (React error #418).
+  // DOMPurify (browser-only) + table wrapping runs after mount via useEffect.
+  const raw = useMemo(() => marked(content, { async: false }) as string, [content]);
+  const [html, setHtml] = useState(raw);
+
+  useEffect(() => {
     const clean = DOMPurify.sanitize(raw);
-    // Wrap every table in a scroll container so wide tables scroll horizontally
-    // instead of breaking out of the card.
-    return clean
-      .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
-      .replace(/<\/table>/g, "</table></div>");
-  }, [content]);
+    setHtml(
+      clean
+        .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
+        .replace(/<\/table>/g, "</table></div>")
+    );
+  }, [raw]);
 
   return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
@@ -105,7 +109,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
         {isSeen && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md shrink-0"
             style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
-            ✓ Seen
+            Seen
           </span>
         )}
       </div>

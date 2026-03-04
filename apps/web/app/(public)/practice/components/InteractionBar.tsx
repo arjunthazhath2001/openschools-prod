@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Heart, Share2, Flag, X, Link2, Check } from "lucide-react";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
 import { useUser } from "@clerk/nextjs";
@@ -307,6 +307,7 @@ export default function InteractionBar({ questionId, userId, onAuthRequired }: {
   const [showReport, setShowReport] = useState(false);
   const [showShare,  setShowShare]  = useState(false);
   const heartAnim = useAnimation();
+  const likeInFlight = useRef(false);
 
   useEffect(() => {
     setLiked(false);
@@ -324,6 +325,8 @@ export default function InteractionBar({ questionId, userId, onAuthRequired }: {
 
   async function handleLike() {
     if (!isSignedIn || !userId) { onAuthRequired?.(); return; }
+    if (likeInFlight.current) return;
+    likeInFlight.current = true;
     const next = !liked;
     setLiked(next);
     setLikeCount((c) => next ? c + 1 : c - 1);
@@ -342,6 +345,7 @@ export default function InteractionBar({ questionId, userId, onAuthRequired }: {
       setLiked(data.liked);
       setLikeCount(data.count);
     } catch { /* keep optimistic state on network error */ }
+    finally { likeInFlight.current = false; }
   }
 
   return (
