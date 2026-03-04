@@ -27,7 +27,7 @@ export default function SignInPage() {
           </h1>
 
           <p className="text-gray-500 text-base leading-relaxed max-w-sm mx-auto">
-            Infinite practice questions for CBSE, ICSE, IB, IGCSE, State Boards, NEET, JEE, CAT, IELTS, CA, ACCA, and more.
+            Infinite practice questions for CBSE, ICSE, IB, IGCSE, State Boards, NEET, JEE, CAT, IELTS, CA, ACCA, BTech, BCom, MTech, MCom, BBA semester exams, and more.
           </p>
 
           <div className="mt-10 flex flex-col gap-3 text-gray-400 text-sm">
