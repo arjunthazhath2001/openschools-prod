@@ -113,6 +113,44 @@ export const authRepository = {
       take: 200,
     }),
 
+  listStudents: (email?: string) =>
+    prisma.user.findMany({
+      where: email
+        ? { role: "STUDENT", onboarding_complete: true, email: { contains: email, mode: "insensitive" } }
+        : { role: "STUDENT", onboarding_complete: true },
+      orderBy: { id: "desc" },
+      select: {
+        id:         true,
+        name:       true,
+        email:      true,
+        created_at: true,
+        student_profile: {
+          select: {
+            school: {
+              select: {
+                name:     true,
+                district: {
+                  select: {
+                    name:  true,
+                    state: {
+                      select: {
+                        name:    true,
+                        country: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            student_syllabi: {
+              select: { syllabus: { select: { title: true } } },
+            },
+          },
+        },
+      },
+      take: 300,
+    }),
+
   getUserByClerkId: (clerk_user_id: string) =>
     prisma.user.findFirst({
       where:  { clerk_user_id },

@@ -1,0 +1,168 @@
+"use client";
+
+import { useState, useEffect } from "react";
+
+interface StudentRow {
+  id:         number;
+  name:       string;
+  email:      string;
+  created_at: string;
+  student_profile: {
+    school: {
+      name:     string;
+      district: {
+        name:  string;
+        state: {
+          name:    string;
+          country: { name: string };
+        };
+      };
+    } | null;
+    student_syllabi: { syllabus: { title: string } }[];
+  } | null;
+}
+
+const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+export default function StudentsPage() {
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [loading,  setLoading]  = useState(true);
+  const [error,    setError]    = useState<string | null>(null);
+  const [search,   setSearch]   = useState("");
+  const [query,    setQuery]    = useState("");
+
+  useEffect(() => {
+    setLoading(true);
+    const url = query
+      ? `${API}/auth/students?email=${encodeURIComponent(query)}`
+      : `${API}/auth/students`;
+    fetch(url)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!Array.isArray(data)) throw new Error(data?.error ?? "Unexpected response");
+        setStudents(data);
+      })
+      .catch((e) => setError(e.message ?? "Failed to load students"))
+      .finally(() => setLoading(false));
+  }, [query]);
+
+  function handleSearch(e: React.FormEvent) {
+    e.preventDefault();
+    setQuery(search.trim());
+  }
+
+  function handleClear() {
+    setSearch("");
+    setQuery("");
+  }
+
+  return (
+    <div>
+      <div className="mb-6 flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Students</h1>
+          <p className="text-gray-400 text-sm mt-1">
+            {loading ? "Loading..." : `${students.length} student${students.length !== 1 ? "s" : ""}${query ? ` matching "${query}"` : ""}`}
+          </p>
+        </div>
+
+        <form onSubmit={handleSearch} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by email…"
+            className="w-64 px-3 py-2 text-sm bg-gray-800 border border-gray-700 text-white rounded-lg placeholder-gray-500 focus:outline-none focus:border-blue-600"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
+          >
+            Search
+          </button>
+          {query && (
+            <button
+              type="button"
+              onClick={handleClear}
+              className="px-3 py-2 text-sm text-gray-400 hover:text-white hover:bg-gray-800 rounded-lg transition-colors"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+      </div>
+
+      {error && (
+        <div className="flex items-center justify-between px-4 py-3 mb-4 bg-red-950 border border-red-800 text-red-400 text-sm rounded-lg">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="text-red-600 hover:text-red-400 ml-4">✕</button>
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border border-gray-800">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-gray-800 bg-gray-900/50">
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Email</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Name</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">School</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">District</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">State</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Country</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Subjects</th>
+              <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr>
+                <td colSpan={8} className="px-4 py-8 text-center text-gray-600 text-xs">Loading…</td>
+              </tr>
+            ) : students.length === 0 ? (
+              <tr>
+                <td colSpan={8} className="px-4 py-8 text-center text-gray-600 text-xs">No students found</td>
+              </tr>
+            ) : students.map((s) => {
+              const profile  = s.student_profile;
+              const school   = profile?.school ?? null;
+              const district = school?.district ?? null;
+              const state    = district?.state ?? null;
+              const country  = state?.country ?? null;
+              const subjects = profile?.student_syllabi.map((ss) => ss.syllabus.title) ?? [];
+
+              return (
+                <tr key={s.id} className="border-b border-gray-800/50 hover:bg-gray-800/30 transition-colors">
+                  <td className="px-4 py-3 text-gray-200">{s.email}</td>
+                  <td className="px-4 py-3 text-white font-medium whitespace-nowrap">{s.name}</td>
+                  <td className="px-4 py-3 text-gray-300">{school?.name ?? <span className="text-gray-600">—</span>}</td>
+                  <td className="px-4 py-3 text-gray-400 whitespace-nowrap">{district?.name ?? <span className="text-gray-600">—</span>}</td>
+                  <td className="px-4 py-3 text-gray-400 whitespace-nowrap">{state?.name ?? <span className="text-gray-600">—</span>}</td>
+                  <td className="px-4 py-3 text-gray-400 whitespace-nowrap">{country?.name ?? <span className="text-gray-600">—</span>}</td>
+                  <td className="px-4 py-3">
+                    {subjects.length === 0 ? (
+                      <span className="text-gray-600">—</span>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {subjects.map((title) => (
+                          <span
+                            key={title}
+                            className="px-1.5 py-0.5 text-[11px] rounded bg-gray-800 border border-gray-700 text-gray-300 whitespace-nowrap"
+                          >
+                            {title}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
+                    {new Date(s.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

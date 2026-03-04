@@ -19,6 +19,17 @@ export const authController = {
     }
   },
 
+  async listStudents(req: Request, res: Response) {
+    const email = req.query.email ? String(req.query.email) : undefined;
+    try {
+      const students = await authService.listStudents(email);
+      res.json(students);
+    } catch (err: any) {
+      console.error("[auth/listStudents] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   async updateUser(req: Request, res: Response) {
     const id = Number(req.params["id"]);
     if (isNaN(id)) { res.status(400).json({ error: "Invalid user id" }); return; }

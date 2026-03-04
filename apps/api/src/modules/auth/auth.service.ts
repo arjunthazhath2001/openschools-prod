@@ -2,6 +2,7 @@ import { authRepository } from "./auth.repository.js";
 
 export const authService = {
   listUsers:    () => authRepository.listUsers(),
+  listStudents: (email?: string) => authRepository.listStudents(email),
   checkSession: (user_id: number, session_id: string) => authRepository.checkSession(user_id, session_id),
   updateUser: (id: number, data: { role?: string; name?: string }) => authRepository.updateUser(id, data),
   getUserByClerkId: (clerk_user_id: string) => authRepository.getUserByClerkId(clerk_user_id),
