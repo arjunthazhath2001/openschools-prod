@@ -5,10 +5,10 @@ const json429 = (_req: any, res: any) =>
     error: "Too many requests. Please slow down and try again shortly.",
   });
 
-/** General limiter — all routes: 100 requests / minute per IP */
+/** General limiter — all routes: 300 requests / minute per IP */
 export const generalLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 100,
+  limit: 300,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   handler: json429,

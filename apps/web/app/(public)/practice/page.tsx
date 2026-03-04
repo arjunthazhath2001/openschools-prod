@@ -64,7 +64,9 @@ export default function PracticePage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [isPaywalled, setIsPaywalled]   = useState(false);
-  const [onlineCount, setOnlineCount]   = useState(() => 100 + Math.floor(Math.random() * 51)); // 100–150
+  // Fixed initial value avoids hydration mismatch (Math.random differs server vs client).
+  // The fluctuating useEffect below takes over immediately after mount.
+  const [onlineCount, setOnlineCount]   = useState(120);
 
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
