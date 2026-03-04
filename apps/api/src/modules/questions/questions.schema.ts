@@ -26,6 +26,7 @@ export const batchIdParamSchema = z.object({ id: z.coerce.number().int().positiv
 export const questionQuerySchema = z.object({
   batch_id:            z.coerce.number().int().positive().optional(),
   syllabus_id:         z.coerce.number().int().positive().optional(),
+  unit_id:             z.coerce.number().int().positive().optional(),
   chapter_id:          z.coerce.number().int().positive().optional(),
   subtopic_id:         z.coerce.number().int().positive().optional(),
   mark_id:             z.coerce.number().int().positive().optional(),

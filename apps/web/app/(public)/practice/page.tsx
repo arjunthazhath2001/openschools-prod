@@ -232,6 +232,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     p.set("is_approved", "true");
     p.set("is_active",   "true");
     if (filters.syllabusId)   p.set("syllabus_id",         String(filters.syllabusId));
+    if (filters.unitId)       p.set("unit_id",             String(filters.unitId));
     if (filters.chapterId)    p.set("chapter_id",          String(filters.chapterId));
     if (filters.subtopicId)   p.set("subtopic_id",         String(filters.subtopicId));
     if (filters.markId)       p.set("mark_id",             String(filters.markId));

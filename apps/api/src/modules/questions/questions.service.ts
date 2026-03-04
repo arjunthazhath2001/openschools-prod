@@ -55,10 +55,14 @@ export const questionsService = {
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestion: (id: number) => questionsRepository.getQuestion(id),
 
-  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean; exam_track?: "BASIC" | "STANDARD" }) => {
+  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; unit_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean; exam_track?: "BASIC" | "STANDARD" }) => {
     const where: Record<string, unknown> = {};
     if (filters.batch_id            !== undefined) where.generation_batch_id = filters.batch_id;
     if (filters.syllabus_id         !== undefined) where.syllabus_id         = filters.syllabus_id;
+    // unit_id: filter via chapter relation (only when no chapter_id is specified — chapter already implies a unit)
+    if (filters.unit_id !== undefined && filters.chapter_id === undefined) {
+      where.chapter = { unit_id: filters.unit_id };
+    }
     if (filters.chapter_id          !== undefined) where.chapter_id          = filters.chapter_id;
     if (filters.subtopic_id         !== undefined) where.subtopic_id         = filters.subtopic_id;
     if (filters.mark_id             !== undefined) where.mark_id             = filters.mark_id;
