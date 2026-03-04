@@ -16,6 +16,11 @@ const NAV = [
     soon: false,
   },
   {
+    label: "Teachers",
+    href: "/arjun-adm/teachers",
+    soon: false,
+  },
+  {
     label: "Documents",
     href: "/arjun-adm/documents",
     soon: false,

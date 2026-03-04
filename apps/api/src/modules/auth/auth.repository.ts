@@ -126,6 +126,7 @@ export const authRepository = {
         created_at: true,
         student_profile: {
           select: {
+            grade: { select: { name: true } },
             school: {
               select: {
                 name:     true,
@@ -143,7 +144,57 @@ export const authRepository = {
               },
             },
             student_syllabi: {
-              select: { syllabus: { select: { title: true } } },
+              select: {
+                syllabus: {
+                  select: { subject: { select: { name: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+      take: 300,
+    }),
+
+  listTeachers: (email?: string) =>
+    prisma.user.findMany({
+      where: email
+        ? { role: "TEACHER", onboarding_complete: true, email: { contains: email, mode: "insensitive" } }
+        : { role: "TEACHER", onboarding_complete: true },
+      orderBy: { id: "desc" },
+      select: {
+        id:         true,
+        name:       true,
+        email:      true,
+        created_at: true,
+        teacher_school_assignments: {
+          select: {
+            id:     true,
+            school: {
+              select: {
+                name:     true,
+                district: {
+                  select: {
+                    name:  true,
+                    state: {
+                      select: {
+                        name:    true,
+                        country: { select: { name: true } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            teacher_syllabus_assignments: {
+              select: {
+                syllabus: {
+                  select: {
+                    grade:   { select: { name: true } },
+                    subject: { select: { name: true } },
+                  },
+                },
+              },
             },
           },
         },

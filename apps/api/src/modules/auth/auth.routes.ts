@@ -6,6 +6,7 @@ const router = Router();
 router.get("/role/:clerk_user_id", authController.getRole);
 router.get("/users",               authController.listUsers);
 router.get("/students",            authController.listStudents);
+router.get("/teachers",            authController.listTeachers);
 router.patch("/users/:id",  authController.updateUser);
 router.post("/sync",           authController.sync);
 router.post("/onboarding",     authController.onboarding);
