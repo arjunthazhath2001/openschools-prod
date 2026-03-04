@@ -11,6 +11,7 @@ interface StudentRow {
     grade: { name: string } | null;
     school: {
       name:     string;
+      board:    { name: string } | null;
       district: {
         name:  string;
         state: {
@@ -139,6 +140,7 @@ export default function StudentsPage() {
               const state    = district?.state ?? null;
               const country  = state?.country ?? null;
               const grade    = profile?.grade?.name ?? null;
+              const board    = school?.board?.name ?? null;
               const subjects = profile?.student_syllabi.map((ss) => ss.syllabus.subject.name) ?? [];
               const expanded = expandedIds.has(s.id);
 
@@ -174,6 +176,10 @@ export default function StudentsPage() {
                         <div>
                           <p className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold mb-1">Grade</p>
                           <span className="text-gray-200 text-sm">{grade ?? <span className="text-gray-600">—</span>}</span>
+                        </div>
+                        <div>
+                          <p className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold mb-1">Board</p>
+                          <span className="text-gray-200 text-sm">{board ?? <span className="text-gray-600">—</span>}</span>
                         </div>
                         <div>
                           <p className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold mb-1.5">Subjects</p>

@@ -130,6 +130,7 @@ export const authRepository = {
             school: {
               select: {
                 name:     true,
+                board:    { select: { name: true } },
                 district: {
                   select: {
                     name:  true,
