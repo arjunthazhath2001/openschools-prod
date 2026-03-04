@@ -153,20 +153,20 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 { label: "Difficulty level filters", sub: "easy · medium · hard" },
                 { label: "Theory & Numerical filters", sub: "separate conceptual from numerical" },
               ].map(({ label, sub }) => (
-                <li key={label} className="flex items-start gap-2.5">
-                  <span
-                    className="mt-0.5 flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
-                    style={{ background: "rgba(59,130,246,0.18)", border: "1px solid rgba(59,130,246,0.35)" }}
-                  >
-                    <Check size={9} className="text-blue-400" />
-                  </span>
-                  <span>
+                <li key={label}>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center"
+                      style={{ background: "rgba(59,130,246,0.18)", border: "1px solid rgba(59,130,246,0.35)" }}
+                    >
+                      <Check size={9} className="text-blue-400" />
+                    </span>
                     <span className="text-xs font-medium" style={{ color: isDark ? "#e5e7eb" : "#111827" }}>
                       {label}
                     </span>
-                    <span className="block text-xs" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
-                      {sub}
-                    </span>
+                  </div>
+                  <span className="block text-xs mt-0.5 pl-[26px]" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
+                    {sub}
                   </span>
                 </li>
               ))}
