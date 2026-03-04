@@ -104,7 +104,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
         ) : <span />}
         {isSeen && (
           <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md shrink-0"
-            style={{ background: "rgba(34,197,94,0.12)", border: "1px solid rgba(34,197,94,0.3)", color: "#4ade80" }}>
+            style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
             ✓ Seen
           </span>
         )}

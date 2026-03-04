@@ -223,9 +223,9 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       .catch(() => {});
   }, [dbUserId]);
 
-  // Record a view whenever the current question changes (fire-and-forget).
+  // Record a view only when the user opens the Answer tab for a question (fire-and-forget).
   useEffect(() => {
-    if (!current || !dbUserId) return;
+    if (!current || !dbUserId || view !== "answer") return;
     fetch(`${API}/practice/questions/${current.id}/view`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -233,7 +233,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     })
       .then(() => setViewedIds((prev) => { const s = new Set(prev); s.add(current.id); return s; }))
       .catch(() => {});
-  }, [current?.id, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [current?.id, view, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset the free-tier anchor and paywall whenever the user picks a different syllabus.
   // eslint-disable-next-line react-hooks/exhaustive-deps
