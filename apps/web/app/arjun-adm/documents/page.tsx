@@ -72,6 +72,7 @@ export default function DocumentsPage() {
   const [syllabi,      setSyllabi]      = useState<Syllabus[]>([]);
   const [loadingSyl,   setLoadingSyl]   = useState(true);
   const [selectedSlug, setSelectedSlug] = useState("");
+  const [sylSearch,    setSylSearch]    = useState("");
 
   // Supermemory document list
   const [smDocs,        setSmDocs]        = useState<MemoryDoc[]>([]);
@@ -187,6 +188,15 @@ export default function DocumentsPage() {
     }
   }
 
+  const sylSearchLower = sylSearch.toLowerCase();
+  const filteredSyl    = sylSearch
+    ? syllabi.filter((s) =>
+        s.container_slug.toLowerCase().includes(sylSearchLower) ||
+        s.title.toLowerCase().includes(sylSearchLower) ||
+        s.subject.name.toLowerCase().includes(sylSearchLower)
+      )
+    : syllabi;
+
   const selectedSyl    = syllabi.find((s) => s.container_slug === selectedSlug);
   const cfg            = FORMAT_CONFIG[format];
   const processingDocs = smDocs.filter((d) => d.status.toLowerCase() !== "done");
@@ -213,15 +223,22 @@ export default function DocumentsPage() {
 
         {/* Left: Syllabus selector */}
         <div className="flex flex-col w-72 flex-shrink-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-1">Select Syllabus</p>
-            <p className="text-xs text-gray-600">{syllabi.length} syllabi available</p>
+          <div className="px-4 py-3 border-b border-gray-800 flex-shrink-0 space-y-2">
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Select Syllabus</p>
+            <input
+              type="text"
+              value={sylSearch}
+              onChange={(e) => setSylSearch(e.target.value)}
+              placeholder="Search by subject, class…"
+              className="w-full bg-gray-800 border border-gray-700 rounded px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+            <p className="text-xs text-gray-600">{filteredSyl.length} of {syllabi.length} shown</p>
           </div>
           {loadingSyl ? (
             <p className="text-xs text-gray-600 p-4">Loading syllabi...</p>
           ) : (
             <ul className="flex-1 overflow-y-auto divide-y divide-gray-800">
-              {syllabi.map((s) => (
+              {filteredSyl.map((s) => (
                 <li key={s.id} onClick={() => handleSelectSlug(s.container_slug)}
                   className={`px-3 py-2.5 cursor-pointer transition-colors border-l-2 ${
                     selectedSlug === s.container_slug ? "border-blue-500 bg-blue-950/30" : "border-transparent hover:bg-gray-800/50"
