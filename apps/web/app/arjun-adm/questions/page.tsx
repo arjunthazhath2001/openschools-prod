@@ -6,6 +6,68 @@ const API       = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const inputCls  = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
 const selectCls = `${inputCls} cursor-pointer [color-scheme:dark]`;
 
+// ─── SearchableSelect ─────────────────────────────────────────────────────────
+
+interface SearchableSelectProps {
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  placeholder?: string;
+  className?: string;
+}
+
+function SearchableSelect({ value, onChange, options, placeholder = "Search...", className = "" }: SearchableSelectProps) {
+  const [query,  setQuery]  = useState("");
+  const [open,   setOpen]   = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const selected = options.find((o) => o.value === value);
+  const filtered = query
+    ? options.filter((o) => o.label.toLowerCase().includes(query.toLowerCase()))
+    : options;
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <input
+        value={open ? query : (selected?.label ?? "")}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+        onFocus={() => { setQuery(""); setOpen(true); }}
+        placeholder={placeholder}
+        className={`${inputCls} w-full cursor-text`}
+      />
+      {open && filtered.length > 0 && (
+        <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto bg-gray-800 border border-gray-700 rounded-md shadow-lg">
+          {value && (
+            <div
+              className="px-3 py-2 text-xs text-gray-500 hover:bg-gray-700 cursor-pointer"
+              onMouseDown={() => { onChange(""); setQuery(""); setOpen(false); }}
+            >
+              Clear selection
+            </div>
+          )}
+          {filtered.map((o) => (
+            <div
+              key={o.value}
+              onMouseDown={() => { onChange(o.value); setQuery(""); setOpen(false); }}
+              className={`px-3 py-2 text-xs cursor-pointer hover:bg-gray-700 ${o.value === value ? "text-blue-400" : "text-gray-200"}`}
+            >
+              {o.label}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type QuestionMode = "PRACTICE" | "CONTEST" | "PAPER";
@@ -776,10 +838,13 @@ export default function QuestionsPage() {
       {tab === "questions" && (
         <div className="flex flex-col flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-800 flex-shrink-0">
-            <select value={qFilterSylId} onChange={(e) => setQFilterSylId(e.target.value)} className={`${selectCls} w-52`}>
-              <option value="">All syllabi</option>
-              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
-            </select>
+            <SearchableSelect
+              value={qFilterSylId}
+              onChange={setQFilterSylId}
+              options={syllabi.map((s) => ({ value: s.id.toString(), label: s.title || s.container_slug }))}
+              placeholder="Search syllabus..."
+              className="w-56"
+            />
             <select value={qFilterUnitId} onChange={(e) => setQFilterUnitId(e.target.value)} disabled={!qFilterSylId} className={`${selectCls} w-36`}>
               <option value="">All units</option>
               {qFilterUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
