@@ -39,12 +39,6 @@ export default function RootLayout({
         <body className={geist.className}>
           <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
 
-          {/* ContentSquare — heatmaps & session replay */}
-          <Script
-            src="https://t.contentsquare.net/uxa/505f150605190.js"
-            strategy="lazyOnload"
-          />
-
           {/* Google Analytics */}
           <Script
             src="https://www.googletagmanager.com/gtag/js?id=G-9ZT9CEFE61"
@@ -56,6 +50,15 @@ export default function RootLayout({
             gtag('js', new Date());
             gtag('config', 'G-9ZT9CEFE61');
           `}</Script>
+          {/* Microsoft Clarity */}
+          <Script id="microsoft-clarity" strategy="lazyOnload">{`
+            (function(c,l,a,r,i,t,y){
+              c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+              t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+              y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+            })(window, document, "clarity", "script", "vqzfg8cdia");
+          `}</Script>
+
           <UserSync />
           <PageTransition>{children}</PageTransition>
         </body>
