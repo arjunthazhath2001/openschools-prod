@@ -113,8 +113,7 @@ export const questionsController = {
     if (cached) { res.json(JSON.parse(cached)); return; }
 
     const data = await questionsService.getQuestions(filters);
-    // Cache for 5 minutes. Short enough that newly approved questions appear promptly.
-    await cacheSet(cacheKey, JSON.stringify(data), 300);
+    await cacheSet(cacheKey, JSON.stringify(data), 86400); // 24h; LFU eviction handles memory pressure
     res.json(data);
   },
 
