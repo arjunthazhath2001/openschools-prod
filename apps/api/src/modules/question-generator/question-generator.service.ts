@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import Supermemory from "supermemory";
 import { prisma } from "@repo/database";
+import { cacheDelPattern } from "../../config/redis.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -400,6 +401,9 @@ async function _doGenerate(params: GenerateParams) {
         });
       })
     );
+
+    // Clear question list caches so newly generated questions are visible after approval.
+    await cacheDelPattern("q:*");
 
     return { batch_id: batch.id, questions: created };
 }
