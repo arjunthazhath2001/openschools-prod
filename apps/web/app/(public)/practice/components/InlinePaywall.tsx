@@ -141,7 +141,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 Unlock {subjectLabel}
               </h2>
               <p className="text-sm max-w-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
-                1,000+ important exam questions curated for 1 year of full access.
+                You&apos;ve used your 10 free questions for this subject. Unlock full access for 1 year.
               </p>
             </div>
 
@@ -181,7 +181,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
             >
               <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹100</div>
               <div className="text-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
-                1 year access · 1,000+ questions
+                per subject · per year · 1,000+ questions
               </div>
             </div>
 
@@ -197,6 +197,9 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
             >
               {paying ? "Processing…" : "Proceed to Payment · ₹100"}
             </button>
+            <p className="text-xs max-w-xs" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
+              Each subject is purchased separately. Switch to any other subject and get 10 free questions before unlocking.
+            </p>
           </>
         )}
       </div>
