@@ -113,7 +113,7 @@ export const questionsController = {
     if (cached) { res.json(JSON.parse(cached)); return; }
 
     const data = await questionsService.getQuestions(filters);
-    await cacheSet(cacheKey, JSON.stringify(data), 86400); // 24h; LFU eviction handles memory pressure
+    await cacheSet(cacheKey, JSON.stringify(data), 86400); // 24h TTL; LFU eviction keeps hot subjects in cache
     res.json(data);
   },
 
