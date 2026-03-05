@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import * as XLSX from "xlsx";
 import { questionsService } from "./questions.service.js";
-import { cacheGet, cacheSet } from "../../config/redis.js";
+import { cacheGet, cacheSet, cacheDelPattern } from "../../config/redis.js";
 import {
   createModeSchema, updateModeSchema, modeIdParamSchema,
   createTypeSchema, updateTypeSchema, typeIdParamSchema, typeQuerySchema,
@@ -121,6 +121,8 @@ export const questionsController = {
     const { id } = questionIdParamSchema.parse(req.params);
     const data   = updateQuestionSchema.parse(req.body);
     const result = await questionsService.updateQuestion(id, data);
+    // Invalidate all question list caches so admin changes are immediately visible.
+    await cacheDelPattern("q:*");
     res.json(result);
   },
 };

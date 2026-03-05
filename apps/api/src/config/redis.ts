@@ -32,3 +32,16 @@ export async function cacheDel(...keys: string[]): Promise<void> {
   if (!client || keys.length === 0) return;
   try { await client.del(...keys); } catch { /* ignore */ }
 }
+
+/** Delete all cache keys matching a pattern (e.g. "q:*"). */
+export async function cacheDelPattern(pattern: string): Promise<void> {
+  if (!client) return;
+  try {
+    let cursor = "0";
+    do {
+      const [next, keys] = await client.scan(cursor, "MATCH", pattern, "COUNT", 100);
+      cursor = next;
+      if (keys.length > 0) await client.del(...keys);
+    } while (cursor !== "0");
+  } catch { /* ignore */ }
+}
