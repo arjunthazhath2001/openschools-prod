@@ -407,6 +407,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
     setHasExamTracks(found?.has_exam_tracks ?? false);
+    if (found) autoSelectRef.current.pendingUnit = true;
     onChange({
       syllabusId:    found?.id    ?? null,
       syllabusTitle: found?.title ?? null,
