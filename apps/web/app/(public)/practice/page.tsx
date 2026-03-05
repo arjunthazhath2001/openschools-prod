@@ -250,10 +250,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // saved Unit 2 — on mount Unit 2 loads first, then units API fires and freeUnitId
   // resolves to Unit 1. At that point we detect the mismatch and show the paywall.
   useEffect(() => {
-    if (!isSignedIn || freeUnitId === null) return;
+    if (freeUnitId === null) return;
     const covered =
-      subInfo.planType === "ALL" ||
-      (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId);
+      isSignedIn && (
+        subInfo.planType === "ALL" ||
+        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId)
+      );
     if (covered) return;
     const unitGated    = filters.unitId    !== null && filters.unitId    !== freeUnitId;
     const chapterGated = freeChapterId     !== null && filters.chapterId !== null && filters.chapterId !== freeChapterId;
@@ -318,22 +320,20 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // If the user tries to navigate to a unit or chapter beyond the free tier,
   // show the paywall and DO NOT update the filters.
   const handleFiltersChange = useCallback((newFilters: Filters) => {
-    if (isSignedIn) {
-      const covered =
+    const covered =
+      isSignedIn && (
         subInfo.planType === "ALL" ||
-        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId);
+        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId)
+      );
 
-      if (!covered) {
-        const unitGated    = freeUnitId    !== null && newFilters.unitId    !== null && newFilters.unitId    !== freeUnitId;
-        const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
+    if (!covered) {
+      const unitGated    = freeUnitId    !== null && newFilters.unitId    !== null && newFilters.unitId    !== freeUnitId;
+      const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
 
-        if (unitGated || chapterGated) {
-          // Let the filter through so the sidebar reflects the selection, but replace
-          // the content area with the inline paywall instead of the question viewer.
-          setFilters(newFilters);
-          setIsPaywalled(true);
-          return;
-        }
+      if (unitGated || chapterGated) {
+        setFilters(newFilters);
+        setIsPaywalled(true);
+        return;
       }
     }
     setIsPaywalled(false);
@@ -491,15 +491,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             <div className="flex items-center justify-center py-40">
               <Loader2 size={24} className="animate-spin text-blue-400" />
             </div>
-          ) : questions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-40 text-center">
-              <div className="text-6xl mb-4 opacity-20">📋</div>
-              <p className="text-[var(--muted)] text-sm">
-                {Object.values(filters).some(Boolean)
-                  ? "No questions found. Try adjusting your filters."
-                  : "Select filters from the sidebar to start practicing."}
-              </p>
-            </div>
           ) : isPaywalled ? (
             <div className="max-w-6xl mx-auto w-full">
               <InlinePaywall
@@ -511,6 +502,15 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                   if (dbUserId) fetchSubStatus(dbUserId);
                 }}
               />
+            </div>
+          ) : questions.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-40 text-center">
+              <div className="text-6xl mb-4 opacity-20">📋</div>
+              <p className="text-[var(--muted)] text-sm">
+                {Object.values(filters).some(Boolean)
+                  ? "No questions found. Try adjusting your filters."
+                  : "Select filters from the sidebar to start practicing."}
+              </p>
             </div>
           ) : current ? (
             <div className="flex gap-6 max-w-6xl mx-auto w-full">
