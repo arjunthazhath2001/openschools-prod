@@ -291,12 +291,17 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     ? allGrades.map((g) => ({ value: g.id.toString(), label: g.name }))
     : [];
 
-  // Subjects — all active subjects for school (independent of syllabi so every subject is visible)
-  // College / competitive still derived from syllabi.
+  // Subjects — derived from syllabi for all institution types so only subjects with actual
+  // content for the selected board/state/grade combination are shown.
   const subjectsForSelection = (() => {
     if (instType === "school") {
       if (!boardId || !gradeId) return [];
-      return allSubjects.map((s) => ({ value: s.id.toString(), label: s.name }));
+      const filtered = schoolSyllabi.filter((s) =>
+        s.board_id === boardId &&
+        s.grade_id === gradeId &&
+        (stateId ? s.state_id === stateId : s.state_id === null)
+      );
+      return unique(filtered, (s) => s.subject_id).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
     } else if (instType === "college") {
       if (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) return [];
       return unique(
