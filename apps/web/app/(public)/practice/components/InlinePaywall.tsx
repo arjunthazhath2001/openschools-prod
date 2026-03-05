@@ -141,7 +141,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 Unlock {subjectLabel}
               </h2>
               <p className="text-sm max-w-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
-                You&apos;ve used your 10 free questions for this subject. Unlock full access for 1 year.
+                Free preview covers Unit 1 · Chapter 1 (up to 10 questions). Subscribe to unlock all units and chapters.
               </p>
             </div>
 
