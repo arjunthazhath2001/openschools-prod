@@ -119,6 +119,10 @@ export default function QuestionGeneratorPage() {
   const [difficulties, setDifficulties] = useState<DifficultyLevel[]>([]);
   const [modes,       setModes]       = useState<QuestionMode[]>([]);
 
+  // Syllabus searchable combobox
+  const [sylSearch, setSylSearch] = useState("");
+  const [sylOpen,   setSylOpen]   = useState(false);
+
   // Cascading selectors
   const [selSyllabusId,  setSelSyllabusId]  = useState("");
   const [units,          setUnits]          = useState<Unit[]>([]);
@@ -195,6 +199,10 @@ export default function QuestionGeneratorPage() {
       .then((r) => r.json())
       .then((data: Subtopic[]) => { setSubtopics(data); setSelSubtopicIds(data.map((s) => s.id)); });
   }, [selChapterId]);
+
+  const filteredSyllabi = syllabi.filter((s) =>
+    (s.title || s.container_slug).toLowerCase().includes(sylSearch.toLowerCase())
+  );
 
   const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkIds.length > 0 && selDiffId && selModeId && Number(count) >= 1;
 
@@ -274,12 +282,51 @@ export default function QuestionGeneratorPage() {
         <div className="flex flex-col bg-gray-900 border border-gray-800 rounded-lg p-4 w-72 flex-shrink-0 gap-3 overflow-y-auto">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest mb-1">Configuration</p>
 
-          <div>
-            <label htmlFor="sel-syllabus" className="block text-xs text-gray-500 mb-1">Syllabus *</label>
-            <select id="sel-syllabus" value={selSyllabusId} onChange={(e) => setSelSyllabusId(e.target.value)} className={`${selectCls} w-full`}>
-              <option value="">Select syllabus</option>
-              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
-            </select>
+          <div className="relative">
+            <label className="block text-xs text-gray-500 mb-1">Syllabus *</label>
+            <input
+              type="text"
+              value={sylSearch}
+              onChange={(e) => {
+                setSylSearch(e.target.value);
+                setSylOpen(true);
+                if (!e.target.value) setSelSyllabusId("");
+              }}
+              onFocus={() => setSylOpen(true)}
+              onBlur={() => {
+                setSylOpen(false);
+                if (selSyllabusId) {
+                  const found = syllabi.find((s) => s.id === Number(selSyllabusId));
+                  if (found) setSylSearch(found.title || found.container_slug);
+                } else {
+                  setSylSearch("");
+                }
+              }}
+              placeholder="Search syllabus..."
+              autoComplete="off"
+              className={`${inputCls} w-full`}
+            />
+            {sylOpen && filteredSyllabi.length > 0 && (
+              <div className="absolute z-50 w-full mt-1 bg-gray-800 border border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                {filteredSyllabi.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      setSelSyllabusId(String(s.id));
+                      setSylSearch(s.title || s.container_slug);
+                      setSylOpen(false);
+                    }}
+                    className={`w-full text-left px-3 py-1.5 text-xs hover:bg-gray-700 transition-colors ${
+                      selSyllabusId === String(s.id) ? "text-blue-400 bg-gray-700/50" : "text-gray-200"
+                    }`}
+                  >
+                    {s.title || s.container_slug}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div>
