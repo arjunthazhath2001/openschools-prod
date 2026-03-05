@@ -236,6 +236,27 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     fetch(url).then((r) => r.json()).then(setCompetitiveExamPapers).catch(() => setCompetitiveExamPapers([]));
   }, [boardId, competitiveLevelId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Auto-select English when grade is chosen (school) ──
+  useEffect(() => {
+    if (instType !== "school" || !boardId || !gradeId || !allSyllabi.length) return;
+    // Find English syllabus for this board+grade; fall back to first available subject.
+    const candidates = allSyllabi.filter((s) =>
+      s.board_id === boardId && s.grade_id === gradeId &&
+      (stateId ? s.state_id === stateId : s.state_id === null)
+    );
+    const englishSyl = candidates.find((s) => s.subject.name.toLowerCase() === "english") ?? candidates[0] ?? null;
+    if (!englishSyl) return;
+    setSyllabusId(englishSyl.id);
+    setHasExamTracks(englishSyl.has_exam_tracks);
+    setSelectedSubjectId(englishSyl.subject_id.toString());
+    autoSelectRef.current.pendingUnit = true;
+    onChange({
+      syllabusId: englishSyl.id, syllabusTitle: englishSyl.title,
+      unitId: null, chapterId: null, subtopicId: null,
+      markId: null, typeId: null, difficultyId: filtersRef.current.difficultyId, examTrack: null,
+    });
+  }, [gradeId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ── Load units when syllabus known ──
   useEffect(() => {
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
