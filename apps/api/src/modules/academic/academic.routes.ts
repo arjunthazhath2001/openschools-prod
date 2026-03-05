@@ -51,6 +51,7 @@ router.get("/units/content-counts",        academicController.getContentCounts);
 router.get("/units",                       academicController.getUnits);
 router.post("/units",                      academicController.createUnit);
 router.patch("/units/:id",                 academicController.updateUnit);
+router.delete("/units/:id",               academicController.deleteUnit);
 
 // ─── Chapters ────────────────────────────────────────────────────────────────
 router.get("/chapters",                    academicController.getChapters);

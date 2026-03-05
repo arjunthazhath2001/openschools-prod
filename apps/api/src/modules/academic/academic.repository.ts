@@ -228,6 +228,15 @@ export const academicRepository = {
   createUnit:      (syllabus_id: number, name: string) => prisma.unit.create({ data: { syllabus_id, name } }),
   updateUnit:      (id: number, data: any) => prisma.unit.update({ where: { id }, data }),
   findUnitByName:  (syllabus_id: number, name: string) => prisma.unit.findFirst({ where: { syllabus_id, name } }),
+  deleteUnit: async (id: number) => {
+    const chapters = await prisma.chapter.findMany({ where: { unit_id: id }, select: { id: true } });
+    const chapterIds = chapters.map((c) => c.id);
+    return prisma.$transaction([
+      prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapterIds } } }),
+      prisma.chapter.deleteMany({ where: { unit_id: id } }),
+      prisma.unit.delete({ where: { id } }),
+    ]);
+  },
 
   // ─── Chapters ────────────────────────────────────────────────────────────
   getChapters: (unit_id?: number) =>

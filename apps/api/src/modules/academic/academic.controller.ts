@@ -234,6 +234,11 @@ export const academicController = {
     const result = await academicService.updateUnit(id, data);
     res.json(result);
   },
+  async deleteUnit(req: Request, res: Response) {
+    const { id } = unitIdParamSchema.parse(req.params);
+    await academicService.deleteUnit(id);
+    res.json({ success: true });
+  },
 
   // ─── Chapters ─────────────────────────────────────────────────────────────
   async getChapters(req: Request, res: Response) {

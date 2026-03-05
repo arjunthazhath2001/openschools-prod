@@ -109,14 +109,17 @@ interface UnitTreeProps {
   onEditCancel: () => void;
   onToggle: (id: number, current: boolean) => void;
   toggling: boolean;
+  onDelete: (id: number) => Promise<void>;
 }
 
-function UnitTree({ unit, editingId, editValue, savingEdit, onEditStart, onEditChange, onEditSave, onEditCancel, onToggle, toggling }: UnitTreeProps) {
-  const [open,       setOpen]       = useState(false);
-  const [chapters,   setChapters]   = useState<Chapter[]>([]);
-  const [loadingCh,  setLoadingCh]  = useState(false);
-  const [newChapter, setNewChapter] = useState("");
-  const [addingCh,   setAddingCh]   = useState(false);
+function UnitTree({ unit, editingId, editValue, savingEdit, onEditStart, onEditChange, onEditSave, onEditCancel, onToggle, toggling, onDelete }: UnitTreeProps) {
+  const [open,          setOpen]          = useState(false);
+  const [chapters,      setChapters]      = useState<Chapter[]>([]);
+  const [loadingCh,     setLoadingCh]     = useState(false);
+  const [newChapter,    setNewChapter]    = useState("");
+  const [addingCh,      setAddingCh]      = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting,      setDeleting]      = useState(false);
   const key       = `unit-${unit.id}`;
   const isEditing = editingId === key;
 
@@ -168,6 +171,26 @@ function UnitTree({ unit, editingId, editValue, savingEdit, onEditStart, onEditC
               }`}>
               {toggling ? "..." : unit.is_active ? "Off" : "On"}
             </button>
+            {confirmDelete ? (
+              <>
+                <span className="text-xs text-red-400 ml-1">Delete?</span>
+                <button
+                  onClick={async () => { setDeleting(true); await onDelete(unit.id); setDeleting(false); setConfirmDelete(false); }}
+                  disabled={deleting}
+                  className="text-xs px-1.5 py-0.5 rounded border border-red-700 text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40">
+                  {deleting ? "..." : "Yes"}
+                </button>
+                <button onClick={() => setConfirmDelete(false)}
+                  className="text-xs px-1.5 py-0.5 text-gray-500 hover:text-gray-300 transition-colors">
+                  No
+                </button>
+              </>
+            ) : (
+              <button onClick={() => setConfirmDelete(true)}
+                className="text-xs px-1.5 py-0.5 text-gray-700 hover:text-red-400 border border-transparent hover:border-red-900 rounded transition-colors">
+                Del
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -640,6 +663,18 @@ export default function SyllabiPage() {
     finally { setAddingUnit(false); }
   }
 
+  async function handleDeleteUnit(id: number) {
+    try {
+      const res = await fetch(`${API}/academic/units/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setUnits((p) => p.filter((x) => x.id !== id));
+      if (selectedSyl) {
+        fetch(`${API}/academic/units/content-counts?syllabus_id=${selectedSyl.id}`)
+          .then((r) => r.json()).then(setContentCounts).catch(() => {});
+      }
+    } catch (e: any) { setError(e.message ?? "Failed to delete unit"); }
+  }
+
   // ─── Tree edit (unit name only — chapter/subtopic edits are self-contained) ─
   async function onEditSave() {
     const trimmed = editValue.trim(); if (!trimmed || !editingId) return;
@@ -1092,6 +1127,7 @@ export default function SyllabiPage() {
                         onEditCancel={() => setEditingId(null)}
                         onToggle={toggleUnit}
                         toggling={togglingUnitId === u.id}
+                        onDelete={handleDeleteUnit}
                       />
                     ))}
                   </div>
