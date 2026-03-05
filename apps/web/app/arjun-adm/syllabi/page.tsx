@@ -432,7 +432,9 @@ export default function SyllabiPage() {
   const [contentCounts,  setContentCounts]  = useState<{ units: number; chapters: number; subtopics: number } | null>(null);
   const [newUnit,        setNewUnit]        = useState("");
   const [addingUnit,     setAddingUnit]     = useState(false);
-  const [togglingUnitId, setTogglingUnitId] = useState<number | null>(null);
+  const [togglingUnitId,   setTogglingUnitId]   = useState<number | null>(null);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [deletingAll,      setDeletingAll]      = useState(false);
 
   // Allowed marks
   const [allowedMarks,    setAllowedMarks]    = useState<AllowedMark[]>([]);
@@ -673,6 +675,18 @@ export default function SyllabiPage() {
           .then((r) => r.json()).then(setContentCounts).catch(() => {});
       }
     } catch (e: any) { setError(e.message ?? "Failed to delete unit"); }
+  }
+
+  async function handleDeleteAllUnits() {
+    if (!selectedSyl) return;
+    setDeletingAll(true);
+    try {
+      const res = await fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setUnits([]);
+      setContentCounts(null);
+    } catch (e: any) { setError(e.message ?? "Failed to delete all units"); }
+    finally { setDeletingAll(false); setConfirmDeleteAll(false); }
   }
 
   // ─── Tree edit (unit name only — chapter/subtopic edits are self-contained) ─
@@ -1108,6 +1122,26 @@ export default function SyllabiPage() {
                       className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-md transition-colors">
                       {uploadingContent ? "Uploading..." : "Bulk Upload"}
                     </button>
+                    {units.length > 0 && (
+                      confirmDeleteAll ? (
+                        <span className="flex items-center gap-1">
+                          <span className="text-xs text-red-400">Delete all {units.length} units?</span>
+                          <button onClick={handleDeleteAllUnits} disabled={deletingAll}
+                            className="text-xs px-2 py-1 bg-red-700 hover:bg-red-600 disabled:opacity-50 text-white rounded-md transition-colors">
+                            {deletingAll ? "..." : "Yes"}
+                          </button>
+                          <button onClick={() => setConfirmDeleteAll(false)} disabled={deletingAll}
+                            className="text-xs px-2 py-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-md transition-colors">
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button onClick={() => setConfirmDeleteAll(true)}
+                          className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-red-900 border border-gray-700 hover:border-red-700 text-gray-400 hover:text-red-400 rounded-md transition-colors">
+                          Delete All Units
+                        </button>
+                      )
+                    )}
                   </div>
                 </div>
 

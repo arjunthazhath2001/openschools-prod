@@ -317,7 +317,8 @@ export const academicService = {
     if (data.is_active !== undefined) await academicRepository.cascadeUnitActive(id, data.is_active);
     return result;
   },
-  deleteUnit: (id: number) => academicRepository.deleteUnit(id),
+  deleteUnit:     (id: number)          => academicRepository.deleteUnit(id),
+  deleteAllUnits: (syllabus_id: number) => academicRepository.deleteAllUnits(syllabus_id),
 
   // ─── Chapters ──────────────────────────────────────────────────────────
   getChapters:   (unit_id?: number) => academicRepository.getChapters(unit_id),

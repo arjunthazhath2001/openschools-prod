@@ -239,6 +239,12 @@ export const academicController = {
     await academicService.deleteUnit(id);
     res.json({ success: true });
   },
+  async deleteAllUnits(req: Request, res: Response) {
+    const { syllabus_id } = unitQuerySchema.parse(req.query);
+    if (!syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
+    await academicService.deleteAllUnits(syllabus_id);
+    res.json({ success: true });
+  },
 
   // ─── Chapters ─────────────────────────────────────────────────────────────
   async getChapters(req: Request, res: Response) {
