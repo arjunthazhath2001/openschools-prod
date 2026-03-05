@@ -264,10 +264,17 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   }, [freeUnitId, freeChapterId]);
 
   useEffect(() => {
+    // Don't fire until a syllabus is chosen — avoids fetching ALL questions on mount.
+    if (!filters.syllabusId) {
+      setQuestions([]);
+      setLoading(false);
+      return;
+    }
+
     const p = new URLSearchParams();
     p.set("is_approved", "true");
     p.set("is_active",   "true");
-    if (filters.syllabusId)   p.set("syllabus_id",         String(filters.syllabusId));
+    p.set("syllabus_id", String(filters.syllabusId));
     if (filters.unitId)       p.set("unit_id",             String(filters.unitId));
     if (filters.chapterId)    p.set("chapter_id",          String(filters.chapterId));
     if (filters.subtopicId)   p.set("subtopic_id",         String(filters.subtopicId));
@@ -331,7 +338,8 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
 
       if (unitGated || chapterGated) {
-        setFilters(newFilters);
+        // Don't update filters — avoids a wasted questions fetch when we're about to show the paywall.
+        // syllabusId / syllabusTitle are already in the current filters state.
         setIsPaywalled(true);
         return;
       }
