@@ -328,6 +328,11 @@ export default function QuestionsPage() {
   const [approvingQId,     setApprovingQId]     = useState<number | null>(null);
   const [rejectingQId,     setRejectingQId]     = useState<number | null>(null);
   const [qFilterBatchId,   setQFilterBatchId]   = useState("");
+  const [qFilterSylId,     setQFilterSylId]     = useState("");
+  const [qFilterUnitId,    setQFilterUnitId]    = useState("");
+  const [qFilterChapterId, setQFilterChapterId] = useState("");
+  const [qFilterUnits,     setQFilterUnits]     = useState<{ id: number; name: string }[]>([]);
+  const [qFilterChapters,  setQFilterChapters]  = useState<{ id: number; name: string }[]>([]);
   const [qFilterLoaded,    setQFilterLoaded]    = useState(false);
 
   const [error, setError] = useState<string | null>(null);
@@ -338,20 +343,25 @@ export default function QuestionsPage() {
       .then((r) => r.json()).then(setModes).catch(() => setError("Failed to load modes")).finally(() => setLoadingModes(false));
   }, []);
 
-  // ─── Load types + syllabi when tab opens ─────────────────────────────────
+  // ─── Load syllabi (shared by types + questions tabs) ─────────────────────
+  useEffect(() => {
+    if (syllabi.length > 0) return;
+    if (tab !== "types" && tab !== "questions") return;
+    fetch(`${API}/academic/syllabi`).then((r) => r.json()).then(setSyllabi).catch(() => {});
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Load types when tab opens ────────────────────────────────────────────
   useEffect(() => {
     if (tab !== "types" || typesLoaded) return;
     setTypesLoaded(true);
     setLoadingTypes(true);
-    Promise.all([
-      fetch(`${API}/questions/types`).then((r) => r.json()),
-      fetch(`${API}/academic/syllabi`).then((r) => r.json()),
-    ]).then(([t, s]) => { setTypes(t); setSyllabi(s); })
+    fetch(`${API}/questions/types`)
+      .then((r) => r.json()).then(setTypes)
       .catch(() => setError("Failed to load types"))
       .finally(() => setLoadingTypes(false));
   }, [tab]);
 
-  // ─── Reload types on filter change ───────────────────────────────────────
+  // ─── Reload types on syllabus filter change ──────────────────────────────
   useEffect(() => {
     if (!typesLoaded) return;
     setLoadingTypes(true);
@@ -386,9 +396,30 @@ export default function QuestionsPage() {
     loadQuestions();
   }, [tab]);
 
+  // ─── Load units when syllabus filter changes ──────────────────────────────
+  useEffect(() => {
+    if (!qFilterSylId) { setQFilterUnits([]); setQFilterUnitId(""); setQFilterChapters([]); setQFilterChapterId(""); return; }
+    fetch(`${API}/academic/units?syllabus_id=${qFilterSylId}`)
+      .then((r) => r.json()).then(setQFilterUnits).catch(() => setQFilterUnits([]));
+    setQFilterUnitId(""); setQFilterChapters([]); setQFilterChapterId("");
+  }, [qFilterSylId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Load chapters when unit filter changes ───────────────────────────────
+  useEffect(() => {
+    if (!qFilterUnitId) { setQFilterChapters([]); setQFilterChapterId(""); return; }
+    fetch(`${API}/academic/chapters?unit_id=${qFilterUnitId}`)
+      .then((r) => r.json()).then(setQFilterChapters).catch(() => setQFilterChapters([]));
+    setQFilterChapterId("");
+  }, [qFilterUnitId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function loadQuestions() {
     setLoadingQuestions(true);
-    const qs = qFilterBatchId ? `?batch_id=${qFilterBatchId}` : "";
+    const params = new URLSearchParams();
+    if (qFilterBatchId)   params.set("batch_id",   qFilterBatchId);
+    if (qFilterSylId)     params.set("syllabus_id", qFilterSylId);
+    if (qFilterUnitId)    params.set("unit_id",     qFilterUnitId);
+    if (qFilterChapterId) params.set("chapter_id",  qFilterChapterId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
     fetch(`${API}/questions${qs}`)
       .then((r) => r.json()).then(setQuestions).catch(() => setError("Failed to load questions")).finally(() => setLoadingQuestions(false));
   }
@@ -744,16 +775,26 @@ export default function QuestionsPage() {
       {/* ─── Questions Tab ─── */}
       {tab === "questions" && (
         <div className="flex flex-col flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <input value={qFilterBatchId} onChange={(e) => setQFilterBatchId(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") loadQuestions(); }}
-                placeholder="Filter by batch ID (Enter)" className={`${inputCls} w-44`} />
-              <button onClick={loadQuestions} className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 rounded-md transition-colors">
-                Search
-              </button>
-            </div>
-            <p className="text-xs text-gray-500">{questions.length} question{questions.length !== 1 ? "s" : ""} · click row to expand</p>
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-800 flex-shrink-0">
+            <select value={qFilterSylId} onChange={(e) => setQFilterSylId(e.target.value)} className={`${selectCls} w-52`}>
+              <option value="">All syllabi</option>
+              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
+            </select>
+            <select value={qFilterUnitId} onChange={(e) => setQFilterUnitId(e.target.value)} disabled={!qFilterSylId} className={`${selectCls} w-36`}>
+              <option value="">All units</option>
+              {qFilterUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+            <select value={qFilterChapterId} onChange={(e) => setQFilterChapterId(e.target.value)} disabled={!qFilterUnitId} className={`${selectCls} w-44`}>
+              <option value="">All chapters</option>
+              {qFilterChapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            <input value={qFilterBatchId} onChange={(e) => setQFilterBatchId(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") loadQuestions(); }}
+              placeholder="Batch ID" className={`${inputCls} w-24`} />
+            <button onClick={loadQuestions} className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 rounded-md transition-colors">
+              Search
+            </button>
+            <p className="text-xs text-gray-500 ml-auto">{questions.length} question{questions.length !== 1 ? "s" : ""} · click row to expand</p>
           </div>
 
           <div className="flex-1 overflow-auto">
