@@ -517,6 +517,9 @@ model Question {
   @@index([chapter_id])
   @@index([subtopic_id])
   @@index([is_approved, is_active])
+  // Composite indexes for the most common practice-page query patterns
+  @@index([chapter_id, is_approved, is_active])
+  @@index([syllabus_id, is_approved, is_active])
   @@map("questions")
 }
 

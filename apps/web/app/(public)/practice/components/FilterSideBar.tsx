@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RotateCcw, X, Trophy, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Inter } from "next/font/google";
@@ -96,6 +96,11 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLeaderboardClick, onClose, isMobile }: Props & { isMobile: boolean }) {
   const { isSignedIn } = useUser();
   const router = useRouter();
+  // Keeps a current-render snapshot of filters so async callbacks can spread them without stale closure issues.
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  // Tracks pending auto-select cascade (unit → chapter) after default syllabus is auto-chosen.
+  const autoSelectRef = useRef({ pendingUnit: false, pendingChapter: false });
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [allBoards,  setAllBoards]      = useState<{ id: number; name: string }[]>([]);
@@ -169,8 +174,44 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       setAllInstitutions(inst);
       setAllPrograms(prog);
       setAllCollegeSemesters(sem);
+
+      // ── Auto-select CBSE → Class 12 → Economics on first visit (no saved filters) ──
+      try {
+        if (!localStorage.getItem("openschools_saved_filters")) {
+          const bArr = b as { id: number; name: string }[];
+          const sArr = s as Syllabus[];
+          const gArr = (g as { id: number; name: string }[]).filter((gr) => {
+            const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
+            return n >= 6 && n <= 12;
+          });
+          const cbse    = bArr.find((x) => x.name.toUpperCase() === "CBSE");
+          const class12 = gArr.find((gr) => /12/.test(gr.name));
+          if (cbse && class12) {
+            const econSyl = sArr.find((syl) =>
+              syl.board_id === cbse.id &&
+              syl.grade_id === class12.id &&
+              syl.state_id === null &&
+              syl.subject.name.toLowerCase() === "economics"
+            );
+            if (econSyl) {
+              setInstType("school");
+              setBoardId(cbse.id);
+              setGradeId(class12.id);
+              setSyllabusId(econSyl.id);
+              setHasExamTracks(econSyl.has_exam_tracks);
+              setSelectedSubjectId(econSyl.subject_id.toString());
+              autoSelectRef.current.pendingUnit = true;
+              onChange({
+                syllabusId: econSyl.id, syllabusTitle: econSyl.title,
+                unitId: null, chapterId: null, subtopicId: null,
+                markId: null, typeId: null, difficultyId: null, examTrack: null,
+              });
+            }
+          }
+        }
+      } catch { /* localStorage unavailable — skip auto-select */ }
     });
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load college specializations when program chosen ──
   useEffect(() => {
@@ -203,15 +244,31 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       fetch(`${API}/questions/types?syllabus_id=${syllabusId}`).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`).then((r) => r.json()),
     ]).then(([u, t, m]) => {
-    setUnits(u); setTypes(t); setAllowedMarks(m);
-    onFreeUnitResolved?.(u[0]?.id ?? null);
-  });
+      setUnits(u); setTypes(t); setAllowedMarks(m);
+      onFreeUnitResolved?.(u[0]?.id ?? null);
+      // Auto-select first unit if this load was triggered by the default auto-selection.
+      if (autoSelectRef.current.pendingUnit && (u as Option[]).length > 0) {
+        autoSelectRef.current.pendingUnit    = false;
+        autoSelectRef.current.pendingChapter = true;
+        const firstUnit = (u as Option[])[0]!;
+        onChange({ ...filtersRef.current, unitId: Number(firstUnit.id), chapterId: null, subtopicId: null });
+      }
+    });
   }, [syllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
   useEffect(() => {
     if (!filters.unitId) { setChapters([]); setSubtopics([]); return; }
-    fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`).then((r) => r.json()).then(setChapters);
+    fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`)
+      .then((r) => r.json())
+      .then((data: Option[]) => {
+        setChapters(data);
+        // Auto-select first chapter if this load was triggered by the default auto-selection.
+        if (autoSelectRef.current.pendingChapter && data.length > 0) {
+          autoSelectRef.current.pendingChapter = false;
+          onChange({ ...filtersRef.current, chapterId: Number(data[0]!.id), subtopicId: null });
+        }
+      });
   }, [filters.unitId]);
 
   // ── Load subtopics when chapter chosen ──
@@ -472,7 +529,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
             setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); setCompetitiveLevelId(null); setCompetitivePaperId(null);
             setSyllabusId(null); setSelectedSubjectId("");
-            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
           }}
         />
 
@@ -488,7 +545,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
             setCompetitiveLevelId(null); setCompetitivePaperId(null);
             setSyllabusId(null); setSelectedSubjectId("");
-            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+            onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
           }}
         />
 
@@ -503,7 +560,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCompetitiveLevelId(id); setCompetitivePaperId(null);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
         )}
@@ -517,7 +574,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCompetitivePaperId(id);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
         )}
@@ -533,7 +590,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCollegeInstTypeId(id); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
           <Dropdown
@@ -545,7 +602,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCollegeProgramId(id); setCollegeSpecId(null); setCollegeSemesterId(null);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
           <Dropdown
@@ -557,7 +614,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCollegeSpecId(id); setCollegeSemesterId(null);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
           <Dropdown
@@ -569,7 +626,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const id = v ? Number(v) : null;
               setCollegeSemesterId(id);
               setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
         </>)}
@@ -584,7 +641,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             onChange={(v) => {
               const id = v ? Number(v) : null;
               setStateId(id); setGradeId(null); setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
         )}
@@ -599,7 +656,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             onChange={(v) => {
               const id = v ? Number(v) : null;
               setGradeId(id); setSyllabusId(null); setSelectedSubjectId("");
-              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId });
+              onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: filters.difficultyId, examTrack: null });
             }}
           />
         )}

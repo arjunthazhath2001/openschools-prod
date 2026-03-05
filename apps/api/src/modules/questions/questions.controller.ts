@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as XLSX from "xlsx";
 import { questionsService } from "./questions.service.js";
+import { cacheGet, cacheSet } from "../../config/redis.js";
 import {
   createModeSchema, updateModeSchema, modeIdParamSchema,
   createTypeSchema, updateTypeSchema, typeIdParamSchema, typeQuerySchema,
@@ -105,8 +106,15 @@ export const questionsController = {
   },
 
   async getQuestions(req: Request, res: Response) {
-    const filters = questionQuerySchema.parse(req.query);
-    const data    = await questionsService.getQuestions(filters);
+    const filters  = questionQuerySchema.parse(req.query);
+    const cacheKey = `q:${JSON.stringify(filters)}`;
+
+    const cached = await cacheGet(cacheKey);
+    if (cached) { res.json(JSON.parse(cached)); return; }
+
+    const data = await questionsService.getQuestions(filters);
+    // Cache for 5 minutes. Short enough that newly approved questions appear promptly.
+    await cacheSet(cacheKey, JSON.stringify(data), 300);
     res.json(data);
   },
 

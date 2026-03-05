@@ -1,0 +1,34 @@
+import { Redis } from "ioredis";
+
+// Gracefully disabled when Redis is not available (no crash, just cache miss every time).
+let client: Redis | null = null;
+
+try {
+  client = new Redis(process.env.REDIS_URL ?? "redis://127.0.0.1:6379", {
+    lazyConnect:          true,
+    enableOfflineQueue:   false,
+    maxRetriesPerRequest: 0,
+    connectTimeout:       2000,
+  });
+  client.connect().catch(() => { client = null; });
+} catch {
+  client = null;
+}
+
+/** Get a cached value. Returns null on miss or if Redis is unavailable. */
+export async function cacheGet(key: string): Promise<string | null> {
+  if (!client) return null;
+  try { return await client.get(key); } catch { return null; }
+}
+
+/** Set a cached value with a TTL in seconds. Silently ignores errors. */
+export async function cacheSet(key: string, value: string, ttlSeconds: number): Promise<void> {
+  if (!client) return;
+  try { await client.set(key, value, "EX", ttlSeconds); } catch { /* ignore */ }
+}
+
+/** Delete one or more cache keys. */
+export async function cacheDel(...keys: string[]): Promise<void> {
+  if (!client || keys.length === 0) return;
+  try { await client.del(...keys); } catch { /* ignore */ }
+}
