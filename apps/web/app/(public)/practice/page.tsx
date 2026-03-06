@@ -395,7 +395,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         onClose={() => setSidebarOpen(false)}
       />
 
-      <main className="flex-1 relative z-10 flex flex-col min-h-screen">
+      <main className="flex-1 min-w-0 overflow-x-hidden relative z-10 flex flex-col min-h-screen">
 
         {/* ── Header ── */}
         <header

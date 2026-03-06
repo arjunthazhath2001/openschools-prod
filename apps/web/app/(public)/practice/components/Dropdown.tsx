@@ -30,10 +30,12 @@ export default function Dropdown({ label, value, options, onChange, placeholder 
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  // Auto-focus search when dropdown opens
+  // Auto-focus search when dropdown opens — skip on touch devices to prevent
+  // the mobile keyboard from popping up uninvited every time a dropdown opens.
   useEffect(() => {
     if (isOpen && searchRef.current) {
-      searchRef.current.focus();
+      const isTouch = window.matchMedia("(pointer: coarse)").matches;
+      if (!isTouch) searchRef.current.focus();
     }
     if (!isOpen) setSearch("");
   }, [isOpen]);
