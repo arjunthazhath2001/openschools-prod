@@ -32,6 +32,7 @@ export const Navbar = ({ children, className }: NavbarProps) => {
     <motion.div
       ref={ref}
       className={cn("fixed inset-x-0 top-0 z-50 w-full", className)}
+      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
     >
       {React.Children.map(children, (child) =>
         React.isValidElement(child)
@@ -115,8 +116,8 @@ export const MobileNav = ({ children, className, visible }: MobileNavProps) => {
           : "none",
         width:        visible ? "92%" : "100%",
         borderRadius: visible ? "16px" : "0px",
-        paddingLeft:  visible ? "12px" : "0px",
-        paddingRight: visible ? "12px" : "0px",
+        paddingLeft:  visible ? "16px" : "16px",
+        paddingRight: visible ? "16px" : "16px",
         y:            visible ? 12 : 0,
       }}
       transition={{ type: "spring", stiffness: 200, damping: 50 }}

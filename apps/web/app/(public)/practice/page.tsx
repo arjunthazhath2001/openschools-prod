@@ -399,8 +399,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
 
         {/* ── Header ── */}
         <header
-          className="sticky top-0 z-30 border-b border-[var(--card-border)] px-4 py-2.5 flex items-center justify-between"
-          style={{ background: "var(--sidebar-bg)", backdropFilter: "blur(20px)" }}
+          className="sticky top-0 z-30 border-b border-[var(--card-border)] px-5 py-3 flex items-center justify-between"
+          style={{
+            background: "var(--sidebar-bg)",
+            backdropFilter: "blur(20px)",
+            paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
+          }}
         >
           <div className="flex items-center gap-3">
             <button
