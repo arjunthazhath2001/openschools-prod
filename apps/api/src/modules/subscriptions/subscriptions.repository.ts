@@ -7,6 +7,24 @@ const rzp = new Razorpay({
 });
 
 export const subscriptionsRepository = {
+  adminGetAll: () =>
+    prisma.subscription.findMany({
+      orderBy: { created_at: "desc" },
+      select: {
+        id:                  true,
+        plan_type:           true,
+        syllabus_id:         true,
+        expiry_date:         true,
+        is_active:           true,
+        razorpay_order_id:   true,
+        razorpay_payment_id: true,
+        customer_phone:      true,
+        created_at:          true,
+        user:    { select: { id: true, name: true, email: true } },
+        syllabus: { select: { id: true, title: true } },
+      },
+    }),
+
   getStatus: async (user_id: number) => {
     const user = await prisma.user.findUnique({
       where:  { id: user_id },

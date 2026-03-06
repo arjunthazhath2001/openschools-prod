@@ -3,6 +3,7 @@ import { subscriptionsController } from "./subscriptions.controller.js";
 
 const router = Router();
 
+router.get("/admin/all",        subscriptionsController.adminGetAll);
 router.get("/status",           subscriptionsController.getStatus);
 router.get("/user-syllabi",     subscriptionsController.getUserSyllabi);
 router.post("/order",           subscriptionsController.createOrder);

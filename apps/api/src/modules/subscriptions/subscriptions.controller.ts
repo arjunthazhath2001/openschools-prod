@@ -1,7 +1,13 @@
 import { type Request, type Response } from "express";
 import { subscriptionsService } from "./subscriptions.service.js";
+import { subscriptionsRepository } from "./subscriptions.repository.js";
 
 export const subscriptionsController = {
+  adminGetAll: async (_req: Request, res: Response) => {
+    const rows = await subscriptionsRepository.adminGetAll();
+    res.json(rows);
+  },
+
   getStatus: async (req: Request, res: Response) => {
     const user_id = Number(req.query.user_id);
     if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
