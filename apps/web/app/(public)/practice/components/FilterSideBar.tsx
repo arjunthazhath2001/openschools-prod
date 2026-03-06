@@ -147,7 +147,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     // Version-based filter migration: bump FILTER_VERSION whenever the default
     // pre-fill changes so returning users get the new default instead of stale
     // saved filters from a previous default (e.g. old "Class 12 Economics").
-    const FILTER_VERSION = "v3-class8-english";
+    const FILTER_VERSION = "v4-class8-english";
     try {
       if (localStorage.getItem("openschools_filter_version") !== FILTER_VERSION) {
         localStorage.removeItem("openschools_saved_filters");
@@ -260,12 +260,16 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   }, [gradeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load units when syllabus known ──
+  // AbortController cancels the in-flight request when syllabusId changes, preventing a
+  // stale unit list from an old syllabus from triggering the pendingUnit auto-select.
   useEffect(() => {
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
+    const ac = new AbortController();
+    const { signal } = ac;
     Promise.all([
-      fetch(`${API}/academic/units?syllabus_id=${syllabusId}`).then((r) => r.json()),
-      fetch(`${API}/questions/types?syllabus_id=${syllabusId}`).then((r) => r.json()),
-      fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`).then((r) => r.json()),
+      fetch(`${API}/academic/units?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
+      fetch(`${API}/questions/types?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
+      fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
     ]).then(([u, t, m]) => {
       setUnits(u); setTypes(t); setAllowedMarks(m);
       onFreeUnitResolved?.(u[0]?.id ?? null);
@@ -276,13 +280,18 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         const firstUnit = (u as Option[])[0]!;
         onChange({ ...filtersRef.current, unitId: Number(firstUnit.id), chapterId: null, subtopicId: null });
       }
-    });
+    }).catch(() => {});
+    return () => ac.abort();
   }, [syllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
+  // AbortController cancels the in-flight request when unitId changes, preventing a
+  // stale chapter list from an old unit from triggering the pendingChapter auto-select
+  // and injecting the wrong chapter into the active filter state.
   useEffect(() => {
     if (!filters.unitId) { setChapters([]); setSubtopics([]); return; }
-    fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`)
+    const ac = new AbortController();
+    fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`, { signal: ac.signal })
       .then((r) => r.json())
       .then((data: Option[]) => {
         setChapters(data);
@@ -291,13 +300,18 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           autoSelectRef.current.pendingChapter = false;
           onChange({ ...filtersRef.current, chapterId: Number(data[0]!.id), subtopicId: null });
         }
-      });
+      })
+      .catch(() => {});
+    return () => ac.abort();
   }, [filters.unitId]);
 
   // ── Load subtopics when chapter chosen ──
   useEffect(() => {
     if (!filters.chapterId) { setSubtopics([]); return; }
-    fetch(`${API}/academic/subtopics?chapter_id=${filters.chapterId}`).then((r) => r.json()).then(setSubtopics);
+    const ac = new AbortController();
+    fetch(`${API}/academic/subtopics?chapter_id=${filters.chapterId}`, { signal: ac.signal })
+      .then((r) => r.json()).then(setSubtopics).catch(() => {});
+    return () => ac.abort();
   }, [filters.chapterId]);
 
   // ── Restore cascade state from saved filters ──

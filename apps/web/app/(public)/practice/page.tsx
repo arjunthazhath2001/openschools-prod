@@ -151,10 +151,17 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
 
   // ── Saved-filters persistence ─────────────────────────────────────────────
   // Restore saved filters once on mount (from a previous Submit click).
+  // Sanitize before applying: child filters without their parent are invalid
+  // and can arise from a past race condition in the cascade auto-select.
   useEffect(() => {
     try {
       const raw = localStorage.getItem("openschools_saved_filters");
-      if (raw) setFilters(JSON.parse(raw) as Filters);
+      if (raw) {
+        const saved = JSON.parse(raw) as Filters;
+        if (!saved.unitId)    { saved.chapterId = null; saved.subtopicId = null; }
+        if (!saved.chapterId) { saved.subtopicId = null; }
+        setFilters(saved);
+      }
     } catch { /* ignore */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
