@@ -8,7 +8,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 interface Question {
   id:            number;
   question_text: string;
-  answer:        string | null;
+  answer_text:   string;
   chapter:       { name: string } | null;
   subtopic:      { name: string } | null;
   mark:          { value: number } | null;

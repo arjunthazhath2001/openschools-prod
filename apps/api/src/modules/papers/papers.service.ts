@@ -8,7 +8,7 @@ import type { AdminGenerateInput, TeacherGenerateInput, TeacherOrderInput } from
 interface PaperQuestion {
   id:            number;
   question_text: string;
-  answer:        string | null;
+  answer_text:   string;
   mark:          { value: number } | null;
   chapter:       { name: string } | null;
   subtopic:      { name: string } | null;
@@ -82,7 +82,7 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
           <span class="q-num">${questionNumber}.</span>
           <div class="q-body">
             <div class="q-text">${qText}</div>
-            ${isAnswerKey && q.answer ? `<div class="q-answer"><strong>Ans:</strong> ${stripMarkdown(q.answer)}</div>` : ""}
+            ${isAnswerKey && q.answer_text ? `<div class="q-answer"><strong>Ans:</strong> ${stripMarkdown(q.answer_text)}</div>` : ""}
           </div>
           <span class="q-marks">[${markValue}]</span>
         </div>`;

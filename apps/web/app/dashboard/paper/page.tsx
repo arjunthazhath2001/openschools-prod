@@ -13,7 +13,7 @@ declare global {
 interface Question {
   id:            number;
   question_text: string;
-  answer:        string | null;
+  answer_text:   string;
   chapter:       { name: string } | null;
   subtopic:      { name: string } | null;
   mark:          { value: number } | null;
