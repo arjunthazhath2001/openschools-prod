@@ -62,6 +62,8 @@ export default function PracticePage() {
   const [view, setView]               = useState<"question" | "answer">("question");
   const [loading, setLoading]         = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Open sidebar by default on mobile (runs after mount to avoid hydration mismatch).
+  useEffect(() => { if (window.innerWidth < 1024) setSidebarOpen(true); }, []);
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [isPaywalled, setIsPaywalled]   = useState(false);
   // Fixed initial value avoids hydration mismatch (Math.random differs server vs client).
@@ -248,7 +250,8 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // When freeUnitId resolves (FilterSidebar units load completes), re-check whether the
   // currently active filter is already gated. Handles saved-filters restore: e.g. user
   // saved Unit 2 — on mount Unit 2 loads first, then units API fires and freeUnitId
-  // resolves to Unit 1. At that point we detect the mismatch and show the paywall.
+  // resolves to Unit 1. In that case, silently reset to the free unit rather than
+  // hard-blocking with a paywall (the paywall only appears on explicit navigation).
   useEffect(() => {
     if (freeUnitId === null) return;
     const covered =
@@ -259,7 +262,10 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     if (covered) return;
     const unitGated    = filters.unitId    !== null && filters.unitId    !== freeUnitId;
     const chapterGated = freeChapterId     !== null && filters.chapterId !== null && filters.chapterId !== freeChapterId;
-    if (unitGated || chapterGated) setIsPaywalled(true);
+    if (unitGated || chapterGated) {
+      // Reset saved filters to the free unit/chapter instead of showing paywall on load.
+      setFilters((f) => ({ ...f, unitId: freeUnitId, chapterId: null, subtopicId: null }));
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freeUnitId, freeChapterId]);
 
