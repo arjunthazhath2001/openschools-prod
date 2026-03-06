@@ -14,6 +14,7 @@ import authRoutes               from "../modules/auth/auth.routes.js";
 import languagesRoutes          from "../modules/languages/languages.routes.js";
 import subscriptionsRoutes      from "../modules/subscriptions/subscriptions.routes.js";
 import filterInitRoutes         from "../modules/filter-init/filter-init.routes.js";
+import papersRoutes             from "../modules/papers/papers.routes.js";
 
 const router = Router();
 
@@ -43,5 +44,6 @@ router.use("/auth",               authRoutes);
 router.use("/languages",          languagesRoutes);
 router.use("/subscriptions",      subscriptionsRoutes);
 router.use("/filter-init",        filterInitRoutes);
+router.use("/papers",             papersRoutes);
 
 export const mainRouter = router;

@@ -1,0 +1,34 @@
+import { z } from "zod";
+
+const paperDetailsSchema = z.object({
+  school_name:  z.string().min(1).max(200),
+  exam_title:   z.string().min(1).max(200),
+  subject:      z.string().min(1).max(200),
+  class_name:   z.string().min(1).max(100),
+  time_allowed: z.string().min(1).max(100),
+  instructions: z.array(z.string()).optional(),
+});
+
+export const adminGenerateSchema = paperDetailsSchema.extend({
+  question_ids: z.array(z.number().int().positive()).min(1).max(150),
+});
+
+export const teacherOrderSchema = z.object({
+  user_id:      z.number().int().positive(),
+  syllabus_id:  z.number().int().positive(),
+  question_ids: z.array(z.number().int().positive()).min(1).max(150),
+});
+
+export const teacherGenerateSchema = paperDetailsSchema.extend({
+  user_id:             z.number().int().positive(),
+  purchase_id:         z.number().int().positive(),
+  syllabus_id:         z.number().int().positive(),
+  question_ids:        z.array(z.number().int().positive()).min(1).max(150),
+  razorpay_order_id:   z.string().min(1),
+  razorpay_payment_id: z.string().min(1),
+  razorpay_signature:  z.string().min(1),
+});
+
+export type AdminGenerateInput   = z.infer<typeof adminGenerateSchema>;
+export type TeacherOrderInput    = z.infer<typeof teacherOrderSchema>;
+export type TeacherGenerateInput = z.infer<typeof teacherGenerateSchema>;

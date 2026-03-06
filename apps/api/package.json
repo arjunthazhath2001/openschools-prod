@@ -24,6 +24,7 @@
     "express-rate-limit": "^8.2.1",
     "ioredis": "^5.10.0",
     "multer": "^2.0.2",
+    "puppeteer": "^24.0.0",
     "razorpay": "^2.9.6",
     "supermemory": "^4.11.1",
     "xlsx": "^0.18.5",
