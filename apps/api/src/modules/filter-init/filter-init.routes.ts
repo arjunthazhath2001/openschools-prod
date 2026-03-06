@@ -9,7 +9,6 @@ import { competitiveExamsService } from "../competitive-exams/competitive-exams.
 const router = Router();
 
 const CACHE_KEY = "filter:init";
-const CACHE_TTL = 3600; // 1 hour
 
 /**
  * GET /filter-init
@@ -66,7 +65,9 @@ router.get("/", async (_req: Request, res: Response) => {
   };
 
   const json = JSON.stringify(payload);
-  await cacheSet(CACHE_KEY, json, CACHE_TTL);
+  // No TTL — cache permanently. Invalidated explicitly when admin adds/updates
+  // syllabi, boards, grades, subjects, or any other filter-related data.
+  await cacheSet(CACHE_KEY, json, 0);
 
   res.setHeader("Content-Type", "application/json");
   res.send(json);

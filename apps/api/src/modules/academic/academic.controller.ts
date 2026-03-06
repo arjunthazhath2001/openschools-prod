@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import * as XLSX from "xlsx";
 import { academicService } from "./academic.service.js";
-import { cacheGet, cacheSet, cacheDel } from "../../config/redis.js";
+import { cacheGet, cacheSet } from "../../config/redis.js";
 import {
   createSubjectSchema, updateSubjectSchema, subjectIdParamSchema,
   createDifficultySchema, updateDifficultySchema, difficultyIdParamSchema,

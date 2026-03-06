@@ -21,10 +21,16 @@ export async function cacheGet(key: string): Promise<string | null> {
   try { return await client.get(key); } catch { return null; }
 }
 
-/** Set a cached value with a TTL in seconds. Silently ignores errors. */
-export async function cacheSet(key: string, value: string, ttlSeconds: number): Promise<void> {
+/** Set a cached value. Pass ttlSeconds=0 (or omit) to cache permanently. */
+export async function cacheSet(key: string, value: string, ttlSeconds = 0): Promise<void> {
   if (!client) return;
-  try { await client.set(key, value, "EX", ttlSeconds); } catch { /* ignore */ }
+  try {
+    if (ttlSeconds > 0) {
+      await client.set(key, value, "EX", ttlSeconds);
+    } else {
+      await client.set(key, value); // no expiry
+    }
+  } catch { /* ignore */ }
 }
 
 /** Delete one or more cache keys. */
