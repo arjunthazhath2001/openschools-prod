@@ -10,6 +10,179 @@ OpenSchools is an **online study platform** for school and competitive-exam stud
 
 ---
 
+## Architecture Overview
+
+### System Architecture
+
+```mermaid
+flowchart TD
+    subgraph Client["Browser / Mobile"]
+        direction TB
+        U1[Student]
+        U2[Teacher]
+        U3[Admin]
+    end
+
+    subgraph Web["apps/web — Next.js 16 (port 3002)"]
+        direction TB
+        MKT["(marketing)/ — Public landing pages"]
+        PUB["(public)/practice — Question practice feed"]
+        DASH["dashboard/ — Student & teacher portal"]
+        ADM["arjun-adm/ — Admin panel"]
+    end
+
+    subgraph API["apps/api — Express 5 (port 5000)"]
+        direction TB
+        AUTH["/auth — User sync & sessions"]
+        ACQ["/academic — Syllabus, units, chapters"]
+        QST["/questions — Question CRUD"]
+        PRC["/practice — Feed, likes, comments"]
+        SUB["/subscriptions — Plans & access control"]
+        PAP["/papers — Exam paper generation"]
+        GEN["/question-generator — AI generation"]
+        DOC["/documents — Textbook upload"]
+        BLG["/blog — Blog posts"]
+        GEO["/geography — Countries → districts"]
+        INS["/institutions — Schools & boards"]
+        CTX["/contests — Competitions"]
+        FLT["/filter-init — Cached filter data"]
+    end
+
+    subgraph Ext["External Services"]
+        CLERK["Clerk — Auth"]
+        RZP["Razorpay — Payments"]
+        SMEM["Supermemory — Doc search"]
+        AI["Claude (Anthropic) — AI"]
+        REDIS["Redis — Cache"]
+        PG["PostgreSQL (Neon) — DB"]
+        PPT["Puppeteer — PDF generation"]
+    end
+
+    Client -->|HTTPS| Web
+    Web -->|REST API calls| API
+    Web -->|Auth session| CLERK
+    API -->|Read/write| PG
+    API -->|Cache| REDIS
+    API -->|Verify tokens| CLERK
+    API -->|Create orders| RZP
+    API -->|Search docs| SMEM
+    AI -->|Generate questions| API
+    SMEM -->|Context chunks| API
+    API -->|HTML→PDF| PPT
+    Web -->|Razorpay checkout.js| RZP
+
+    style Client fill:#1e293b,color:#94a3b8
+    style Web fill:#0f172a,color:#60a5fa
+    style API fill:#0f172a,color:#34d399
+    style Ext fill:#0f172a,color:#f59e0b
+```
+
+### Request Flow — Practice Page
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant W as Next.js (web)
+    participant A as Express API
+    participant R as Redis
+    participant D as PostgreSQL
+    participant C as Clerk
+
+    B->>W: GET /practice
+    W->>A: GET /filter-init
+    A->>R: GET "filter:init"
+    alt cache hit
+        R-->>A: cached JSON
+    else cache miss
+        A->>D: query syllabi, boards, grades…
+        D-->>A: data
+        A->>R: SET "filter:init" (permanent)
+        A-->>W: filter options
+    end
+    W-->>B: render page with filters
+
+    B->>A: GET /practice/questions?filters…
+    A->>D: findMany(Question) with where
+    D-->>A: questions array
+    A-->>B: paginated questions
+
+    B->>C: user clicks question (signed in)
+    C-->>B: session token
+    B->>A: POST /practice/questions/:id/record-view
+    A->>D: increment free_questions_used
+    A->>D: check active Subscription
+    D-->>A: { allowed: bool, questions_used }
+    A-->>B: { allowed, questions_used }
+    alt not allowed
+        B->>B: show Paywall modal
+    end
+```
+
+### Request Flow — Paper Generation (Teacher)
+
+```mermaid
+sequenceDiagram
+    participant T as Teacher Browser
+    participant A as Express API
+    participant D as PostgreSQL
+    participant R as Razorpay
+    participant P as Puppeteer
+
+    T->>A: GET /papers/questions?syllabus_id=X
+    A->>D: findMany(Question) where mode=PAPER
+    D-->>A: question list
+    A-->>T: questions
+
+    T->>A: POST /papers/teacher/order { user_id, question_ids, syllabus_id }
+    A->>D: sum marks → compute price
+    A->>D: INSERT Purchase (PENDING)
+    A->>R: orders.create(amount)
+    R-->>A: { order_id }
+    A-->>T: { purchase_id, order_id, amount, key_id }
+
+    T->>R: open Razorpay checkout
+    R-->>T: { payment_id, signature }
+
+    T->>A: POST /papers/teacher/generate { payment details + paper config }
+    A->>A: HMAC-SHA256 verify signature
+    A->>D: UPDATE Purchase → PAID
+    A->>D: getQuestionsByIds
+    D-->>A: questions with answer_text
+    A->>P: launch browser → renderHTML → pdf()
+    P-->>A: question PDF (base64)
+    P-->>A: answer key PDF (base64)
+    A->>D: INSERT GeneratedPaper
+    A-->>T: { question_pdf, answer_key_pdf }
+    T->>T: auto-download both PDFs
+```
+
+### Request Flow — AI Question Generation
+
+```mermaid
+sequenceDiagram
+    participant ADM as Admin Browser
+    participant A as Express API
+    participant SM as Supermemory
+    participant CL as Claude AI
+    participant D as PostgreSQL
+
+    ADM->>A: POST /question-generator/generate { syllabus_id, chapter_id, mark, mode… }
+    A->>D: fetch syllabus prompt config
+    A->>SM: search(chapter name + subject)
+    SM-->>A: relevant textbook passages
+    A->>CL: prompt + passages → generate N questions
+    CL-->>A: JSON [ { question_text, answer_text, quiz_question… } ]
+    A->>D: INSERT GenerationBatch
+    A->>D: INSERT Questions (is_approved=false)
+    A-->>ADM: { batch_id, count }
+
+    ADM->>A: PATCH /questions/:id { is_approved: true }
+    A->>D: UPDATE Question
+    A-->>ADM: updated question (now live for students)
+```
+
+---
+
 ## The Big Picture
 
 The project is split into three parts that live inside one codebase (called a "monorepo"):
@@ -267,6 +440,185 @@ Questions are stored in the `questions` table with direct FKs to `syllabus_id`, 
 
 ---
 
+## Entity Relationship Diagram (ERD)
+
+Key tables and their relationships (simplified — full schema in `packages/database/prisma/schema.prisma`):
+
+```mermaid
+erDiagram
+    User {
+        int id PK
+        string clerk_user_id
+        string name
+        string email
+        enum role "STUDENT|TEACHER|ADMIN"
+        int free_questions_used
+        string active_session_id
+    }
+
+    Syllabus {
+        int id PK
+        string title
+        string container_slug
+        int board_id FK
+        int grade_id FK
+        int subject_id FK
+        int competitive_exam_id FK
+        int affiliated_university_id FK
+        int program_id FK
+        int semester_id FK
+        string supermemory_api_key
+    }
+
+    Unit {
+        int id PK
+        int syllabus_id FK
+        string name
+    }
+
+    Chapter {
+        int id PK
+        int unit_id FK
+        string name
+    }
+
+    Subtopic {
+        int id PK
+        int chapter_id FK
+        string name
+    }
+
+    GenerationBatch {
+        int id PK
+        int syllabus_id FK
+        int chapter_id FK
+        int mode_id FK
+        int mark_id FK
+        int difficulty_level_id FK
+        datetime generated_at
+        int input_tokens
+        int output_tokens
+    }
+
+    Question {
+        int id PK
+        int syllabus_id FK
+        int chapter_id FK
+        int subtopic_id FK
+        int generation_batch_id FK
+        int mode_id FK
+        int mark_id FK
+        string question_text
+        string answer_text
+        boolean is_approved
+        boolean is_active
+        enum exam_track "BASIC|STANDARD"
+    }
+
+    Subscription {
+        int id PK
+        int user_id FK
+        int syllabus_id FK
+        enum plan_type "SINGLE|ALL"
+        date expiry_date
+        boolean is_active
+        string razorpay_order_id
+        string razorpay_payment_id
+    }
+
+    Purchase {
+        int id PK
+        int teacher_id FK
+        int syllabus_id FK
+        int total_marks
+        decimal total_amount
+        enum status "PENDING|PAID|FAILED"
+        string razorpay_order_id
+    }
+
+    GeneratedPaper {
+        int id PK
+        int teacher_id FK
+        int syllabus_id FK
+        int purchase_id FK
+        string question_pdf_url
+        string answer_key_pdf_url
+    }
+
+    PricingConfig {
+        int id PK
+        decimal price_per_mark
+        boolean is_active
+    }
+
+    Contest {
+        int id PK
+        int syllabus_id FK
+        string title
+        datetime start_time
+        datetime end_time
+        enum status "UPCOMING|LIVE|ENDED"
+    }
+
+    BlogPost {
+        int id PK
+        string title
+        string slug
+        string content
+        boolean is_published
+        string og_image_url
+    }
+
+    QuestionLike {
+        int user_id FK
+        int question_id FK
+    }
+
+    PracticeProgress {
+        int user_id FK
+        int syllabus_id FK
+        int questions_answered
+    }
+
+    StudentProfile {
+        int id PK
+        int user_id FK
+        int school_id FK
+        int grade_id FK
+    }
+
+    User ||--o{ Subscription : "buys"
+    User ||--o{ Purchase : "makes"
+    User ||--o{ GeneratedPaper : "owns"
+    User ||--o{ QuestionLike : "likes"
+    User ||--o{ PracticeProgress : "tracks"
+    User ||--o| StudentProfile : "has"
+
+    Syllabus ||--o{ Unit : "contains"
+    Syllabus ||--o{ GenerationBatch : "batches"
+    Syllabus ||--o{ Question : "has"
+    Syllabus ||--o{ Subscription : "for"
+    Syllabus ||--o{ Purchase : "for"
+    Syllabus ||--o{ Contest : "hosts"
+
+    Unit ||--o{ Chapter : "contains"
+    Chapter ||--o{ Subtopic : "contains"
+    Chapter ||--o{ Question : "has"
+    Chapter ||--o{ GenerationBatch : "batches"
+    Subtopic ||--o{ Question : "categorises"
+
+    GenerationBatch ||--o{ Question : "produces"
+
+    Purchase ||--o{ GeneratedPaper : "unlocks"
+    Purchase ||--o{ PaperGenerationJob : "triggers"
+
+    GeneratedPaper ||--o{ TeacherQuestionUsage : "records"
+    Question ||--o{ TeacherQuestionUsage : "used in"
+    Question ||--o{ QuestionLike : "receives"
+```
+
+---
+
 ## How Deployment Works (CI/CD)
 
 Every time code is pushed to the `main` branch on GitHub, the following happens **automatically** — no manual steps needed:
@@ -375,7 +727,7 @@ pnpm --filter @repo/database exec prisma migrate dev    # Create a new migration
 **Signed-in users:** 20 lifetime free questions (`users.free_questions_used` counter, incremented on the backend by `POST /practice/questions/:id/record-view`). On the 21st, a paywall modal appears.
 
 **Paid plans (via Razorpay):**
-- **SINGLE** plan (₹199/year): access to one chosen syllabus only
+- **SINGLE** plan (₹100/year): access to one chosen syllabus only
 - **ALL** plan (₹499/year): unlimited access across all syllabi
 
 Subscriptions expire after 1 year (`expiry_date`). The `Subscription` table records each payment with `razorpay_order_id` and `razorpay_payment_id`.
@@ -395,6 +747,40 @@ Subscriptions expire after 1 year (`expiry_date`). The `Subscription` table reco
 | Signed in, active `SINGLE` plan for syllabus X | Next on syllabus Y | Paywall modal |
 
 Teachers purchase exam paper generation separately (priced per mark via `PricingConfig`).
+
+### Exam Paper Generation
+
+Teachers pay per mark to generate CBSE-format exam papers from a curated question bank.
+
+**Question setup (admin):**
+1. In Question Generator, set **Mode = PAPER** when generating
+2. Approve questions → they appear in the paper generator's question bank
+
+**Admin flow** (`/arjun-adm/paper-generator` — free):
+1. Filter by syllabus / unit / chapter → Load Questions
+2. Checkbox-select questions
+3. Fill paper details (school name, exam title, subject, class, time)
+4. Click **Generate & Download PDFs** → two PDFs download instantly (no payment, no DB record)
+
+**Teacher flow** (`/dashboard/paper` — paid, 3-step wizard):
+1. **Select Questions** — same filter UI; live cost preview ("20 selected · 45 marks · ₹22.50")
+2. **Paper Details** — fill school name, exam title, subject, class, time
+3. **Pay & Download** — Razorpay checkout opens; after payment both PDFs auto-download
+
+**PDF format (CBSE style):**
+- School name header, subject/class/time meta row, general instructions
+- Questions grouped into **Section A** (1 mark), **Section B** (2 marks), etc.
+- Separate answer key PDF with answers shown inline; "NOT FOR DISTRIBUTION" banner
+
+**Pricing setup** (run once in DB):
+```sql
+INSERT INTO pricing_config (price_per_mark, is_active) VALUES (0.50, true);
+```
+
+**VPS dependency** (if Puppeteer fails to launch):
+```bash
+apt-get install -y chromium-browser libnss3 libatk-bridge2.0-0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2
+```
 
 ### Spirit Animals
 
@@ -436,6 +822,8 @@ The admin panel is only accessible to users with the `ADMIN` role. It controls t
 | **Documents** | Upload PDFs/DOCXs that Claude reads when generating questions |
 | **Question Generator** | Trigger AI generation; set subtopic, mark, difficulty, question type |
 | **Questions** | Review, approve, or reject AI-generated questions |
+| **Paper Generator** | Generate CBSE-format exam papers (free for admin) — select PAPER-mode questions, fill paper details, download question paper + answer key PDFs |
+| **Purchases** | View all teacher paper purchases — revenue stats, Razorpay payment IDs, purchase status |
 | **Blog** | Write and publish articles with SEO metadata |
 | **Syllabi** | View, activate/deactivate syllabi; per-syllabus Supermemory keys set via Neon SQL editor |
 
@@ -509,6 +897,26 @@ POST /order    { user_id, plan_type, syllabus_id? } — create Razorpay order (m
 POST /verify   { user_id, razorpay_payment_id, razorpay_order_id, razorpay_signature, plan_type, syllabus_id? }
 ```
 
+### Papers — `/papers`
+```
+GET  /questions?syllabus_id=X[&unit_id=Y&chapter_id=Z]
+                                        — PAPER-mode approved questions for selection
+GET  /pricing                           — { price_per_mark } from pricing_config table
+POST /admin/generate                    — free PDF generation for admin; returns base64 PDFs
+     { question_ids[], school_name, exam_title, subject, class_name, time_allowed }
+
+POST /teacher/order                     — create Razorpay order + Purchase record (PENDING)
+     { user_id, syllabus_id, question_ids[] }
+     → { purchase_id, order_id, amount, key_id }
+
+POST /teacher/generate                  — verify Razorpay signature + generate PDFs
+     { user_id, purchase_id, razorpay_order_id, razorpay_payment_id, razorpay_signature,
+       question_ids[], school_name, exam_title, subject, class_name, time_allowed }
+     → { question_pdf: base64, answer_key_pdf: base64 }
+
+GET  /teacher/history?user_id=X         — list of GeneratedPaper rows for teacher
+```
+
 ### Institutions — `/institutions`
 ```
 GET  /public/institutions               — active institution types (UG, PG, ...)
@@ -565,4 +973,4 @@ All endpoints accept `.xlsx`, `.xls`, or `.csv`. Column names are **case-insensi
 
 ---
 
-*Last updated: 2026-03-04*
+*Last updated: 2026-03-06*
