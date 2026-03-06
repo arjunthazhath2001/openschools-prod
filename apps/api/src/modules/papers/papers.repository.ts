@@ -122,4 +122,86 @@ export const papersRepository = {
     }),
 
   getPurchaseById: (id: number) => prisma.purchase.findUnique({ where: { id } }),
+
+  // ─── Practice mode questions (for marketing paper selection) ────────────────
+  getPracticeQuestions: (filters: {
+    syllabus_id?: number;
+    unit_id?:     number;
+    chapter_id?:  number;
+  }) => {
+    const where: Record<string, unknown> = {
+      is_approved: true,
+      is_active:   true,
+      mode:        { name: "PRACTICE" },
+    };
+    if (filters.syllabus_id !== undefined) where.syllabus_id = filters.syllabus_id;
+    if (filters.unit_id     !== undefined) where.unit_id     = filters.unit_id;
+    if (filters.chapter_id  !== undefined) where.chapter_id  = filters.chapter_id;
+
+    return prisma.question.findMany({
+      where,
+      orderBy: [{ chapter_id: "asc" }, { mark_id: "asc" }, { id: "asc" }],
+      include: {
+        chapter:          { select: { name: true } },
+        subtopic:         { select: { name: true } },
+        mark:             { select: { value: true } },
+        difficulty_level: { select: { level: true } },
+        question_type:    { select: { name: true } },
+      },
+    });
+  },
+
+  // ─── Marketing paper ─────────────────────────────────────────────────────────
+  createMarketingPaper: async (data: {
+    title:       string;
+    subject:     string;
+    class_name:  string;
+    pdf_path:    string;
+    question_ids: number[];
+  }) => {
+    return prisma.marketingPaper.create({
+      data: {
+        title:      data.title,
+        subject:    data.subject,
+        class_name: data.class_name,
+        pdf_path:   data.pdf_path,
+        questions: {
+          create: data.question_ids.map((qid, i) => ({
+            question_id: qid,
+            position:    i + 1,
+          })),
+        },
+      },
+    });
+  },
+
+  getMarketingPaper: (token: string) =>
+    prisma.marketingPaper.findUnique({
+      where: { token },
+      include: {
+        questions: {
+          orderBy: { position: "asc" },
+          include: {
+            question: {
+              include: {
+                chapter:          { select: { name: true } },
+                subtopic:         { select: { name: true } },
+                mark:             { select: { value: true } },
+                difficulty_level: { select: { level: true } },
+                question_type:    { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+
+  listMarketingPapers: () =>
+    prisma.marketingPaper.findMany({
+      orderBy: { created_at: "desc" },
+      select: { id: true, token: true, title: true, subject: true, class_name: true, created_at: true },
+    }),
+
+  updateMarketingPaperPdfPath: (id: number, pdf_path: string) =>
+    prisma.marketingPaper.update({ where: { id }, data: { pdf_path } }),
 };

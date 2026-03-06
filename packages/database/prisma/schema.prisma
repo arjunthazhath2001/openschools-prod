@@ -503,14 +503,15 @@ model Question {
   difficulty_level DifficultyLevel @relation(fields: [difficulty_level_id], references: [id])
   mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
 
-  question_views          QuestionView[]
-  contest_questions       ContestQuestion[]
-  contest_submissions     ContestSubmission[]
-  teacher_question_usages TeacherQuestionUsage[]
-  practice_progress_last  PracticeProgress[]     @relation("LastQuestion")
-  question_likes          QuestionLike[]
-  question_comments       QuestionComment[]
-  question_reports        QuestionReport[]
+  question_views            QuestionView[]
+  contest_questions         ContestQuestion[]
+  contest_submissions       ContestSubmission[]
+  teacher_question_usages   TeacherQuestionUsage[]
+  practice_progress_last    PracticeProgress[]     @relation("LastQuestion")
+  question_likes            QuestionLike[]
+  question_comments         QuestionComment[]
+  question_reports          QuestionReport[]
+  marketing_paper_questions MarketingPaperQuestion[]
 
   @@index([syllabus_id])
   @@index([generation_batch_id])
@@ -873,6 +874,33 @@ model TeacherQuestionUsage {
 
   @@id([teacher_id, question_id])
   @@map("teacher_question_usage")
+}
+
+model MarketingPaper {
+  id         Int      @id @default(autoincrement())
+  token      String   @unique @default(uuid())
+  title      String
+  subject    String
+  class_name String
+  pdf_path   String   @db.Text
+  created_at DateTime @default(now())
+
+  questions MarketingPaperQuestion[]
+
+  @@map("marketing_papers")
+}
+
+model MarketingPaperQuestion {
+  id          Int @id @default(autoincrement())
+  paper_id    Int
+  question_id Int
+  position    Int
+
+  paper    MarketingPaper @relation(fields: [paper_id], references: [id])
+  question Question       @relation(fields: [question_id], references: [id])
+
+  @@index([paper_id])
+  @@map("marketing_paper_questions")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

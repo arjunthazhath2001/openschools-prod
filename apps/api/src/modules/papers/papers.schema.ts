@@ -29,6 +29,16 @@ export const teacherGenerateSchema = paperDetailsSchema.extend({
   razorpay_signature:  z.string().min(1),
 });
 
-export type AdminGenerateInput   = z.infer<typeof adminGenerateSchema>;
-export type TeacherOrderInput    = z.infer<typeof teacherOrderSchema>;
-export type TeacherGenerateInput = z.infer<typeof teacherGenerateSchema>;
+export const marketingGenerateSchema = z.object({
+  question_ids: z.array(z.number().int().positive()).min(1).max(150),
+  title:        z.string().min(1).max(200),
+  subject:      z.string().min(1).max(200),
+  class_name:   z.string().min(1).max(100),
+  exam_title:   z.string().min(1).max(200),
+  time_allowed: z.string().min(1).max(100),
+});
+
+export type AdminGenerateInput      = z.infer<typeof adminGenerateSchema>;
+export type TeacherOrderInput       = z.infer<typeof teacherOrderSchema>;
+export type TeacherGenerateInput    = z.infer<typeof teacherGenerateSchema>;
+export type MarketingGenerateInput  = z.infer<typeof marketingGenerateSchema>;

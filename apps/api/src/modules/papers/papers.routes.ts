@@ -3,11 +3,17 @@ import { papersController } from "./papers.controller.js";
 
 const router = Router();
 
-router.get("/questions",          papersController.getQuestions);
-router.get("/pricing",            papersController.getPricing);
-router.post("/admin/generate",    papersController.adminGenerate);
-router.post("/teacher/order",     papersController.teacherOrder);
-router.post("/teacher/generate",  papersController.teacherGenerate);
-router.get("/teacher/history",    papersController.teacherHistory);
+router.get("/questions",                      papersController.getQuestions);
+router.get("/pricing",                        papersController.getPricing);
+router.post("/admin/generate",                papersController.adminGenerate);
+router.post("/teacher/order",                 papersController.teacherOrder);
+router.post("/teacher/generate",              papersController.teacherGenerate);
+router.get("/teacher/history",                papersController.teacherHistory);
+router.get("/teacher/download/:paper_id",     papersController.teacherDownload);
+router.get("/practice-questions",             papersController.getPracticeQuestions);
+router.get("/marketing/list",                 papersController.listMarketingPapers);
+router.post("/marketing/generate",            papersController.marketingGenerate);
+router.get("/marketing/:token/pdf",           papersController.downloadMarketingPdf);
+router.get("/marketing/:token",               papersController.getMarketingPaper);
 
 export default router;

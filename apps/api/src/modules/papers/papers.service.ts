@@ -1,7 +1,26 @@
 import crypto                   from "crypto";
+import fs                       from "fs";
+import path                     from "path";
 import puppeteer                from "puppeteer";
 import { papersRepository }     from "./papers.repository.js";
-import type { AdminGenerateInput, TeacherGenerateInput, TeacherOrderInput } from "./papers.schema.js";
+import type { AdminGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput } from "./papers.schema.js";
+
+// ─── Storage ─────────────────────────────────────────────────────────────────
+
+const STORAGE_DIR = path.join(process.cwd(), "storage", "papers");
+
+function ensureStorageDir(sub: string): string {
+  const dir = path.join(STORAGE_DIR, sub);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function savePdf(sub: string, filename: string, base64: string): string {
+  const dir      = ensureStorageDir(sub);
+  const filepath = path.join(dir, filename);
+  fs.writeFileSync(filepath, Buffer.from(base64, "base64"));
+  return filepath;
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -201,6 +220,122 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
 </html>`;
 }
 
+// ─── Marketing paper HTML (questions + per-question answer URL) ───────────────
+
+function buildMarketingPaperHtml(
+  details: PaperDetails,
+  questions: PaperQuestion[],
+  token: string,
+  baseUrl: string,
+): string {
+  const totalMarks = questions.reduce((s, q) => s + (q.mark?.value ?? 1), 0);
+  const sections   = buildSections(questions);
+  const answerUrl  = `${baseUrl}/practice/paper/${token}`;
+
+  const defaultInstructions = details.instructions ?? [
+    "All questions are compulsory.",
+    "Read each question carefully before answering.",
+  ];
+
+  let questionNumber = 0;
+  let sectionIndex   = 0;
+  let sectionsHtml   = "";
+
+  for (const [markValue, qs] of sections) {
+    const label         = SECTION_LABELS[sectionIndex] ?? String.fromCharCode(65 + sectionIndex);
+    const totalSecMarks = qs.length * markValue;
+    sectionsHtml += `
+      <div class="section-header">
+        SECTION ${label} &mdash; (${qs.length} &times; ${markValue} = ${totalSecMarks} marks)
+      </div>`;
+
+    for (const q of qs) {
+      questionNumber++;
+      const qText = stripMarkdown(q.question_text);
+      const qUrl  = `${answerUrl}?pos=${questionNumber}`;
+      sectionsHtml += `
+        <div class="question">
+          <span class="q-num">${questionNumber}.</span>
+          <div class="q-body">
+            <div class="q-text">${qText}</div>
+            <div class="q-answer-link">Answer &rarr; <span class="url">${qUrl}</span></div>
+          </div>
+          <span class="q-marks">[${markValue}]</span>
+        </div>`;
+    }
+    sectionIndex++;
+  }
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Times New Roman", Times, serif;
+      font-size: 11pt;
+      color: #000;
+      padding: 18mm 20mm;
+      line-height: 1.45;
+    }
+    .header { text-align: center; margin-bottom: 10px; }
+    .school-name { font-size: 16pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+    .exam-title  { font-size: 13pt; font-weight: bold; margin-top: 3px; }
+    .subject-line { font-size: 11.5pt; margin-top: 3px; }
+    .divider-thick { border-top: 2px solid #000; margin: 7px 0 4px; }
+    .divider-thin  { border-top: 1px solid #000; margin: 4px 0 7px; }
+    .meta-row { display: flex; justify-content: space-between; font-size: 10.5pt; margin: 4px 0; }
+    .instructions-block { margin: 8px 0 12px; }
+    .instructions-block h4 { font-size: 10.5pt; font-weight: bold; margin-bottom: 3px; }
+    .instructions-block ol { padding-left: 18px; font-size: 10pt; }
+    .instructions-block li { margin-bottom: 2px; }
+    .answer-link-banner {
+      text-align: center;
+      font-size: 10pt;
+      padding: 5px 10px;
+      margin-bottom: 10px;
+      border: 1px dashed #555;
+      background: #fafafa;
+    }
+    .answer-link-banner a { color: #0066cc; }
+    .section-header { font-size: 11pt; font-weight: bold; text-align: center; margin: 14px 0 8px; letter-spacing: 0.3px; }
+    .question { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 10px; page-break-inside: avoid; }
+    .q-num  { min-width: 22px; font-weight: bold; flex-shrink: 0; }
+    .q-body { flex: 1; }
+    .q-text { }
+    .q-answer-link { font-size: 9pt; color: #0066cc; margin-top: 3px; }
+    .url { font-size: 8.5pt; }
+    .q-marks { min-width: 32px; text-align: right; font-size: 10pt; color: #333; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="school-name">${details.school_name}</div>
+    <div class="exam-title">${details.exam_title}</div>
+    <div class="subject-line">Subject: ${details.subject} &nbsp;&nbsp;|&nbsp;&nbsp; Class: ${details.class_name}</div>
+  </div>
+  <div class="divider-thick"></div>
+  <div class="meta-row">
+    <span>Time Allowed: ${details.time_allowed}</span>
+    <span>Maximum Marks: ${totalMarks}</span>
+  </div>
+  <div class="divider-thin"></div>
+  <div class="answer-link-banner">
+    &#128279; View all answers online: <strong>${answerUrl}</strong>
+  </div>
+  <div class="instructions-block">
+    <h4>General Instructions:</h4>
+    <ol>
+      ${defaultInstructions.slice(0, 2).map((i) => `<li>${i}</li>`).join("\n      ")}
+    </ol>
+  </div>
+  <div class="divider-thin"></div>
+  ${sectionsHtml}
+</body>
+</html>`;
+}
+
 // ─── Puppeteer PDF builder ────────────────────────────────────────────────────
 
 async function htmlToPdfBase64(html: string): Promise<string> {
@@ -267,7 +402,7 @@ export const papersService = {
     const questions = await papersRepository.getQuestionsByIds(input.question_ids);
     if (questions.length === 0) throw new Error("No valid questions found");
 
-    const totalMarks  = questions.reduce((s, q) => s + (q.mark?.value ?? 1), 0);
+    const totalMarks  = questions.reduce((s: number, q: { mark?: { value: number } | null }) => s + (q.mark?.value ?? 1), 0);
     const pricing     = await papersRepository.getActivePricing();
     const pricePerMark = pricing ? Number(pricing.price_per_mark) : 0.5;
     const totalAmount = parseFloat((totalMarks * pricePerMark).toFixed(2));
@@ -311,12 +446,16 @@ export const papersService = {
       htmlToPdfBase64(buildPaperHtml(details, questions, true)),
     ]);
 
+    // Save PDFs to disk for re-download
+    const qPath  = savePdf("teacher", `purchase_${input.purchase_id}_question.pdf`,    questionPdf);
+    const akPath = savePdf("teacher", `purchase_${input.purchase_id}_answer_key.pdf`,  answerKeyPdf);
+
     await papersRepository.completePurchase({
       purchase_id:        input.purchase_id,
       user_id:            input.user_id,
       syllabus_id:        input.syllabus_id,
-      question_pdf_url:   "generated",
-      answer_key_pdf_url: "generated",
+      question_pdf_url:   qPath,
+      answer_key_pdf_url: akPath,
     });
 
     return { question_pdf: questionPdf, answer_key_pdf: answerKeyPdf };
@@ -324,4 +463,78 @@ export const papersService = {
 
   // ─── Teacher paper history ────────────────────────────────────────────────
   getTeacherHistory: (user_id: number) => papersRepository.getTeacherPapers(user_id),
+
+  // ─── Marketing: browse practice questions ─────────────────────────────────
+  getPracticeQuestions: (filters: { syllabus_id?: number; unit_id?: number; chapter_id?: number }) =>
+    papersRepository.getPracticeQuestions(filters),
+
+  // ─── Marketing: generate marketing paper ──────────────────────────────────
+  marketingGenerate: async (input: MarketingGenerateInput) => {
+    const questions = await papersRepository.getQuestionsByIds(input.question_ids);
+    if (questions.length === 0) throw new Error("No valid questions found");
+
+    const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://openschools.space";
+
+    // Build a temporary paper record to get the token, then generate PDF with that URL.
+    // We create the record first with a placeholder pdf_path, then update after PDF is saved.
+    const paper = await papersRepository.createMarketingPaper({
+      title:        input.title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      pdf_path:     "pending",
+      question_ids: input.question_ids,
+    });
+
+    const answerUrl = `${BASE_URL}/practice/paper/${paper.token}`;
+
+    const details: PaperDetails = {
+      school_name:  input.title,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: [
+        "All questions are compulsory.",
+        "Read each question carefully before answering.",
+        `View answers online: ${answerUrl}`,
+      ],
+    };
+
+    // Build marketing HTML: questions with per-question answer URL
+    const marketingHtml = buildMarketingPaperHtml(details, questions, paper.token, BASE_URL);
+    const pdfBase64 = await htmlToPdfBase64(marketingHtml);
+
+    const pdfPath = savePdf("marketing", `marketing_${paper.id}.pdf`, pdfBase64);
+
+    // Update pdf_path now that we have the file
+    await papersRepository.updateMarketingPaperPdfPath(paper.id, pdfPath);
+
+    return { pdf: pdfBase64, token: paper.token, answer_url: answerUrl };
+  },
+
+  // ─── Marketing: get paper for public sequential view ──────────────────────
+  getMarketingPaper: async (token: string) => {
+    const paper = await papersRepository.getMarketingPaper(token);
+    if (!paper) throw new Error("Paper not found");
+    return {
+      token:      paper.token,
+      title:      paper.title,
+      subject:    paper.subject,
+      class_name: paper.class_name,
+      questions:  paper.questions.map((pq: { question: PaperQuestion }) => pq.question),
+    };
+  },
+
+  // ─── Marketing: list all papers (admin) ───────────────────────────────────
+  listMarketingPapers: () => papersRepository.listMarketingPapers(),
+
+  // ─── Teacher: re-download saved PDF ───────────────────────────────────────
+  getTeacherPdfPath: async (paper_id: number, user_id: number, type: "question" | "answer_key") => {
+    const papers = await papersRepository.getTeacherPapers(user_id);
+    const paper  = papers.find((p: { id: number }) => p.id === paper_id);
+    if (!paper) throw new Error("Paper not found");
+    const filepath = type === "question" ? paper.question_pdf_url : paper.answer_key_pdf_url;
+    if (!filepath || filepath === "generated") throw new Error("PDF not available for re-download");
+    return filepath;
+  },
 };
