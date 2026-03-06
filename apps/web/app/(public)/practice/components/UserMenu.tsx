@@ -5,22 +5,34 @@ import { useUser, useClerk } from "@clerk/nextjs";
 import { LayoutDashboard, LogOut } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 export default function UserMenu() {
   const { isSignedIn, user } = useUser();
   const { signOut } = useClerk();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    function onMouseDown(e: MouseEvent) {
+    function onPointerDown(e: PointerEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     }
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 
-  if (!isSignedIn) return null;
+  if (!isSignedIn) {
+    return (
+      <button
+        onClick={() => router.push("/sign-in")}
+        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+        style={{ background: "linear-gradient(to bottom, #3B82F6, #2563EB)", border: "1px solid rgba(255,255,255,0.15)" }}
+      >
+        Sign in
+      </button>
+    );
+  }
 
   const initials =
     ((user.firstName?.[0] ?? "") + (user.lastName?.[0] ?? "")).toUpperCase() ||
