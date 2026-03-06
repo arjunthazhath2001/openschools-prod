@@ -175,7 +175,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       setAllPrograms(prog);
       setAllCollegeSemesters(sem);
 
-      // ── Auto-select CBSE → Class 12 → Economics on first visit (no saved filters) ──
+      // ── Auto-select CBSE → Class 8 → English on first visit (no saved filters) ──
       try {
         if (!localStorage.getItem("openschools_saved_filters")) {
           const bArr = b as { id: number; name: string }[];
@@ -184,25 +184,25 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
             return n >= 6 && n <= 12;
           });
-          const cbse    = bArr.find((x) => x.name.toUpperCase() === "CBSE");
-          const class12 = gArr.find((gr) => /12/.test(gr.name));
-          if (cbse && class12) {
-            const econSyl = sArr.find((syl) =>
+          const cbse   = bArr.find((x) => x.name.toUpperCase() === "CBSE");
+          const class8 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 8);
+          if (cbse && class8) {
+            const engSyl = sArr.find((syl) =>
               syl.board_id === cbse.id &&
-              syl.grade_id === class12.id &&
+              syl.grade_id === class8.id &&
               syl.state_id === null &&
-              syl.subject.name.toLowerCase() === "economics"
+              syl.subject.name.toLowerCase() === "english"
             );
-            if (econSyl) {
+            if (engSyl) {
               setInstType("school");
               setBoardId(cbse.id);
-              setGradeId(class12.id);
-              setSyllabusId(econSyl.id);
-              setHasExamTracks(econSyl.has_exam_tracks);
-              setSelectedSubjectId(econSyl.subject_id.toString());
+              setGradeId(class8.id);
+              setSyllabusId(engSyl.id);
+              setHasExamTracks(engSyl.has_exam_tracks);
+              setSelectedSubjectId(engSyl.subject_id.toString());
               autoSelectRef.current.pendingUnit = true;
               onChange({
-                syllabusId: econSyl.id, syllabusTitle: econSyl.title,
+                syllabusId: engSyl.id, syllabusTitle: engSyl.title,
                 unitId: null, chapterId: null, subtopicId: null,
                 markId: null, typeId: null, difficultyId: null, examTrack: null,
               });
@@ -483,18 +483,18 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       `}</style>
 
       {/* Header */}
-      <div className="relative flex items-center justify-center px-4 py-2.5 border-b border-[var(--card-border)]">
-        <Link href="/" className="flex items-center gap-1">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--card-border)]">
+        <Link href="/" className="flex items-center gap-2">
           <img
             src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
             alt="OpenSchools logo"
-            className="h-9 w-9 object-contain shrink-0"
+            className="h-8 w-8 object-contain shrink-0"
           />
           <span className={`${inter.className} text-sm font-bold text-[var(--foreground)]`}>
             OpenSchools
           </span>
         </Link>
-        <div className="absolute right-3 flex items-center gap-1">
+        <div className="flex items-center gap-1">
           {activeCount > 0 && (
             <button onClick={resetAll} className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer" title="Reset filters">
               <RotateCcw size={14} className="text-[var(--muted)]" />
