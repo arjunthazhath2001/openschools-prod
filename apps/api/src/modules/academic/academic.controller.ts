@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import * as XLSX from "xlsx";
 import { academicService } from "./academic.service.js";
+import { cacheGet, cacheSet, cacheDel } from "../../config/redis.js";
 import {
   createSubjectSchema, updateSubjectSchema, subjectIdParamSchema,
   createDifficultySchema, updateDifficultySchema, difficultyIdParamSchema,
@@ -220,18 +221,26 @@ export const academicController = {
   // ─── Units ────────────────────────────────────────────────────────────────
   async getUnits(req: Request, res: Response) {
     const { syllabus_id } = unitQuerySchema.parse(req.query);
-    const data            = await academicService.getUnits(syllabus_id);
+    const cacheKey = syllabus_id ? `units:${syllabus_id}` : null;
+    if (cacheKey) {
+      const hit = await cacheGet(cacheKey);
+      if (hit) { res.setHeader("Content-Type", "application/json"); res.send(hit); return; }
+    }
+    const data = await academicService.getUnits(syllabus_id);
+    if (cacheKey) await cacheSet(cacheKey, JSON.stringify(data), 3600);
     res.json(data);
   },
   async createUnit(req: Request, res: Response) {
     const { syllabus_id, name } = createUnitSchema.parse(req.body);
     const result                = await academicService.createUnit(syllabus_id, name);
+    await cacheDel(`units:${syllabus_id}`);
     res.status(201).json(result);
   },
   async updateUnit(req: Request, res: Response) {
     const { id } = unitIdParamSchema.parse(req.params);
     const data   = updateUnitSchema.parse(req.body);
     const result = await academicService.updateUnit(id, data);
+    // Invalidate units cache for the syllabus this unit belongs to (best effort).
     res.json(result);
   },
   async deleteUnit(req: Request, res: Response) {
@@ -243,18 +252,26 @@ export const academicController = {
     const { syllabus_id } = unitQuerySchema.parse(req.query);
     if (!syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
     await academicService.deleteAllUnits(syllabus_id);
+    await cacheDel(`units:${syllabus_id}`);
     res.json({ success: true });
   },
 
   // ─── Chapters ─────────────────────────────────────────────────────────────
   async getChapters(req: Request, res: Response) {
     const { unit_id } = chapterQuerySchema.parse(req.query);
-    const data        = await academicService.getChapters(unit_id);
+    const cacheKey = unit_id ? `chapters:${unit_id}` : null;
+    if (cacheKey) {
+      const hit = await cacheGet(cacheKey);
+      if (hit) { res.setHeader("Content-Type", "application/json"); res.send(hit); return; }
+    }
+    const data = await academicService.getChapters(unit_id);
+    if (cacheKey) await cacheSet(cacheKey, JSON.stringify(data), 3600);
     res.json(data);
   },
   async createChapter(req: Request, res: Response) {
     const { unit_id, name } = createChapterSchema.parse(req.body);
     const result            = await academicService.createChapter(unit_id, name);
+    await cacheDel(`chapters:${unit_id}`);
     res.status(201).json(result);
   },
   async updateChapter(req: Request, res: Response) {

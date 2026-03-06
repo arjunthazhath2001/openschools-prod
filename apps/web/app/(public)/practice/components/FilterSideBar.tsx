@@ -142,75 +142,77 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
 
-  // ── Load static data ──
+  // ── Load static data (single cached endpoint instead of 11 separate calls) ──
   useEffect(() => {
-    Promise.all([
-      fetch(`${API}/academic/syllabi`).then((r) => r.json()),
-      fetch(`${API}/academic/difficulty-levels`).then((r) => r.json()),
-      fetch(`${API}/academic/school/boards`).then((r) => r.json()),
-      fetch(`${API}/geography/public/states`).then((r) => r.json()),
-      fetch(`${API}/academic/grades/public`).then((r) => r.json()),
-      fetch(`${API}/academic/subjects/public`).then((r) => r.json()),
-      fetch(`${API}/competitive-exams/public`).then((r) => r.json()),
-      fetch(`${API}/higher-education/public/universities`).then((r) => r.json()),
-      fetch(`${API}/institutions/public/institutions`).then((r) => r.json()),
-      fetch(`${API}/higher-education/public/programs`).then((r) => r.json()),
-      fetch(`${API}/higher-education/public/semesters`).then((r) => r.json()),
-    ]).then(([s, d, b, st, g, sub, ce, uni, inst, prog, sem]) => {
-      setAllSyllabi(s);
-      setDifficulties(d);
-      setAllBoards(b);
-      setAllStates(st);
-      // Grades 6–12 only (filter by numeric value in name)
-      setAllGrades(
-        (g as { id: number; name: string }[]).filter((gr) => {
-          const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
-          return n >= 6 && n <= 12;
-        })
-      );
-      setAllSubjects(sub);
-      setAllCompExams(ce);
-      setAllUniversities(uni);
-      setAllInstitutions(inst);
-      setAllPrograms(prog);
-      setAllCollegeSemesters(sem);
+    // Version-based filter migration: bump FILTER_VERSION whenever the default
+    // pre-fill changes so returning users get the new default instead of stale
+    // saved filters from a previous default (e.g. old "Class 12 Economics").
+    const FILTER_VERSION = "v3-class8-english";
+    try {
+      if (localStorage.getItem("openschools_filter_version") !== FILTER_VERSION) {
+        localStorage.removeItem("openschools_saved_filters");
+        localStorage.setItem("openschools_filter_version", FILTER_VERSION);
+      }
+    } catch { /* ignore */ }
 
-      // ── Auto-select CBSE → Class 8 → English on first visit (no saved filters) ──
-      try {
-        if (!localStorage.getItem("openschools_saved_filters")) {
-          const bArr = b as { id: number; name: string }[];
-          const sArr = s as Syllabus[];
-          const gArr = (g as { id: number; name: string }[]).filter((gr) => {
+    fetch(`${API}/filter-init`)
+      .then((r) => r.json())
+      .then(({ syllabi: s, difficulties: d, boards: b, states: st, grades: g, subjects: sub,
+               competitiveExams: ce, universities: uni, institutions: inst, programs: prog, semesters: sem }) => {
+        setAllSyllabi(s);
+        setDifficulties(d);
+        setAllBoards(b);
+        setAllStates(st);
+        // Grades 6–12 only
+        setAllGrades(
+          (g as { id: number; name: string }[]).filter((gr) => {
             const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
             return n >= 6 && n <= 12;
-          });
-          const cbse   = bArr.find((x) => x.name.toUpperCase() === "CBSE");
-          const class8 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 8);
-          if (cbse && class8) {
-            const engSyl = sArr.find((syl) =>
-              syl.board_id === cbse.id &&
-              syl.grade_id === class8.id &&
-              syl.state_id === null &&
-              syl.subject.name.toLowerCase() === "english"
-            );
-            if (engSyl) {
-              setInstType("school");
-              setBoardId(cbse.id);
-              setGradeId(class8.id);
-              setSyllabusId(engSyl.id);
-              setHasExamTracks(engSyl.has_exam_tracks);
-              setSelectedSubjectId(engSyl.subject_id.toString());
-              autoSelectRef.current.pendingUnit = true;
-              onChange({
-                syllabusId: engSyl.id, syllabusTitle: engSyl.title,
-                unitId: null, chapterId: null, subtopicId: null,
-                markId: null, typeId: null, difficultyId: null, examTrack: null,
-              });
+          })
+        );
+        setAllSubjects(sub);
+        setAllCompExams(ce);
+        setAllUniversities(uni);
+        setAllInstitutions(inst);
+        setAllPrograms(prog);
+        setAllCollegeSemesters(sem);
+
+        // ── Auto-select CBSE → Class 8 → English on first visit (no saved filters) ──
+        try {
+          if (!localStorage.getItem("openschools_saved_filters")) {
+            const bArr = b as { id: number; name: string }[];
+            const sArr = s as Syllabus[];
+            const gArr = (g as { id: number; name: string }[]).filter((gr) => {
+              const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
+              return n >= 6 && n <= 12;
+            });
+            const cbse   = bArr.find((x) => x.name.toUpperCase() === "CBSE");
+            const class8 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 8);
+            if (cbse && class8) {
+              const engSyl = sArr.find((syl) =>
+                syl.board_id === cbse.id &&
+                syl.grade_id === class8.id &&
+                syl.state_id === null &&
+                syl.subject.name.toLowerCase() === "english"
+              );
+              if (engSyl) {
+                setInstType("school");
+                setBoardId(cbse.id);
+                setGradeId(class8.id);
+                setSyllabusId(engSyl.id);
+                setHasExamTracks(engSyl.has_exam_tracks);
+                setSelectedSubjectId(engSyl.subject_id.toString());
+                autoSelectRef.current.pendingUnit = true;
+                onChange({
+                  syllabusId: engSyl.id, syllabusTitle: engSyl.title,
+                  unitId: null, chapterId: null, subtopicId: null,
+                  markId: null, typeId: null, difficultyId: null, examTrack: null,
+                });
+              }
             }
           }
-        }
-      } catch { /* localStorage unavailable — skip auto-select */ }
-    });
+        } catch { /* localStorage unavailable — skip auto-select */ }
+      });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load college specializations when program chosen ──
