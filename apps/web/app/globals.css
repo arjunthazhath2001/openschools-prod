@@ -302,3 +302,10 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+/* ── Clerk modal: always vertically centered in viewport ── */
+.cl-modalContent {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}

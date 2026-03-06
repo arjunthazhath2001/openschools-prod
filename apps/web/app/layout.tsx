@@ -33,6 +33,14 @@ export default function RootLayout({
         layout: {
           unsafe_disableDevelopmentModeWarnings: true,
         },
+        elements: {
+          // Center the sign-in modal card vertically in the viewport on all screen sizes.
+          modalContent: {
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          },
+        },
       }}
     >
       <html lang="en" suppressHydrationWarning>
