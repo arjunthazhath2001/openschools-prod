@@ -5,7 +5,9 @@ import type { Metadata } from "next";
 import { ArrowLeft, Calendar } from "lucide-react";
 import "github-markdown-css/github-markdown.css";
 
-export const dynamic = "force-dynamic";
+// ISR: cache each blog post for 1 hour then revalidate in the background.
+// Avoids hitting the API on every Googlebot request (was force-dynamic / no-store).
+export const revalidate = 3600;
 
 /* ─── Types ───────────────────────────────────────────────── */
 
@@ -26,7 +28,7 @@ async function getPost(slug: string): Promise<BlogPost | null> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
   try {
     const res = await fetch(`${apiUrl}/blog/slug/${slug}`, {
-      cache: "no-store",
+      next: { revalidate: 3600 },
     });
     if (!res.ok) return null;
     return res.json();
@@ -56,6 +58,9 @@ export async function generateMetadata({
   return {
     title: post.metaTitle || `${post.title} | OpenSchools Blog`,
     description: post.metaDescription || post.excerpt,
+    alternates: {
+      canonical: `https://openschools.space/blog/${post.slug}`,
+    },
     openGraph: {
       title: post.metaTitle || post.title,
       description: post.metaDescription || post.excerpt,

@@ -7,6 +7,9 @@ export const metadata: Metadata = {
   title: "OpenSchools — Practice Questions for Every Student",
   description:
     "Practice exam questions for CBSE, ICSE, JEE, NEET, and more. Track your progress, save favourites, and learn from the best.",
+  alternates: {
+    canonical: "https://openschools.space",
+  },
 };
 
 export default function MarketingLayout({ children }: { children: ReactNode }) {

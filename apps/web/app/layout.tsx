@@ -10,8 +10,12 @@ import PageTransition from "./components/PageTransition";
 const geist = Geist({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://openschools.space"),
   title: "OpenSchools — Practice Questions for CBSE, ICSE, IB, IGCSE, JEE, NEET, CAT & More",
   description: "Practice questions for CBSE, ICSE, IB, IGCSE, JEE, NEET, CAT, IELTS, MTech, BCom, BTech, MCom, BBA, and MBA exams. Chapter-wise questions for school, college, and competitive exam students.",
+  alternates: {
+    canonical: "https://openschools.space",
+  },
 };
 
 export const viewport = {
