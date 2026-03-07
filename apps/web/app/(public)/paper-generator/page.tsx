@@ -363,7 +363,14 @@ export default function PaperGeneratorPage() {
     return (
       <div className="flex min-h-screen" style={{ background: "#000" }}>
         <SessionTracker userId={dbUserId} />
-        <main className="flex-1 flex flex-col min-h-screen">
+        <div className="hidden lg:block lg:w-1/2 fixed top-0 left-0 h-full">
+          <img
+            src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772901613/Peace_Of_Mind_Art_Aesthetic_mpas9w.jpg"
+            alt=""
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <main className="w-full lg:w-1/2 lg:ml-auto flex flex-col min-h-screen">
           <div className="flex-1 flex items-center justify-center p-6">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -399,11 +406,21 @@ export default function PaperGeneratorPage() {
   const canProceedStep2 = schoolName.trim() && subject.trim() && className.trim();
 
   return (
-    <div className="min-h-screen" style={{ background: "#000" }}>
+    <div className="min-h-screen flex" style={{ background: "#000" }}>
       <SessionTracker userId={dbUserId} />
 
-      <div className="px-4 md:px-6 pb-10" style={{ paddingTop: "96px" }}>
-          <div className="max-w-3xl mx-auto">
+      {/* Left: decorative image — hidden on small screens */}
+      <div className="hidden lg:block lg:w-1/2 fixed top-0 left-0 h-full">
+        <img
+          src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772901613/Peace_Of_Mind_Art_Aesthetic_mpas9w.jpg"
+          alt=""
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      {/* Right: paper generator content */}
+      <div className="w-full lg:w-1/2 lg:ml-auto px-4 md:px-8 pb-10" style={{ paddingTop: "96px" }}>
+          <div className="max-w-xl mx-auto">
 
             {/* Hero */}
             <div className="mb-6 flex items-start gap-4">
