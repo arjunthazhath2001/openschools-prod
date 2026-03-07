@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, Calendar } from "lucide-react";
-import Footer from "@/app/(marketing)/components/Footer";
 
 export const dynamic = "force-dynamic"; // always SSR — admin publishes content at any time
 
@@ -43,10 +42,10 @@ export default async function BlogPage() {
   const posts = await getPublishedPosts();
 
   return (
-    <div className="flex" style={{ background: "var(--background)" }}>
+    <div className="flex min-h-screen" style={{ background: "var(--background)" }}>
 
-      {/* ── Left: sticky image — stays pinned while scrolling, lifts when parent ends ── */}
-      <div className="hidden lg:flex lg:w-1/2 shrink-0 sticky top-0 h-screen self-start flex-col justify-end">
+      {/* ── Left: fixed image ── */}
+      <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
         <img
           src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772903903/The_life_you_re_dreaming_of_is_already_yours_just_keep_showing_up_until_it_catches_up_to_you__1_hghvmt.jpg"
           alt=""
@@ -79,7 +78,7 @@ export default async function BlogPage() {
       </div>
 
       {/* ── Right: scrollable posts ── */}
-      <div className="w-full lg:w-1/2 px-5 md:px-8 pb-0" style={{ paddingTop: "96px" }}>
+      <div className="w-full lg:w-1/2 lg:ml-auto px-5 md:px-8 pb-16" style={{ paddingTop: "96px" }}>
         {/* Mobile heading */}
         <div className="lg:hidden mb-6">
           <p className="text-xs font-semibold tracking-widest uppercase text-blue-400 mb-1">OpenSchools Blog</p>
@@ -118,7 +117,6 @@ export default async function BlogPage() {
             ))}
           </div>
         )}
-        <Footer />
       </div>
     </div>
   );

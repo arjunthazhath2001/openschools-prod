@@ -8,10 +8,10 @@ export const metadata: Metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="flex" style={{ background: "var(--background)" }}>
+    <div className="flex min-h-screen" style={{ background: "var(--background)" }}>
 
-      {/* ── Left: sticky image — stays pinned while scrolling, lifts when parent ends ── */}
-      <div className="hidden lg:flex lg:w-1/2 shrink-0 sticky top-0 h-screen self-start flex-col justify-end">
+      {/* ── Left: fixed image ── */}
+      <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
         <img
           src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772905147/download_2_px4lb2.jpg"
           alt=""
@@ -44,7 +44,7 @@ export default function AboutPage() {
       </div>
 
       {/* ── Right: scrollable content ── */}
-      <div className="w-full lg:w-1/2 px-6 md:px-12 pb-20" style={{ paddingTop: "96px" }}>
+      <div className="w-full lg:w-1/2 lg:ml-auto px-6 md:px-12 pb-20" style={{ paddingTop: "96px" }}>
 
         {/* Mobile heading */}
         <div className="lg:hidden mb-8">
