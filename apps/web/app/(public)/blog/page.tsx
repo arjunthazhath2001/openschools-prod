@@ -1,12 +1,5 @@
 import Link from "next/link";
-import type { Metadata } from "next";
 import { ArrowRight, Calendar } from "lucide-react";
-
-export const metadata: Metadata = {
-  title: "Blog | OpenSchools",
-  description:
-    "Insights, guides, and updates from OpenSchools — covering exam prep, board strategies, question bank tips, and more.",
-};
 
 export const dynamic = "force-dynamic"; // always SSR — admin publishes content at any time
 
