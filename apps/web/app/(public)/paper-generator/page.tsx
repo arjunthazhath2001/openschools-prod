@@ -513,12 +513,13 @@ export default function PaperGeneratorPage() {
     return (
       <div className="flex min-h-screen" style={{ background: "#000" }}>
         <SessionTracker userId={dbUserId} />
-        <div className="hidden lg:block lg:w-1/2 fixed top-0 left-0 h-full">
-          <img
-            src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772901613/Peace_Of_Mind_Art_Aesthetic_mpas9w.jpg"
-            alt=""
-            className="w-full h-full object-cover"
-          />
+        <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
+          <img src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772901613/Peace_Of_Mind_Art_Aesthetic_mpas9w.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+          <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.18) 55%, transparent 100%)" }} />
+          <div className="relative z-10 px-10 pb-14">
+            <h1 className="text-4xl font-bold text-white leading-tight mb-6" style={{ textShadow: "0 2px 16px rgba(0,0,0,0.6)" }}>Paper Generator</h1>
+            <ul className="space-y-3">{["Generate custom question papers for any subject instantly","CBSE-format with both question paper & answer key","First paper is completely free"].map((p) => (<li key={p} className="flex items-start gap-2.5 text-sm text-white/85"><span className="mt-0.5 text-blue-300 text-base leading-none">★</span><span>{p}</span></li>))}</ul>
+          </div>
         </div>
         <main className="w-full lg:w-1/2 lg:ml-auto flex flex-col min-h-screen">
           <div className="flex-1 flex items-center justify-center p-6">
@@ -559,41 +560,38 @@ export default function PaperGeneratorPage() {
     <div className="min-h-screen flex" style={{ background: "#000" }}>
       <SessionTracker userId={dbUserId} />
 
-      {/* Left: decorative image — hidden on small screens */}
-      <div className="hidden lg:block lg:w-1/2 fixed top-0 left-0 h-full">
+      {/* Left: decorative image with overlay text — hidden on small screens */}
+      <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
         <img
           src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772901613/Peace_Of_Mind_Art_Aesthetic_mpas9w.jpg"
           alt=""
-          className="w-full h-full object-cover"
+          className="absolute inset-0 w-full h-full object-cover"
         />
+        {/* Dark gradient at the bottom for text legibility */}
+        <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.18) 55%, transparent 100%)" }} />
+        {/* Overlay content */}
+        <div className="relative z-10 px-10 pb-14">
+          <h1 className="text-4xl font-bold text-white leading-tight mb-6" style={{ textShadow: "0 2px 16px rgba(0,0,0,0.6)" }}>
+            Paper Generator
+          </h1>
+          <ul className="space-y-3">
+            {[
+              "Generate custom question papers for any subject instantly",
+              "CBSE-format with both question paper & answer key",
+              "First paper is completely free",
+            ].map((point) => (
+              <li key={point} className="flex items-start gap-2.5 text-sm text-white/85">
+                <span className="mt-0.5 text-blue-300 text-base leading-none">★</span>
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
 
       {/* Right: paper generator content */}
       <div className="w-full lg:w-1/2 lg:ml-auto px-4 md:px-8 pb-10" style={{ paddingTop: "96px" }}>
           <div className="max-w-xl mx-auto">
-
-            {/* Hero */}
-            <div className="mb-6 flex items-start gap-4">
-              <div>
-                <h1 className="text-xl font-semibold text-white">
-                  Paper Generator
-                </h1>
-              </div>
-
-              {/* First-free badge */}
-              {isFirstFree && (
-                <div
-                  className="ml-auto flex-shrink-0 flex items-center px-3 py-1.5 rounded-xl text-xs font-semibold text-white"
-                  style={{
-                    background: "#2563EB",
-                    border:     "1px solid rgba(255,255,255,0.18)",
-                    boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.12), 0 1px 4px rgba(37,99,235,0.4)",
-                  }}
-                >
-                  First paper FREE
-                </div>
-              )}
-            </div>
 
             <Steps step={step} />
 
