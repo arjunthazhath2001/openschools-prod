@@ -402,7 +402,7 @@ export default function PaperGeneratorPage() {
     <div className="min-h-screen" style={{ background: "#000" }}>
       <SessionTracker userId={dbUserId} />
 
-      <div className="p-4 md:p-6 pb-10 pt-24">
+      <div className="px-4 md:px-6 pb-10" style={{ paddingTop: "96px" }}>
           <div className="max-w-3xl mx-auto">
 
             {/* Hero */}
