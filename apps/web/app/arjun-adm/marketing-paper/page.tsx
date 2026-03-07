@@ -79,7 +79,37 @@ interface Question {
   question_type: { name: string } | null;
 }
 
-interface Syllabus { id: number; container_slug: string }
+interface Syllabus {
+  id:               number;
+  container_slug:   string;
+  subject?:         { name: string } | null;
+  grade?:           { name: string } | null;
+  program?:         { name: string } | null;
+  specialization?:  { name: string } | null;
+  semester?:        { number: number } | null;
+  competitive_exam?:{ name: string } | null;
+  exam_level?:      { name: string } | null;
+  exam_paper?:      { name: string } | null;
+}
+
+function deriveSyllabusFields(s: Syllabus): { subject: string; level: string } {
+  const subject = s.subject?.name ?? "";
+  let level = "";
+  if (s.grade) {
+    level = s.grade.name;
+  } else if (s.program) {
+    const parts = [s.program.name];
+    if (s.specialization) parts.push(`(${s.specialization.name})`);
+    if (s.semester)       parts.push(`— Sem ${s.semester.number}`);
+    level = parts.join(" ");
+  } else if (s.competitive_exam) {
+    const parts = [s.competitive_exam.name];
+    if (s.exam_level) parts.push(`— ${s.exam_level.name}`);
+    if (s.exam_paper) parts.push(`(${s.exam_paper.name})`);
+    level = parts.join(" ");
+  }
+  return { subject, level };
+}
 interface Unit     { id: number; name: string }
 interface Chapter  { id: number; name: string }
 
@@ -148,8 +178,14 @@ export default function AdminMarketingPaperPage() {
   useEffect(() => {
     setUnits([]); setUnitId(""); setChapters([]); setChapterId("");
     if (!syllabusId) return;
+    const syl = syllabi.find((s) => String(s.id) === syllabusId);
+    if (syl) {
+      const { subject: sub, level } = deriveSyllabusFields(syl);
+      if (sub)   setSubject(sub);
+      if (level) setClassName(level);
+    }
     fetch(`${API}/academic/units?syllabus_id=${syllabusId}`).then((r) => r.json()).then(setUnits).catch(() => {});
-  }, [syllabusId]);
+  }, [syllabusId, syllabi]);
 
   useEffect(() => {
     setChapters([]); setChapterId("");
@@ -188,7 +224,7 @@ export default function AdminMarketingPaperPage() {
   async function handleGenerate() {
     if (selected.size === 0) return;
     if (!title.trim() || !subject.trim() || !className.trim()) {
-      setError("Fill in Title, Subject, and Class before generating."); return;
+      setError("Fill in Title, Subject, and Class / Level before generating."); return;
     }
     setGenerating(true); setError(null); setGenerated(null);
     try {
@@ -374,8 +410,8 @@ export default function AdminMarketingPaperPage() {
             {[
               { label: "Paper Title",   value: title,       set: setTitle,       placeholder: "e.g. CBSE Physics Chap 1-3" },
               { label: "Exam Title",    value: examTitle,   set: setExamTitle,   placeholder: "e.g. Practice Paper" },
-              { label: "Subject",       value: subject,     set: setSubject,     placeholder: "e.g. Physics" },
-              { label: "Class",         value: className,   set: setClassName,   placeholder: "e.g. Class 12" },
+              { label: "Subject",        value: subject,     set: setSubject,     placeholder: "e.g. Physics" },
+              { label: "Class / Level", value: className,   set: setClassName,   placeholder: "e.g. Class 12 / Sem 3 / JEE" },
               { label: "Time Allowed",  value: timeAllowed, set: setTimeAllowed, placeholder: "e.g. No time limit" },
             ].map(({ label, value, set, placeholder }) => (
               <div key={label}>
