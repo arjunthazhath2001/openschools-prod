@@ -8,6 +8,7 @@ import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCirc
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import FilterSidebar, { type Filters } from "./components/FilterSideBar";
 import QuestionViewer, { type Question } from "./components/QuestionViewer";
 import VideoPanel from "./components/VideoPanel";
@@ -425,13 +426,19 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
 
         {/* ── Header ── */}
         <header
-          className="sticky top-0 z-30 border-b border-[var(--card-border)] px-5 py-3 flex items-center justify-between"
+          className="sticky top-0 z-30 border-b border-[var(--card-border)] px-5 py-3 flex items-center justify-between relative"
           style={{
             background: "var(--sidebar-bg)",
             backdropFilter: "blur(20px)",
             paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
           }}
         >
+          {/* Mobile/tablet: logo absolutely centered */}
+          <Link href="/" className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+            <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
+            <span className="text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
+          </Link>
+
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -440,9 +447,15 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               <Menu size={18} />
             </button>
 
+            {/* Desktop: logo in left group */}
+            <Link href="/" className="hidden lg:flex items-center gap-1.5">
+              <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
+              <span className="text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
+            </Link>
+
             {/* Online count pill */}
             <div
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
               style={
                 theme === "dark"
                   ? { background: "rgba(37,99,235,0.12)", border: "1px solid rgba(59,130,246,0.3)", color: "#60a5fa" }
@@ -455,6 +468,19 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Online count pill — mobile/tablet only (desktop shows in left group) */}
+            <div
+              className="lg:hidden flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
+              style={
+                theme === "dark"
+                  ? { background: "rgba(37,99,235,0.12)", border: "1px solid rgba(59,130,246,0.3)", color: "#60a5fa" }
+                  : { background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.25)", color: "#2563eb" }
+              }
+            >
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+              {onlineCount} online
+            </div>
+
             {/* Search by question ID */}
             <div className="hidden sm:flex items-center gap-1">
               <div className="relative flex items-center">
