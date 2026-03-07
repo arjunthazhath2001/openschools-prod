@@ -331,10 +331,10 @@ export default function AdminPaperGeneratorPage() {
                           <span className="text-xs text-gray-500 text-center">{c.available} ques.</span>
                           <div className="flex justify-center">
                             <input
-                              type="number" min={0} max={c.available} value={cnt === 0 ? "" : cnt}
+                              type="number" min={0} value={cnt === 0 ? "" : cnt}
                               placeholder="0"
                               onChange={(e) => {
-                                const v = Math.max(0, Math.min(c.available, parseInt(e.target.value) || 0));
+                                const v = Math.max(0, parseInt(e.target.value) || 0);
                                 setMarkCounts((prev) => ({ ...prev, [c.mark_value]: v }));
                               }}
                               className="w-20 bg-gray-800 border border-gray-700 rounded-md px-2 py-1 text-sm text-center text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
