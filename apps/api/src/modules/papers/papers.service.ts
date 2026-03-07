@@ -2,6 +2,7 @@ import crypto                   from "crypto";
 import fs                       from "fs";
 import path                     from "path";
 import puppeteer                from "puppeteer";
+import { marked }               from "marked";
 import { papersRepository }     from "./papers.repository.js";
 import type { AdminGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput } from "./papers.schema.js";
 
@@ -47,16 +48,29 @@ interface PaperDetails {
 
 const SECTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/`(.+?)`/g, "$1")
-    .replace(/#{1,6}\s*/g, "")
-    .replace(/\[(.+?)\]\(.+?\)/g, "$1")
-    .replace(/!\[.*?\]\(.+?\)/g, "[image]")
-    .trim();
+function renderMarkdown(text: string): string {
+  return marked.parse(text, { async: false }) as string;
 }
+
+const MARKDOWN_CSS = `
+  .md p  { margin: 0 0 6px; }
+  .md p:last-child { margin-bottom: 0; }
+  .md ul, .md ol { padding-left: 20px; margin: 4px 0 6px; }
+  .md li { margin-bottom: 2px; }
+  .md strong { font-weight: bold; }
+  .md em { font-style: italic; }
+  .md code { font-family: "Courier New", monospace; font-size: 10pt; background: #f4f4f4; padding: 1px 3px; border-radius: 2px; }
+  .md pre { background: #f4f4f4; border: 1px solid #ddd; padding: 6px 10px; margin: 6px 0; font-family: "Courier New", monospace; font-size: 9.5pt; white-space: pre-wrap; border-radius: 3px; }
+  .md pre code { background: none; padding: 0; }
+  .md table { border-collapse: collapse; width: 100%; margin: 6px 0; font-size: 10pt; }
+  .md th, .md td { border: 1px solid #999; padding: 4px 8px; text-align: left; }
+  .md th { background: #eee; font-weight: bold; }
+  .md blockquote { border-left: 3px solid #aaa; margin: 4px 0; padding: 2px 10px; color: #444; font-style: italic; }
+  .md h1, .md h2, .md h3 { font-weight: bold; margin: 6px 0 3px; }
+  .md h1 { font-size: 13pt; }
+  .md h2 { font-size: 12pt; }
+  .md h3 { font-size: 11pt; }
+`;
 
 function buildSections(questions: PaperQuestion[]): Map<number, PaperQuestion[]> {
   const sections = new Map<number, PaperQuestion[]>();
@@ -95,13 +109,14 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
 
     for (const q of qs) {
       questionNumber++;
-      const qText = stripMarkdown(q.question_text);
+      const qHtml = renderMarkdown(q.question_text);
+      const aHtml = isAnswerKey && q.answer_text ? renderMarkdown(q.answer_text) : "";
       sectionsHtml += `
         <div class="question">
           <span class="q-num">${questionNumber}.</span>
           <div class="q-body">
-            <div class="q-text">${qText}</div>
-            ${isAnswerKey && q.answer_text ? `<div class="q-answer"><strong>Ans:</strong> ${stripMarkdown(q.answer_text)}</div>` : ""}
+            <div class="q-text md">${qHtml}</div>
+            ${aHtml ? `<div class="q-answer"><strong>Ans:</strong> <span class="md">${aHtml}</span></div>` : ""}
           </div>
           <span class="q-marks">[${markValue}]</span>
         </div>`;
@@ -114,85 +129,29 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
 <head>
   <meta charset="UTF-8" />
   <style>
+    @page { margin: 18mm 20mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Times New Roman", Times, serif;
-      font-size: 11pt;
-      color: #000;
-      padding: 18mm 20mm;
-      line-height: 1.45;
-    }
+    body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.45; }
     .header { text-align: center; margin-bottom: 10px; }
-    .school-name {
-      font-size: 16pt;
-      font-weight: bold;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .exam-title {
-      font-size: 13pt;
-      font-weight: bold;
-      margin-top: 3px;
-    }
-    .subject-line {
-      font-size: 11.5pt;
-      margin-top: 3px;
-    }
+    .school-name { font-size: 16pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
+    .exam-title  { font-size: 13pt; font-weight: bold; margin-top: 3px; }
+    .subject-line { font-size: 11.5pt; margin-top: 3px; }
     .divider-thick { border-top: 2px solid #000; margin: 7px 0 4px; }
     .divider-thin  { border-top: 1px solid #000; margin: 4px 0 7px; }
-    .meta-row {
-      display: flex;
-      justify-content: space-between;
-      font-size: 10.5pt;
-      margin: 4px 0;
-    }
+    .meta-row { display: flex; justify-content: space-between; font-size: 10.5pt; margin: 4px 0; }
     .instructions-block { margin: 8px 0 12px; }
     .instructions-block h4 { font-size: 10.5pt; font-weight: bold; margin-bottom: 3px; }
     .instructions-block ol { padding-left: 18px; font-size: 10pt; }
     .instructions-block li { margin-bottom: 2px; }
-    .section-header {
-      font-size: 11pt;
-      font-weight: bold;
-      text-align: center;
-      margin: 14px 0 8px;
-      letter-spacing: 0.3px;
-    }
-    .question {
-      display: flex;
-      align-items: flex-start;
-      gap: 4px;
-      margin-bottom: 10px;
-      page-break-inside: avoid;
-    }
-    .q-num  { min-width: 22px; font-weight: bold; flex-shrink: 0; padding-top: 0; }
-    .q-body { flex: 1; }
+    .section-header { font-size: 11pt; font-weight: bold; text-align: center; margin: 14px 0 8px; letter-spacing: 0.3px; }
+    .question { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 10px; page-break-inside: avoid; }
+    .q-num  { min-width: 22px; font-weight: bold; flex-shrink: 0; }
+    .q-body { flex: 1; min-width: 0; }
     .q-text { }
-    .q-answer {
-      margin-top: 4px;
-      padding: 4px 8px;
-      background: #f5f5f5;
-      border-left: 3px solid #888;
-      font-size: 10.5pt;
-      color: #222;
-    }
-    .q-marks {
-      min-width: 32px;
-      text-align: right;
-      font-size: 10pt;
-      color: #333;
-      flex-shrink: 0;
-      padding-top: 1px;
-    }
-    .answer-key-banner {
-      background: #000;
-      color: #fff;
-      text-align: center;
-      font-size: 11pt;
-      font-weight: bold;
-      letter-spacing: 1px;
-      padding: 4px 0;
-      margin-bottom: 10px;
-    }
+    .q-answer { margin-top: 4px; padding: 4px 8px; background: #f5f5f5; border-left: 3px solid #888; font-size: 10.5pt; color: #222; }
+    .q-marks { min-width: 32px; text-align: right; font-size: 10pt; color: #333; flex-shrink: 0; padding-top: 1px; }
+    .answer-key-banner { background: #000; color: #fff; text-align: center; font-size: 11pt; font-weight: bold; letter-spacing: 1px; padding: 4px 0; margin-bottom: 10px; }
+    ${MARKDOWN_CSS}
   </style>
 </head>
 <body>
@@ -251,14 +210,14 @@ function buildMarketingPaperHtml(
 
     for (const q of qs) {
       questionNumber++;
-      const qText = stripMarkdown(q.question_text);
+      const qHtml = renderMarkdown(q.question_text);
       const qUrl  = `${answerUrl}?pos=${questionNumber}`;
       sectionsHtml += `
         <div class="question">
           <span class="q-num">${questionNumber}.</span>
           <div class="q-body">
-            <div class="q-text">${qText}</div>
-            <div class="q-answer-link">Answer &rarr; <span class="url">${qUrl}</span></div>
+            <div class="q-text md">${qHtml}</div>
+            <div class="q-answer-link"><a href="${qUrl}">Click here to view answer</a></div>
           </div>
           <span class="q-marks">[${markValue}]</span>
         </div>`;
@@ -271,14 +230,9 @@ function buildMarketingPaperHtml(
 <head>
   <meta charset="UTF-8" />
   <style>
+    @page { margin: 18mm 20mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Times New Roman", Times, serif;
-      font-size: 11pt;
-      color: #000;
-      padding: 18mm 20mm;
-      line-height: 1.45;
-    }
+    body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.45; }
     .header { text-align: center; margin-bottom: 10px; }
     .school-name { font-size: 16pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; }
     .exam-title  { font-size: 13pt; font-weight: bold; margin-top: 3px; }
@@ -291,22 +245,27 @@ function buildMarketingPaperHtml(
     .instructions-block ol { padding-left: 18px; font-size: 10pt; }
     .instructions-block li { margin-bottom: 2px; }
     .answer-link-banner {
-      text-align: center;
-      font-size: 10pt;
-      padding: 5px 10px;
-      margin-bottom: 10px;
-      border: 1px dashed #555;
-      background: #fafafa;
+      text-align: center; font-size: 10pt; padding: 6px 10px; margin-bottom: 10px;
+      border: 1px dashed #555; background: #fafafa;
     }
-    .answer-link-banner a { color: #0066cc; }
+    .answer-link-banner a {
+      display: inline-block; background: #2563eb; color: #fff !important;
+      text-decoration: none; font-weight: bold; font-size: 10pt;
+      padding: 4px 14px; border-radius: 4px; margin-top: 4px;
+    }
     .section-header { font-size: 11pt; font-weight: bold; text-align: center; margin: 14px 0 8px; letter-spacing: 0.3px; }
-    .question { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 10px; page-break-inside: avoid; }
+    .question { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 12px; page-break-inside: avoid; }
     .q-num  { min-width: 22px; font-weight: bold; flex-shrink: 0; }
-    .q-body { flex: 1; }
+    .q-body { flex: 1; min-width: 0; }
     .q-text { }
-    .q-answer-link { font-size: 9pt; color: #0066cc; margin-top: 3px; }
-    .url { font-size: 8.5pt; }
+    .q-answer-link { margin-top: 5px; }
+    .q-answer-link a {
+      display: inline-block; background: #2563eb; color: #fff !important;
+      text-decoration: none; font-size: 9pt; font-weight: bold;
+      padding: 3px 10px; border-radius: 3px;
+    }
     .q-marks { min-width: 32px; text-align: right; font-size: 10pt; color: #333; flex-shrink: 0; }
+    ${MARKDOWN_CSS}
   </style>
 </head>
 <body>
@@ -322,7 +281,7 @@ function buildMarketingPaperHtml(
   </div>
   <div class="divider-thin"></div>
   <div class="answer-link-banner">
-    &#128279; View all answers online: <strong>${answerUrl}</strong>
+    &#128279; View all answers online &mdash; <a href="${answerUrl}">Click here to view all answers</a>
   </div>
   <div class="instructions-block">
     <h4>General Instructions:</h4>
@@ -352,9 +311,8 @@ async function htmlToPdfBase64(html: string): Promise<string> {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({
-      format:            "A4",
-      printBackground:   true,
-      margin:            { top: "0mm", bottom: "0mm", left: "0mm", right: "0mm" },
+      format:          "A4",
+      printBackground: true,
     });
     return Buffer.from(pdf).toString("base64");
   } finally {
@@ -496,7 +454,6 @@ export const papersService = {
       instructions: [
         "All questions are compulsory.",
         "Read each question carefully before answering.",
-        `View answers online: ${answerUrl}`,
       ],
     };
 
