@@ -19,7 +19,7 @@ export const papersRepository = {
       mode:        { name: "PAPER" },
     };
     if (filters.syllabus_id !== undefined) where.syllabus_id = filters.syllabus_id;
-    if (filters.unit_id     !== undefined) where.unit_id     = filters.unit_id;
+    if (filters.unit_id     !== undefined) where.chapter     = { unit_id: filters.unit_id };
     if (filters.chapter_id  !== undefined) where.chapter_id  = filters.chapter_id;
 
     return prisma.question.findMany({
@@ -135,7 +135,7 @@ export const papersRepository = {
       mode:        { name: "PRACTICE" },
     };
     if (filters.syllabus_id !== undefined) where.syllabus_id = filters.syllabus_id;
-    if (filters.unit_id     !== undefined) where.unit_id     = filters.unit_id;
+    if (filters.unit_id     !== undefined) where.chapter     = { unit_id: filters.unit_id };
     if (filters.chapter_id  !== undefined) where.chapter_id  = filters.chapter_id;
 
     return prisma.question.findMany({
