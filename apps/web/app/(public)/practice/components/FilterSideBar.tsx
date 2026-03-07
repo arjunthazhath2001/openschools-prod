@@ -100,7 +100,13 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
   // Tracks pending auto-select cascade (unit → chapter) after default syllabus is auto-chosen.
-  const autoSelectRef = useRef({ pendingUnit: false, pendingChapter: false });
+  const autoSelectRef = useRef({
+    pendingUnit:       false,
+    pendingChapter:    false,
+    autoSyllabusId:    null as number | null,
+    autoSyllabusTitle: null as string | null,
+    autoUnitId:        null as number | null,
+  });
   // ── Remote data ──
   const [allSyllabi, setAllSyllabi]     = useState<Syllabus[]>([]);
   const [allBoards,  setAllBoards]      = useState<{ id: number; name: string }[]>([]);
@@ -136,6 +142,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [competitiveLevelId,    setCompetitiveLevelId]    = useState<number | null>(null);
   const [competitivePaperId,    setCompetitivePaperId]    = useState<number | null>(null);
   const [syllabusId,         setSyllabusId]         = useState<number | null>(null);
+  const [internalUnitId,     setInternalUnitId]     = useState<number | null>(null);
   const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
   const [hasExamTracks,      setHasExamTracks]      = useState(false);
 
@@ -202,12 +209,10 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
                 setSyllabusId(engSyl.id);
                 setHasExamTracks(engSyl.has_exam_tracks);
                 setSelectedSubjectId(engSyl.subject_id.toString());
-                autoSelectRef.current.pendingUnit = true;
-                onChange({
-                  syllabusId: engSyl.id, syllabusTitle: engSyl.title,
-                  unitId: null, chapterId: null, subtopicId: null,
-                  markId: null, typeId: null, difficultyId: null, examTrack: null,
-                });
+                autoSelectRef.current.pendingUnit       = true;
+                autoSelectRef.current.autoSyllabusId    = engSyl.id;
+                autoSelectRef.current.autoSyllabusTitle = engSyl.title;
+                // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
               }
             }
           }
@@ -241,6 +246,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // ── Auto-select English when grade is chosen (school) ──
   useEffect(() => {
     if (instType !== "school" || !boardId || !gradeId || !allSyllabi.length) return;
+    // Skip if a syllabus is already selected (filter-init or restore cascade already handled it).
+    if (syllabusId !== null) return;
     // Find English syllabus for this board+grade; fall back to first available subject.
     const candidates = allSyllabi.filter((s) =>
       s.board_id === boardId && s.grade_id === gradeId &&
@@ -251,12 +258,10 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     setSyllabusId(englishSyl.id);
     setHasExamTracks(englishSyl.has_exam_tracks);
     setSelectedSubjectId(englishSyl.subject_id.toString());
-    autoSelectRef.current.pendingUnit = true;
-    onChange({
-      syllabusId: englishSyl.id, syllabusTitle: englishSyl.title,
-      unitId: null, chapterId: null, subtopicId: null,
-      markId: null, typeId: null, difficultyId: filtersRef.current.difficultyId, examTrack: null,
-    });
+    autoSelectRef.current.pendingUnit       = true;
+    autoSelectRef.current.autoSyllabusId    = englishSyl.id;
+    autoSelectRef.current.autoSyllabusTitle = englishSyl.title;
+    // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
   }, [gradeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load units when syllabus known ──
@@ -278,32 +283,41 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         autoSelectRef.current.pendingUnit    = false;
         autoSelectRef.current.pendingChapter = true;
         const firstUnit = (u as Option[])[0]!;
-        onChange({ ...filtersRef.current, unitId: Number(firstUnit.id), chapterId: null, subtopicId: null });
+        autoSelectRef.current.autoUnitId = Number(firstUnit.id);
+        setInternalUnitId(Number(firstUnit.id));
+        // Don't call onChange yet — wait for chapter cascade to complete.
       }
     }).catch(() => {});
     return () => ac.abort();
   }, [syllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
-  // AbortController cancels the in-flight request when unitId changes, preventing a
-  // stale chapter list from an old unit from triggering the pendingChapter auto-select
-  // and injecting the wrong chapter into the active filter state.
+  // Uses internalUnitId (not filters.unitId) so the auto-select cascade can load chapters
+  // without triggering intermediate question fetches in the parent.
   useEffect(() => {
-    if (!filters.unitId) { setChapters([]); setSubtopics([]); return; }
+    if (!internalUnitId) { setChapters([]); setSubtopics([]); return; }
     const ac = new AbortController();
-    fetch(`${API}/academic/chapters?unit_id=${filters.unitId}`, { signal: ac.signal })
+    fetch(`${API}/academic/chapters?unit_id=${internalUnitId}`, { signal: ac.signal })
       .then((r) => r.json())
       .then((data: Option[]) => {
         setChapters(data);
         // Auto-select first chapter if this load was triggered by the default auto-selection.
+        // Call onChange exactly once here with syllabus + unit + chapter all resolved.
         if (autoSelectRef.current.pendingChapter && data.length > 0) {
           autoSelectRef.current.pendingChapter = false;
-          onChange({ ...filtersRef.current, chapterId: Number(data[0]!.id), subtopicId: null });
+          onChange({
+            syllabusId:    autoSelectRef.current.autoSyllabusId,
+            syllabusTitle: autoSelectRef.current.autoSyllabusTitle,
+            unitId:        autoSelectRef.current.autoUnitId,
+            chapterId:     Number(data[0]!.id),
+            subtopicId: null, markId: null, typeId: null,
+            difficultyId: filtersRef.current.difficultyId, examTrack: null,
+          });
         }
       })
       .catch(() => {});
     return () => ac.abort();
-  }, [filters.unitId]);
+  }, [internalUnitId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load subtopics when chapter chosen ──
   useEffect(() => {
@@ -313,6 +327,13 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       .then((r) => r.json()).then(setSubtopics).catch(() => {});
     return () => ac.abort();
   }, [filters.chapterId]);
+
+  // ── Sync internalUnitId from external filters ──
+  // Handles manual unit selection and saved-filter restore. During auto-select cascade,
+  // filters.unitId stays null (we don't call onChange mid-cascade), so this doesn't interfere.
+  useEffect(() => {
+    setInternalUnitId(filters.unitId);
+  }, [filters.unitId]);
 
   // ── Restore cascade state from saved filters ──
   // When allSyllabi loads and filters already have a syllabusId (e.g. restored from
