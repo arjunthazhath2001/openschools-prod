@@ -13,6 +13,7 @@ import {
   teacherAutoGenerateSchema,
   teacherFreeGenerateSchema,
   teacherAutoFreeGenerateSchema,
+  adminMarketingByMarkSchema,
 } from "./papers.schema.js";
 
 export const papersController = {
@@ -217,6 +218,18 @@ export const papersController = {
       } else {
         throw err;
       }
+    }
+  },
+
+  // POST /papers/admin/marketing/generate-by-mark
+  adminMarketingGenerateByMark: async (req: Request, res: Response) => {
+    const parsed = adminMarketingByMarkSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    try {
+      const result = await papersService.adminMarketingGenerateByMark(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message ?? "Generation failed" });
     }
   },
 

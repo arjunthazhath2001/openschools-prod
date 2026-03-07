@@ -4,7 +4,7 @@ import path                     from "path";
 import puppeteer                from "puppeteer";
 import { marked }               from "marked";
 import { papersRepository }     from "./papers.repository.js";
-import type { AdminGenerateInput, AdminAutoGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput, TeacherAutoOrderInput, TeacherAutoGenerateInput, TeacherFreeGenerateInput, TeacherAutoFreeGenerateInput } from "./papers.schema.js";
+import type { AdminGenerateInput, AdminAutoGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput, TeacherAutoOrderInput, TeacherAutoGenerateInput, TeacherFreeGenerateInput, TeacherAutoFreeGenerateInput, AdminMarketingByMarkInput } from "./papers.schema.js";
 
 // ─── Storage ─────────────────────────────────────────────────────────────────
 
@@ -492,6 +492,42 @@ export const papersService = {
 
   // ─── Marketing: list all papers (admin) ───────────────────────────────────
   listMarketingPapers: () => papersRepository.listMarketingPapers(),
+
+  // ─── Admin: marketing PDF for ALL questions of a single mark type ──────────
+  adminMarketingGenerateByMark: async (input: AdminMarketingByMarkInput) => {
+    const questions = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, input.mark_value);
+    if (questions.length === 0) throw new Error(`No PAPER-mode questions found for ${input.mark_value}-mark questions in this syllabus.`);
+
+    const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://openschools.space";
+
+    const paper = await papersRepository.createMarketingPaper({
+      title:        input.title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      pdf_path:     "pending",
+      question_ids: questions.map((q) => q.id),
+    });
+
+    const details: PaperDetails = {
+      school_name:  input.title,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: [
+        "All questions are compulsory.",
+        "Read each question carefully before answering.",
+      ],
+    };
+
+    const marketingHtml = buildMarketingPaperHtml(details, questions, paper.token, BASE_URL);
+    const pdfBase64     = await htmlToPdfBase64(marketingHtml);
+    const pdfPath       = savePdf("marketing", `marketing_${paper.id}.pdf`, pdfBase64);
+    await papersRepository.updateMarketingPaperPdfPath(paper.id, pdfPath);
+
+    const answerUrl = `${BASE_URL}/practice/paper/${paper.token}`;
+    return { pdf: pdfBase64, token: paper.token, answer_url: answerUrl, question_count: questions.length };
+  },
 
   // ─── Auto-generate: available counts per mark type ────────────────────────
   getAutoCounts: async (syllabus_id: number, teacher_id?: number, include_used?: boolean) => {

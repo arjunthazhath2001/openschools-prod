@@ -93,3 +93,17 @@ export const teacherAutoFreeGenerateSchema = paperDetailsSchema.extend({
 
 export type TeacherFreeGenerateInput     = z.infer<typeof teacherFreeGenerateSchema>;
 export type TeacherAutoFreeGenerateInput = z.infer<typeof teacherAutoFreeGenerateSchema>;
+
+// ── Admin marketing generate by mark type ─────────────────────────────────────
+
+export const adminMarketingByMarkSchema = z.object({
+  syllabus_id:  z.number().int().positive(),
+  mark_value:   z.number().int().positive(),
+  title:        z.string().min(1).max(200),
+  exam_title:   z.string().min(1).max(200),
+  subject:      z.string().min(1).max(200),
+  class_name:   z.string().min(1).max(100),
+  time_allowed: z.string().min(1).max(100),
+});
+
+export type AdminMarketingByMarkInput = z.infer<typeof adminMarketingByMarkSchema>;

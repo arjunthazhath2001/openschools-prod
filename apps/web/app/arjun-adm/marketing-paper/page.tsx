@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Megaphone, CheckSquare, Square, Download, Loader2, X, Copy, Check, ExternalLink } from "lucide-react";
+import { Megaphone, CheckSquare, Square, Download, Loader2, X, Copy, Check, ExternalLink, Zap } from "lucide-react";
 
 // ─── SearchableSelect ─────────────────────────────────────────────────────────
 const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-purple-500";
@@ -122,6 +122,8 @@ interface PastPaper {
   created_at: string;
 }
 
+interface AutoCount { mark_id: number; mark_value: number; available: number }
+
 function downloadBase64Pdf(b64: string, filename: string) {
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
   const blob  = new Blob([bytes], { type: "application/pdf" });
@@ -163,6 +165,20 @@ export default function AdminMarketingPaperPage() {
 
   // ── Debug
   const [syllabiFetchError, setSyllabiFetchError] = useState<string | null>(null);
+
+  // ── Tab
+  const [tab, setTab] = useState<"manual" | "bymark">("bymark");
+
+  // ── By-mark tab state
+  const [bmSyllabusId,  setBmSyllabusId]  = useState("");
+  const [bmCounts,      setBmCounts]      = useState<AutoCount[]>([]);
+  const [bmLoadingC,    setBmLoadingC]    = useState(false);
+  const [bmSubject,     setBmSubject]     = useState("");
+  const [bmClassName,   setBmClassName]   = useState("");
+  const [bmGenerating,  setBmGenerating]  = useState<number | null>(null); // mark_value being generated
+  const [bmError,       setBmError]       = useState<string | null>(null);
+  const [bmGenerated,   setBmGenerated]   = useState<{ mark_value: number; token: string; answerUrl: string; count: number } | null>(null);
+  const [bmCopied,      setBmCopied]      = useState(false);
 
   useEffect(() => {
     fetch(`${API}/academic/syllabi`)
@@ -208,6 +224,59 @@ export default function AdminMarketingPaperPage() {
   }, [syllabusId, unitId, chapterId]);
 
   useEffect(() => { setQuestions([]); setSelected(new Set()); }, [syllabusId, unitId, chapterId]);
+
+  // Load mark counts when syllabus changes in by-mark tab
+  useEffect(() => {
+    setBmCounts([]); setBmError(null); setBmGenerated(null);
+    if (!bmSyllabusId) return;
+    // Auto-fill subject/class from syllabus
+    const syl = syllabi.find((s) => String(s.id) === bmSyllabusId);
+    if (syl) {
+      const { subject: sub, level } = deriveSyllabusFields(syl);
+      if (sub)   setBmSubject(sub);
+      if (level) setBmClassName(level);
+    }
+    setBmLoadingC(true);
+    fetch(`${API}/papers/auto/counts?syllabus_id=${bmSyllabusId}`)
+      .then((r) => r.json())
+      .then((data: AutoCount[]) => setBmCounts(data))
+      .catch(() => setBmError("Failed to load mark counts"))
+      .finally(() => setBmLoadingC(false));
+  }, [bmSyllabusId, syllabi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleBmGenerate(markValue: number) {
+    setBmError(null); setBmGenerated(null); setBmGenerating(markValue);
+    try {
+      const subject   = bmSubject   || "Subject";
+      const className = bmClassName || "Class";
+      const res = await fetch(`${API}/papers/admin/marketing/generate-by-mark`, {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          syllabus_id:  Number(bmSyllabusId),
+          mark_value:   markValue,
+          title:        `${subject} — ${className} (${markValue}-Mark Questions)`,
+          exam_title:   "Important Questions",
+          subject,
+          class_name:   className,
+          time_allowed: "No time limit",
+        }),
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error ?? "Generation failed"); }
+      const data = await res.json() as { pdf: string; token: string; answer_url: string; question_count: number };
+      downloadBase64Pdf(data.pdf, `${subject.replace(/\s+/g, "_")}_${markValue}M_Marketing.pdf`);
+      setBmGenerated({ mark_value: markValue, token: data.token, answerUrl: data.answer_url, count: data.question_count });
+      fetch(`${API}/papers/marketing/list`).then((r) => r.json()).then(setPastPapers).catch(() => {});
+    } catch (err: unknown) {
+      setBmError(err instanceof Error ? err.message : "Generation failed");
+    } finally {
+      setBmGenerating(null);
+    }
+  }
+
+  async function copyBmUrl(url: string) {
+    try { await navigator.clipboard.writeText(url); setBmCopied(true); setTimeout(() => setBmCopied(false), 2000); } catch { /* ignore */ }
+  }
 
   const totalMarks = questions
     .filter((q) => selected.has(q.id))
@@ -260,14 +329,160 @@ export default function AdminMarketingPaperPage() {
   return (
     <div className="flex flex-col h-full gap-5">
       {/* Header */}
-      <div className="flex-shrink-0 flex items-center gap-3">
-        <Megaphone size={20} className="text-purple-400" />
-        <div>
-          <h1 className="text-2xl font-bold text-white">Marketing Paper</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Generate shareable papers that drive students to the practice page</p>
+      <div className="flex-shrink-0 flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-3">
+          <Megaphone size={20} className="text-purple-400" />
+          <div>
+            <h1 className="text-2xl font-bold text-white">Marketing Paper</h1>
+            <p className="text-sm text-gray-500 mt-0.5">Generate shareable papers that drive students to the practice page</p>
+          </div>
+        </div>
+        {/* Tab switcher */}
+        <div className="flex gap-1 p-1 bg-gray-900 border border-gray-800 rounded-lg">
+          {([["bymark", Zap, "By Mark Type"], ["manual", CheckSquare, "Manual Select"]] as const).map(([t, Icon, label]) => (
+            <button key={t} onClick={() => setTab(t)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-colors ${tab === t ? "bg-purple-600 text-white" : "text-gray-400 hover:text-white"}`}>
+              <Icon size={12} />{label}
+            </button>
+          ))}
         </div>
       </div>
 
+      {/* ── By Mark Type tab ───────────────────────────────────────────────────── */}
+      {tab === "bymark" && (
+        <div className="flex gap-5 flex-1 min-h-0">
+          {/* Left: syllabus + mark table */}
+          <div className="flex flex-col flex-1 min-h-0 gap-4">
+            <div className="flex-shrink-0 flex items-center gap-3 flex-wrap">
+              <SearchableSelect
+                value={bmSyllabusId}
+                onChange={setBmSyllabusId}
+                options={syllabi.map((s) => ({ value: String(s.id), label: s.container_slug }))}
+                placeholder="Search syllabus…"
+                className="w-72"
+              />
+              {bmSyllabusId && bmSubject && (
+                <span className="text-xs text-gray-500">{bmSubject} · {bmClassName}</span>
+              )}
+            </div>
+
+            {syllabiFetchError && <p className="text-[11px] text-red-400">{syllabiFetchError}</p>}
+
+            <div className="flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg flex flex-col overflow-hidden">
+              {!bmSyllabusId ? (
+                <p className="text-xs text-gray-600 p-5">Select a syllabus to see available mark types.</p>
+              ) : bmLoadingC ? (
+                <div className="flex items-center gap-2 p-5 text-xs text-gray-600"><Loader2 size={13} className="animate-spin" /> Loading…</div>
+              ) : bmCounts.length === 0 ? (
+                <p className="text-xs text-gray-600 p-5">No PAPER-mode questions found for this syllabus.</p>
+              ) : (
+                <>
+                  <div className="grid grid-cols-3 px-5 py-2 text-[10px] uppercase tracking-wider font-semibold text-gray-600 border-b border-gray-800 bg-gray-800/40">
+                    <span>Mark Type</span>
+                    <span className="text-center">Questions</span>
+                    <span className="text-right">Action</span>
+                  </div>
+                  {bmCounts.map((c) => (
+                    <div key={c.mark_value} className="grid grid-cols-3 items-center px-5 py-3 gap-2 border-b border-gray-800">
+                      <span className="text-sm font-semibold text-gray-200">{c.mark_value} Mark{c.mark_value > 1 ? "s" : ""}</span>
+                      <span className="text-sm text-center text-purple-400 font-semibold">{c.available}</span>
+                      <div className="flex justify-end">
+                        <button
+                          onClick={() => handleBmGenerate(c.mark_value)}
+                          disabled={bmGenerating !== null}
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-md disabled:opacity-40 transition-colors"
+                        >
+                          {bmGenerating === c.mark_value
+                            ? <><Loader2 size={11} className="animate-spin" /> Generating…</>
+                            : <><Download size={11} /> Generate PDF</>}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+
+            {/* Error */}
+            {bmError && (
+              <div className="flex-shrink-0 bg-red-950 border border-red-800 rounded-lg p-3 flex items-start gap-2">
+                <X size={13} className="text-red-400 mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-red-300">{bmError}</p>
+              </div>
+            )}
+
+            {/* Success */}
+            {bmGenerated && (
+              <div className="flex-shrink-0 bg-purple-950/40 border border-purple-800/50 rounded-lg p-4 flex flex-col gap-2">
+                <p className="text-xs font-semibold text-purple-300">
+                  Generated! {bmGenerated.count} questions · {bmGenerated.mark_value}-mark PDF downloaded.
+                </p>
+                <p className="text-[10px] text-gray-400">Share this link — students see answers without signing in:</p>
+                <div className="flex gap-1">
+                  <input readOnly value={bmGenerated.answerUrl}
+                    className="flex-1 min-w-0 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-[10px] text-gray-300" />
+                  <button onClick={() => copyBmUrl(bmGenerated!.answerUrl)}
+                    className="p-1.5 bg-gray-700 hover:bg-gray-600 rounded transition-colors" title="Copy URL">
+                    {bmCopied ? <Check size={12} className="text-green-400" /> : <Copy size={12} className="text-gray-300" />}
+                  </button>
+                  <a href={bmGenerated.answerUrl} target="_blank" rel="noreferrer"
+                    className="p-1.5 bg-gray-700 hover:bg-gray-600 rounded transition-colors" title="Open">
+                    <ExternalLink size={12} className="text-gray-300" />
+                  </a>
+                </div>
+              </div>
+            )}
+
+            {/* Past papers */}
+            {pastPapers.length > 0 && (
+              <div className="flex-shrink-0 bg-gray-900 border border-gray-800 rounded-lg p-4">
+                <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Past Marketing Papers</h3>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {pastPapers.map((p) => (
+                    <div key={p.id} className="flex items-center justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-gray-200 truncate">{p.title}</p>
+                        <p className="text-[10px] text-gray-600">{p.subject} · {p.class_name} · {new Date(p.created_at).toLocaleDateString()}</p>
+                      </div>
+                      <div className="flex gap-1 flex-shrink-0">
+                        <a href={`${APP_URL}/practice/paper/${p.token}`} target="_blank" rel="noreferrer"
+                          className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white transition-colors" title="Open answer page">
+                          <ExternalLink size={12} />
+                        </a>
+                        <button onClick={() => copyUrl(`${APP_URL}/practice/paper/${p.token}`)}
+                          className="p-1.5 rounded bg-gray-800 hover:bg-gray-700 text-gray-400 hover:text-white transition-colors" title="Copy answer URL">
+                          <Copy size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: info panel */}
+          <div className="w-72 flex-shrink-0 flex flex-col gap-4">
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2"><Zap size={14} className="text-purple-400" /> How it works</h2>
+              <ul className="text-xs text-gray-400 space-y-2">
+                <li>1. Select a syllabus above.</li>
+                <li>2. The table shows how many questions exist per mark type.</li>
+                <li>3. Click <strong className="text-white">Generate PDF</strong> for any mark type — all questions of that type are included automatically.</li>
+                <li>4. The PDF downloads immediately. Each question has a link to its answer on the practice page.</li>
+                <li>5. Share the <strong className="text-white">answer URL</strong> on Reddit, WhatsApp, etc. to drive traffic.</li>
+              </ul>
+            </div>
+            <div className="bg-gray-900 border border-gray-800 rounded-lg p-4 text-[11px] text-gray-500 leading-relaxed">
+              <p className="font-semibold text-gray-400 mb-1">Tip</p>
+              For CBSE Class 12 Economics with 200 questions, you&apos;ll generate 4 PDFs — one per mark type. Each PDF only contains questions of that mark value.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Manual tab ─────────────────────────────────────────────────────────── */}
+      {tab === "manual" && (
       <div className="flex gap-5 flex-1 min-h-0">
         {/* Left: Question browser */}
         <div className="flex flex-col flex-1 min-h-0 gap-4">
@@ -477,6 +692,7 @@ export default function AdminMarketingPaperPage() {
           </p>
         </div>
       </div>
+      )}
     </div>
   );
 }
