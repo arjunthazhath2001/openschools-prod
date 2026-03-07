@@ -34,7 +34,7 @@ export default function AuthGateModal({ open, onClose }: Props) {
               Sign in to continue
             </h2>
             <p className="text-sm text-[var(--muted)] leading-relaxed mb-7">
-              You&apos;ve explored 10 free questions. Sign in to practice unlimited questions, like, comment, and more.
+              Sign in to practice unlimited questions, like, comment, and more.
             </p>
 
             {/* Actions */}
