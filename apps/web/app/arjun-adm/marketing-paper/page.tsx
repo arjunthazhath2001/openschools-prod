@@ -16,7 +16,13 @@ interface Question {
   question_type: { name: string } | null;
 }
 
-interface Syllabus { id: number; title: string }
+interface Syllabus {
+  id:             number;
+  title:          string;
+  container_slug: string;
+  subject?:       { name: string } | null;
+  grade?:         { name: string } | null;
+}
 interface Unit     { id: number; name: string }
 interface Chapter  { id: number; name: string }
 
@@ -179,7 +185,12 @@ export default function AdminMarketingPaperPage() {
               className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 focus:outline-none focus:ring-1 focus:ring-purple-500"
             >
               <option value="">— Select Syllabus —</option>
-              {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+              {syllabi.map((s) => {
+                const label = s.title ||
+                  [s.subject?.name, s.grade?.name].filter(Boolean).join(" – ") ||
+                  s.container_slug;
+                return <option key={s.id} value={s.id}>{label}</option>;
+              })}
             </select>
             <select
               value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!syllabusId}
