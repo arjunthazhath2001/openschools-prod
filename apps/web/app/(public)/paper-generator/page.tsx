@@ -6,6 +6,7 @@ import { CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from 
 import { useUser } from "@clerk/nextjs";
 import AuthGateModal from "../practice/components/AuthGateModal";
 import SessionTracker from "@/app/components/SessionTracker";
+import Dropdown from "../practice/components/Dropdown";
 
 declare global {
   interface Window { Razorpay: any }
@@ -25,10 +26,37 @@ interface Question {
   question_type: { name: string } | null;
 }
 
-interface Syllabus  { id: number; title: string }
+interface Syllabus {
+  id:                      number;
+  title:                   string;
+  institution_id:          number;
+  board_id:                number | null;
+  state_id:                number | null;
+  grade_id:                number | null;
+  affiliated_university_id:number | null;
+  program_id:              number | null;
+  specialization_id:       number | null;
+  semester_id:             number | null;
+  competitive_exam_id:     number | null;
+  exam_level_id:           number | null;
+  exam_paper_id:           number | null;
+  subject_id:              number;
+  subject:                 { name: string };
+  board:                   { name: string } | null;
+  state:                   { name: string } | null;
+  grade:                   { name: string } | null;
+}
+
 interface Unit      { id: number; name: string }
 interface Chapter   { id: number; name: string }
 interface AutoCount { mark_id: number; mark_value: number; available: number }
+
+type InstType = "school" | "college" | "competitive" | "";
+
+function unique<T>(arr: T[], key: (t: T) => string | number) {
+  const seen = new Set<string | number>();
+  return arr.filter((item) => { const k = key(item); if (seen.has(k)) return false; seen.add(k); return true; });
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -90,13 +118,39 @@ export default function PaperGeneratorPage() {
   // Mode
   const [mode,         setMode]         = useState<"chapter" | "auto">("chapter");
 
-  // Filters
-  const [syllabi,      setSyllabi]      = useState<Syllabus[]>([]);
+  // ── Cascading filter data ──────────────────────────────────────────────────
+  const [allSyllabi,           setAllSyllabi]           = useState<Syllabus[]>([]);
+  const [allBoards,            setAllBoards]            = useState<{ id: number; name: string }[]>([]);
+  const [allStates,            setAllStates]            = useState<{ id: number; name: string }[]>([]);
+  const [allGrades,            setAllGrades]            = useState<{ id: number; name: string }[]>([]);
+  const [allCompExams,         setAllCompExams]         = useState<{ id: number; name: string }[]>([]);
+  const [allUniversities,      setAllUniversities]      = useState<{ id: number; name: string }[]>([]);
+  const [allInstitutions,      setAllInstitutions]      = useState<{ id: number; name: string }[]>([]);
+  const [allPrograms,          setAllPrograms]          = useState<{ id: number; name: string }[]>([]);
+  const [allCollegeSemesters,  setAllCollegeSemesters]  = useState<{ id: number; number: number }[]>([]);
+  const [collegeSpecs,         setCollegeSpecs]         = useState<{ id: number; name: string }[]>([]);
+
+  // ── Cascading selection state ──────────────────────────────────────────────
+  const [instType,             setInstType]             = useState<InstType>("");
+  const [boardId,              setBoardId]              = useState<number | null>(null);
+  const [stateId,              setStateId]              = useState<number | null>(null);
+  const [gradeId,              setGradeId]              = useState<number | null>(null);
+  const [collegeInstTypeId,    setCollegeInstTypeId]    = useState<number | null>(null);
+  const [collegeProgramId,     setCollegeProgramId]     = useState<number | null>(null);
+  const [collegeSpecId,        setCollegeSpecId]        = useState<number | null>(null);
+  const [collegeSemesterId,    setCollegeSemesterId]    = useState<number | null>(null);
+  const [compLevels,           setCompLevels]           = useState<{ id: number; name: string }[]>([]);
+  const [compPapers,           setCompPapers]           = useState<{ id: number; name: string }[]>([]);
+  const [compLevelId,          setCompLevelId]          = useState<number | null>(null);
+  const [compPaperId,          setCompPaperId]          = useState<number | null>(null);
+  const [selectedSubjectId,    setSelectedSubjectId]    = useState("");
+  const [syllabusId,           setSyllabusId]           = useState<number | null>(null);
+
+  // ── Chapter-wise sub-filters ───────────────────────────────────────────────
   const [units,        setUnits]        = useState<Unit[]>([]);
   const [chapters,     setChapters]     = useState<Chapter[]>([]);
-  const [syllabusId,   setSyllabusId]   = useState("");
-  const [unitId,       setUnitId]       = useState("");
-  const [chapterId,    setChapterId]    = useState("");
+  const [unitId,       setUnitId]       = useState<number | null>(null);
+  const [chapterId,    setChapterId]    = useState<number | null>(null);
 
   // Chapter-wise questions
   const [questions,    setQuestions]    = useState<Question[]>([]);
@@ -156,21 +210,57 @@ export default function PaperGeneratorPage() {
 
   // ── Lookup data ────────────────────────────────────────────────────────────
   useEffect(() => {
-    fetch(`${API}/academic/syllabi`)
-      .then((r) => r.json()).then(setSyllabi).catch(() => {});
+    fetch(`${API}/filter-init`)
+      .then((r) => r.json())
+      .then(({ syllabi: s, boards: b, states: st, grades: g, competitiveExams: ce, universities: uni, institutions: inst, programs: prog, semesters: sem }) => {
+        setAllSyllabi(s);
+        setAllBoards(b);
+        setAllStates(st);
+        setAllGrades((g as { id: number; name: string }[]).filter((gr) => { const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10); return n >= 6 && n <= 12; }));
+        setAllCompExams(ce);
+        setAllUniversities(uni);
+        setAllInstitutions(inst);
+        setAllPrograms(prog);
+        setAllCollegeSemesters(sem);
+      }).catch(() => {});
     fetch(`${API}/papers/pricing`)
       .then((r) => r.json()).then((d) => setPricePerMark(d.price_per_mark ?? 0.5)).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── College specializations ────────────────────────────────────────────────
   useEffect(() => {
-    setUnits([]); setUnitId(""); setChapters([]); setChapterId("");
+    if (instType !== "college" || !collegeProgramId) { setCollegeSpecs([]); return; }
+    fetch(`${API}/higher-education/public/specializations?program_id=${collegeProgramId}`)
+      .then((r) => r.json()).then(setCollegeSpecs).catch(() => {});
+  }, [collegeProgramId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Competitive exam levels ────────────────────────────────────────────────
+  useEffect(() => {
+    if (instType !== "competitive" || !boardId) { setCompLevels([]); setCompPapers([]); return; }
+    fetch(`${API}/competitive-exams/public/levels?exam_id=${boardId}`)
+      .then((r) => r.json()).then(setCompLevels).catch(() => setCompLevels([]));
+  }, [boardId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Competitive exam papers ────────────────────────────────────────────────
+  useEffect(() => {
+    if (instType !== "competitive" || !boardId) { setCompPapers([]); return; }
+    const url = compLevelId
+      ? `${API}/competitive-exams/public/papers?exam_id=${boardId}&level_id=${compLevelId}`
+      : `${API}/competitive-exams/public/papers?exam_id=${boardId}`;
+    fetch(url).then((r) => r.json()).then(setCompPapers).catch(() => setCompPapers([]));
+  }, [boardId, compLevelId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Units when syllabus selected ───────────────────────────────────────────
+  useEffect(() => {
+    setUnits([]); setUnitId(null); setChapters([]); setChapterId(null);
     if (!syllabusId) return;
     fetch(`${API}/academic/units?syllabus_id=${syllabusId}`)
       .then((r) => r.json()).then(setUnits).catch(() => {});
   }, [syllabusId]);
 
+  // ── Chapters when unit selected ────────────────────────────────────────────
   useEffect(() => {
-    setChapters([]); setChapterId("");
+    setChapters([]); setChapterId(null);
     if (!unitId) return;
     fetch(`${API}/academic/chapters?unit_id=${unitId}`)
       .then((r) => r.json()).then(setChapters).catch(() => {});
@@ -188,7 +278,7 @@ export default function PaperGeneratorPage() {
   useEffect(() => {
     if (mode !== "auto" || !syllabusId || !dbUserId) { setAutoCounts([]); setMarkCounts({}); return; }
     setLoadingCounts(true);
-    const params = new URLSearchParams({ syllabus_id: syllabusId, teacher_id: String(dbUserId) });
+    const params = new URLSearchParams({ syllabus_id: String(syllabusId), teacher_id: String(dbUserId) });
     if (includeUsed) params.set("include_used", "true");
     fetch(`${API}/papers/auto/counts?${params}`)
       .then((r) => r.json())
@@ -207,9 +297,9 @@ export default function PaperGeneratorPage() {
     if (!syllabusId) return;
     setLoadingQ(true);
     setSelected(new Set());
-    const params = new URLSearchParams({ syllabus_id: syllabusId });
-    if (unitId)    params.set("unit_id",    unitId);
-    if (chapterId) params.set("chapter_id", chapterId);
+    const params = new URLSearchParams({ syllabus_id: String(syllabusId) });
+    if (unitId)    params.set("unit_id",    String(unitId));
+    if (chapterId) params.set("chapter_id", String(chapterId));
     fetch(`${API}/papers/questions?${params}`)
       .then((r) => r.json()).then(setQuestions).catch(() => {})
       .finally(() => setLoadingQ(false));
@@ -246,7 +336,7 @@ export default function PaperGeneratorPage() {
         const freeBody = mode === "chapter"
           ? {
               user_id:      dbUserId,
-              syllabus_id:  Number(syllabusId),
+              syllabus_id:  syllabusId,
               question_ids: [...selected],
               school_name:  schoolName.trim(),
               exam_title:   examTitle.trim() || "Examination",
@@ -256,7 +346,7 @@ export default function PaperGeneratorPage() {
             }
           : {
               user_id:      dbUserId,
-              syllabus_id:  Number(syllabusId),
+              syllabus_id:  syllabusId,
               mark_counts:  markCountsArr,
               include_used: includeUsed,
               school_name:  schoolName.trim(),
@@ -282,8 +372,8 @@ export default function PaperGeneratorPage() {
       } else {
         // ── Paid path ────────────────────────────────────────────────────────
         const orderBody = mode === "chapter"
-          ? { user_id: dbUserId, syllabus_id: Number(syllabusId), question_ids: [...selected] }
-          : { user_id: dbUserId, syllabus_id: Number(syllabusId), mark_counts: markCountsArr };
+          ? { user_id: dbUserId, syllabus_id: syllabusId, question_ids: [...selected] }
+          : { user_id: dbUserId, syllabus_id: syllabusId, mark_counts: markCountsArr };
         const orderEndpoint = mode === "chapter" ? "/papers/teacher/order" : "/papers/teacher/auto-order";
 
         const orderRes = await fetch(`${API}${orderEndpoint}`, {
@@ -311,14 +401,14 @@ export default function PaperGeneratorPage() {
                 const genEndpoint = mode === "chapter" ? "/papers/teacher/generate" : "/papers/teacher/auto-generate";
                 const genBody = mode === "chapter"
                   ? {
-                      user_id: dbUserId, purchase_id: orderData.purchase_id, syllabus_id: Number(syllabusId),
+                      user_id: dbUserId, purchase_id: orderData.purchase_id, syllabus_id: syllabusId,
                       question_ids: [...selected],
                       razorpay_order_id: response.razorpay_order_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature,
                       school_name: schoolName.trim(), exam_title: examTitle.trim() || "Examination",
                       subject: subject.trim(), class_name: className.trim(), time_allowed: timeAllowed.trim() || "3 Hours",
                     }
                   : {
-                      user_id: dbUserId, purchase_id: orderData.purchase_id, syllabus_id: Number(syllabusId),
+                      user_id: dbUserId, purchase_id: orderData.purchase_id, syllabus_id: syllabusId,
                       mark_counts: markCountsArr, include_used: includeUsed,
                       razorpay_order_id: response.razorpay_order_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature,
                       school_name: schoolName.trim(), exam_title: examTitle.trim() || "Examination",
@@ -346,6 +436,66 @@ export default function PaperGeneratorPage() {
       const msg = err?.message ?? "Something went wrong";
       if (msg !== "Payment cancelled") setError(msg);
     } finally { setPaying(false); }
+  }
+
+  // ── Derived filter lists ───────────────────────────────────────────────────
+  const schoolSyllabi      = allSyllabi.filter((s) => s.board_id !== null);
+  const collegeSyllabi     = allSyllabi.filter((s) => s.affiliated_university_id !== null);
+  const competitiveSyllabi = allSyllabi.filter((s) => s.competitive_exam_id !== null);
+
+  const boardHasNationalSyllabi = boardId ? schoolSyllabi.some((s) => s.board_id === boardId && s.state_id === null) : false;
+  const statesForBoard = boardId && instType === "school"
+    ? boardHasNationalSyllabi
+      ? unique(schoolSyllabi.filter((s) => s.board_id === boardId && s.state !== null), (s) => s.state_id!).map((s) => ({ value: s.state_id!.toString(), label: s.state!.name }))
+      : allStates.map((s) => ({ value: s.id.toString(), label: s.name }))
+    : [];
+  const isStateRequired  = statesForBoard.length > 0;
+  const gradesForBoard   = (boardId && instType === "school" && (!isStateRequired || stateId !== null))
+    ? allGrades.map((g) => ({ value: g.id.toString(), label: g.name }))
+    : [];
+
+  const boardLabel   = instType === "competitive" ? "Exam" : instType === "college" ? "Affiliated University" : "Board";
+  const boardOptions = instType === "competitive" ? allCompExams.map((e) => ({ value: e.id.toString(), label: e.name }))
+                     : instType === "college"     ? allUniversities.map((u) => ({ value: u.id.toString(), label: u.name }))
+                     : allBoards.map((b) => ({ value: b.id.toString(), label: b.name }));
+
+  const subjectsForSelection = (() => {
+    if (instType === "school") {
+      if (!boardId || !gradeId) return [];
+      return unique(schoolSyllabi.filter((s) => s.board_id === boardId && s.grade_id === gradeId && (stateId ? s.state_id === stateId : s.state_id === null)), (s) => s.subject_id)
+        .map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
+    }
+    if (instType === "college") {
+      if (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) return [];
+      return unique(collegeSyllabi.filter((s) => s.affiliated_university_id === boardId && s.institution_id === collegeInstTypeId && s.program_id === collegeProgramId && s.specialization_id === collegeSpecId && s.semester_id === collegeSemesterId), (s) => s.subject_id)
+        .map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
+    }
+    if (instType === "competitive") {
+      if (!boardId) return [];
+      let filtered = competitiveSyllabi.filter((s) => s.competitive_exam_id === boardId);
+      if (compLevelId) filtered = filtered.filter((s) => s.exam_level_id === compLevelId);
+      if (compPaperId) filtered = filtered.filter((s) => s.exam_paper_id === compPaperId);
+      return unique(filtered, (s) => s.subject_id).map((s) => ({ value: s.subject_id.toString(), label: s.subject.name }));
+    }
+    return [];
+  })();
+
+  function onSubjectSelect(subjectIdStr: string) {
+    setSelectedSubjectId(subjectIdStr);
+    if (!subjectIdStr) { setSyllabusId(null); return; }
+    const subjectId = Number(subjectIdStr);
+    let candidates = allSyllabi.filter((s) => s.subject_id === subjectId);
+    if (instType === "school")      candidates = candidates.filter((s) => s.board_id === boardId && (!isStateRequired || !stateId || s.state_id === stateId) && (!gradeId || s.grade_id === gradeId));
+    if (instType === "college")     candidates = candidates.filter((s) => s.affiliated_university_id === boardId && s.institution_id === collegeInstTypeId && s.program_id === collegeProgramId && s.specialization_id === collegeSpecId && s.semester_id === collegeSemesterId);
+    if (instType === "competitive") candidates = candidates.filter((s) => s.competitive_exam_id === boardId && (!compLevelId || s.exam_level_id === compLevelId) && (!compPaperId || s.exam_paper_id === compPaperId));
+    setSyllabusId(candidates[0]?.id ?? null);
+  }
+
+  function resetFilters() {
+    setInstType(""); setBoardId(null); setStateId(null); setGradeId(null);
+    setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+    setCompLevels([]); setCompPapers([]); setCompLevelId(null); setCompPaperId(null);
+    setSyllabusId(null); setSelectedSubjectId("");
   }
 
   function resetAll() {
@@ -457,11 +607,10 @@ export default function PaperGeneratorPage() {
                 style={{ background: "#0d1117", border: "1px solid #1e2937" }}
               >
                 {/* Toolbar */}
-                <div className="px-4 py-3 flex flex-wrap items-center gap-2"
-                  style={{ borderBottom: "1px solid #1e2937", background: "#111827" }}>
+                <div className="px-4 py-3" style={{ borderBottom: "1px solid #1e2937", background: "#111827" }}>
 
                   {/* Mode toggle */}
-                  <div className="flex gap-1 p-1 rounded-lg" style={{ background: "#0d1117", border: "1px solid #1e2937" }}>
+                  <div className="flex gap-1 p-1 rounded-lg mb-3 w-fit" style={{ background: "#0d1117", border: "1px solid #1e2937" }}>
                     {([["chapter", "Chapter-wise"], ["auto", "Full Exam"]] as const).map(([m, label]) => (
                       <button key={m} onClick={() => { setMode(m); setError(null); }}
                         className="flex items-center gap-1 px-3 py-1 rounded-md text-xs font-medium transition-colors"
@@ -472,36 +621,114 @@ export default function PaperGeneratorPage() {
                     ))}
                   </div>
 
-                  {/* Syllabus */}
-                  <select value={syllabusId} onChange={(e) => setSyllabusId(e.target.value)}
-                    className="rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/50"
-                    style={{ background: "#0d1117", border: "1px solid #1e2937", color: "#e5e7eb", colorScheme: "dark" }}>
-                    <option value="">— Syllabus —</option>
-                    {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-                  </select>
+                  {/* Cascading filter chain */}
+                  <div
+                    className="space-y-2"
+                    style={{
+                      "--card-border":  "#1e2937",
+                      "--dropdown-bg":  "#0d1117",
+                      "--foreground":   "#e5e7eb",
+                      "--muted":        "#6b7280",
+                      "--card-hover":   "rgba(37,99,235,0.08)",
+                    } as React.CSSProperties}
+                  >
+                    {/* 1. Institution type */}
+                    <Dropdown
+                      label="Institution"
+                      placeholder="Select type…"
+                      value={instType}
+                      options={[
+                        { value: "school",      label: "School" },
+                        { value: "college",     label: "College" },
+                        { value: "competitive", label: "Competitive Exam" },
+                      ]}
+                      onChange={(v) => {
+                        setInstType(v as InstType);
+                        setBoardId(null); setStateId(null); setGradeId(null);
+                        setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+                        setCompLevels([]); setCompPapers([]); setCompLevelId(null); setCompPaperId(null);
+                        setSyllabusId(null); setSelectedSubjectId("");
+                      }}
+                    />
 
-                  {/* Chapter-wise extra filters */}
-                  {mode === "chapter" && (
-                    <>
-                      <select value={unitId} onChange={(e) => setUnitId(e.target.value)} disabled={!syllabusId}
-                        className="rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/50 disabled:opacity-40"
-                        style={{ background: "#0d1117", border: "1px solid #1e2937", color: "#e5e7eb", colorScheme: "dark" }}>
-                        <option value="">— Unit —</option>
-                        {units.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                      </select>
-                      <select value={chapterId} onChange={(e) => setChapterId(e.target.value)} disabled={!unitId}
-                        className="rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500/50 disabled:opacity-40"
-                        style={{ background: "#0d1117", border: "1px solid #1e2937", color: "#e5e7eb", colorScheme: "dark" }}>
-                        <option value="">— Chapter —</option>
-                        {chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                      </select>
+                    {/* 2. Board / University / Exam */}
+                    {instType !== "" && (
+                      <Dropdown
+                        label={boardLabel}
+                        value={boardId?.toString() ?? ""}
+                        options={boardOptions}
+                        disabled={instType === ""}
+                        onChange={(v) => {
+                          setBoardId(v ? Number(v) : null);
+                          setStateId(null); setGradeId(null);
+                          setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
+                          setCompLevelId(null); setCompPaperId(null);
+                          setSyllabusId(null); setSelectedSubjectId("");
+                        }}
+                      />
+                    )}
+
+                    {/* Competitive: Level + Paper */}
+                    {instType === "competitive" && compLevels.length > 0 && (
+                      <Dropdown label="Level" value={compLevelId?.toString() ?? ""} options={compLevels.map((l) => ({ value: l.id.toString(), label: l.name }))} disabled={!boardId}
+                        onChange={(v) => { setCompLevelId(v ? Number(v) : null); setCompPaperId(null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                    )}
+                    {instType === "competitive" && compPapers.length > 0 && (
+                      <Dropdown label="Paper" value={compPaperId?.toString() ?? ""} options={compPapers.map((p) => ({ value: p.id.toString(), label: p.name }))} disabled={!boardId}
+                        onChange={(v) => { setCompPaperId(v ? Number(v) : null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                    )}
+
+                    {/* College cascade */}
+                    {instType === "college" && (<>
+                      <Dropdown label="Programme Type" value={collegeInstTypeId?.toString() ?? ""} options={allInstitutions.map((i) => ({ value: i.id.toString(), label: i.name }))} disabled={!boardId}
+                        onChange={(v) => { setCollegeInstTypeId(v ? Number(v) : null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                      <Dropdown label="Programme" value={collegeProgramId?.toString() ?? ""} options={allPrograms.map((p) => ({ value: p.id.toString(), label: p.name }))} disabled={!collegeInstTypeId}
+                        onChange={(v) => { setCollegeProgramId(v ? Number(v) : null); setCollegeSpecId(null); setCollegeSemesterId(null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                      <Dropdown label="Specialization" value={collegeSpecId?.toString() ?? ""} options={collegeSpecs.map((s) => ({ value: s.id.toString(), label: s.name }))} disabled={!collegeProgramId}
+                        onChange={(v) => { setCollegeSpecId(v ? Number(v) : null); setCollegeSemesterId(null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                      <Dropdown label="Semester" value={collegeSemesterId?.toString() ?? ""} options={allCollegeSemesters.map((s) => ({ value: s.id.toString(), label: `Semester ${s.number}` }))} disabled={!collegeSpecId}
+                        onChange={(v) => { setCollegeSemesterId(v ? Number(v) : null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                    </>)}
+
+                    {/* State (for state boards) */}
+                    {isStateRequired && (
+                      <Dropdown label="State" value={stateId?.toString() ?? ""} options={statesForBoard} disabled={!boardId}
+                        onChange={(v) => { setStateId(v ? Number(v) : null); setGradeId(null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                    )}
+
+                    {/* Class (school only) */}
+                    {instType === "school" && (
+                      <Dropdown label="Class" value={gradeId?.toString() ?? ""} options={gradesForBoard} disabled={!boardId || (isStateRequired && !stateId)}
+                        onChange={(v) => { setGradeId(v ? Number(v) : null); setSyllabusId(null); setSelectedSubjectId(""); }} />
+                    )}
+
+                    {/* Subject */}
+                    <Dropdown
+                      label="Subject"
+                      value={selectedSubjectId}
+                      options={subjectsForSelection}
+                      disabled={
+                        instType === "school"      ? (!boardId || !gradeId) :
+                        instType === "college"     ? (!boardId || !collegeInstTypeId || !collegeProgramId || !collegeSpecId || !collegeSemesterId) :
+                        instType === "competitive" ? (!boardId) :
+                        true
+                      }
+                      onChange={onSubjectSelect}
+                    />
+
+                    {/* Chapter-wise: Unit + Chapter + Load button */}
+                    {mode === "chapter" && (<>
+                      <Dropdown label="Unit" value={unitId?.toString() ?? ""} options={units.map((u) => ({ value: u.id.toString(), label: u.name }))} disabled={!syllabusId}
+                        onChange={(v) => setUnitId(v ? Number(v) : null)} />
+                      <Dropdown label="Chapter" value={chapterId?.toString() ?? ""} options={chapters.map((c) => ({ value: c.id.toString(), label: c.name }))} disabled={!unitId}
+                        onChange={(v) => setChapterId(v ? Number(v) : null)} />
                       <button onClick={loadQuestions} disabled={!syllabusId || loadingQ}
-                        className="px-4 py-1.5 text-xs font-semibold rounded-lg transition-colors text-white disabled:opacity-40"
+                        className="w-full py-2 text-xs font-semibold rounded-lg transition-colors text-white disabled:opacity-40"
                         style={{ background: "#2563EB", border: "1px solid rgba(255,255,255,0.15)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.1)" }}>
                         {loadingQ ? "Loading…" : "Load Questions"}
                       </button>
-                    </>
-                  )}
+                    </>)}
+                  </div>
                 </div>
 
                 {/* Chapter-wise question list */}
@@ -526,7 +753,7 @@ export default function PaperGeneratorPage() {
                     )}
                     <div style={{ maxHeight: "380px", overflowY: "auto" }}>
                       {!syllabusId ? (
-                        <p className="text-xs p-5 text-gray-600">Select a syllabus and load questions.</p>
+                        <p className="text-xs p-5 text-gray-600">Select filters above and load questions.</p>
                       ) : loadingQ ? (
                         <div className="flex items-center gap-2 p-5 text-xs text-gray-600">
                           <Loader2 size={13} className="animate-spin" /> Loading questions…
@@ -571,7 +798,7 @@ export default function PaperGeneratorPage() {
                 {mode === "auto" && (
                   <div>
                     {!syllabusId ? (
-                      <p className="text-xs p-5 text-gray-600">Select a syllabus to see mark types.</p>
+                      <p className="text-xs p-5 text-gray-600">Select a subject above to see mark types.</p>
                     ) : loadingCounts ? (
                       <div className="flex items-center gap-2 p-5 text-xs text-gray-600">
                         <Loader2 size={13} className="animate-spin" /> Loading…
