@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
 type Props = {
@@ -9,33 +8,8 @@ type Props = {
 };
 
 export default function TogglePill({ active, onChange }: Props) {
-  const [hint, setHint] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setHint(false), 4000);
-    return () => clearTimeout(t);
-  }, []);
-
   return (
-    <div
-      className="relative inline-block rounded-2xl"
-      style={hint ? { padding: "1.5px", overflow: "hidden" } : {}}
-    >
-      {hint && (
-        <motion.div
-          className="absolute"
-          style={{
-            width: "200%",
-            height: "200%",
-            top: "-50%",
-            left: "-50%",
-            background: "conic-gradient(from 0deg, transparent 0%, rgba(255,255,255,0.55) 20%, transparent 40%)",
-          }}
-          animate={{ rotate: 360 }}
-          transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-        />
-      )}
-      <div className="relative inline-flex rounded-2xl p-1 glass">
+    <div className="relative inline-flex rounded-2xl p-1 glass">
         <motion.div
           className="absolute top-1 bottom-1 rounded-xl"
           style={{
@@ -59,7 +33,6 @@ export default function TogglePill({ active, onChange }: Props) {
         >
           Answer
         </button>
-      </div>
     </div>
   );
 }

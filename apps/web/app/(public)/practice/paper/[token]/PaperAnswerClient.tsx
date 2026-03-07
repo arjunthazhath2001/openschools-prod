@@ -73,12 +73,6 @@ export default function PaperAnswerClient({
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
   const [mobileShowComments, setMobileShowComments] = useState(false);
-  const [qaHint, setQaHint] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setQaHint(false), 3000);
-    return () => clearTimeout(t);
-  }, []);
 
   // Update URL when index changes (so sharing a position works)
   useEffect(() => {
@@ -372,52 +366,16 @@ export default function PaperAnswerClient({
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <MessageCircle size={16} />
           </button>
-          <div
-            className="relative rounded-xl"
-            style={qaHint ? { width: 40, height: 40, padding: "1.5px", overflow: "hidden" } : { width: 40, height: 40 }}
-          >
-            {qaHint && (
-              <motion.div
-                className="absolute"
-                style={{
-                  width: "200%", height: "200%", top: "-50%", left: "-50%",
-                  background: "conic-gradient(from 0deg, transparent 0%, rgba(255,255,255,0.55) 20%, transparent 40%)",
-                }}
-                animate={{ rotate: 360 }}
-                transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
-              />
-            )}
-            <button
-              onClick={() => setView("question")}
-              className="relative w-full h-full flex items-center justify-center rounded-[9px] text-sm font-bold cursor-pointer"
-              style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}
-            >
-              Q
-            </button>
-          </div>
-          <div
-            className="relative rounded-xl"
-            style={qaHint ? { width: 40, height: 40, padding: "1.5px", overflow: "hidden" } : { width: 40, height: 40 }}
-          >
-            {qaHint && (
-              <motion.div
-                className="absolute"
-                style={{
-                  width: "200%", height: "200%", top: "-50%", left: "-50%",
-                  background: "conic-gradient(from 0deg, transparent 0%, rgba(255,255,255,0.55) 20%, transparent 40%)",
-                }}
-                animate={{ rotate: 360 }}
-                transition={{ duration: 3, repeat: Infinity, ease: "linear", delay: 0.5 }}
-              />
-            )}
-            <button
-              onClick={() => setView("answer")}
-              className="relative w-full h-full flex items-center justify-center rounded-[9px] text-sm font-bold cursor-pointer"
-              style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}
-            >
-              A
-            </button>
-          </div>
+          <button onClick={() => setView("question")}
+            className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}>
+            Q
+          </button>
+          <button onClick={() => setView("answer")}
+            className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
+            style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}>
+            A
+          </button>
           <button onClick={() => setMobileShowShare(true)}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
