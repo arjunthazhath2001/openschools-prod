@@ -68,7 +68,7 @@ export default function PracticePage() {
   const [isPaywalled, setIsPaywalled]   = useState(false);
   // Fixed initial value avoids hydration mismatch (Math.random differs server vs client).
   // The fluctuating useEffect below takes over immediately after mount.
-  const [onlineCount, setOnlineCount]   = useState(120);
+  const [onlineCount, setOnlineCount]   = useState(1065);
 
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
@@ -182,7 +182,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // Fluctuate online count every 2–4 s by ±1–3, clamped to 100–180.
   useEffect(() => {
     const tick = () => {
-      setOnlineCount((n) => Math.min(180, Math.max(100, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
+      setOnlineCount((n) => Math.min(1100, Math.max(1000, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
     };
     const schedule = () => setTimeout(() => { tick(); id = schedule(); }, 2000 + Math.random() * 2000);
     let id = schedule();

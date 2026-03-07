@@ -62,7 +62,7 @@ export default function PaperAnswerClient({
   const [paperTitle,   setPaperTitle]   = useState(initialTitle);
   const [paperSubject, setPaperSubject] = useState(initialSubject);
   const [error,        setError]        = useState(initialError);
-  const [onlineCount,  setOnlineCount]  = useState(120);
+  const [onlineCount,  setOnlineCount]  = useState(1065);
 
   const [dbUserId,   setDbUserId]   = useState<number | null>(null);
   const [dbUsername, setDbUsername] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export default function PaperAnswerClient({
   // Fluctuate online count
   useEffect(() => {
     const schedule = () => setTimeout(() => {
-      setOnlineCount((n) => Math.min(180, Math.max(100, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
+      setOnlineCount((n) => Math.min(1100, Math.max(1000, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
       id = schedule();
     }, 2000 + Math.random() * 2000);
     let id = schedule();
