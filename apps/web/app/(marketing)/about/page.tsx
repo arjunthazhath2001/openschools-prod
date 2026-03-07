@@ -85,7 +85,7 @@ export default function AboutPage() {
           <section>
             <h2 className="text-lg font-bold text-white mb-3">Why AI hasn't replaced books yet</h2>
             <p className="text-sm leading-relaxed mb-3">
-              Generic AI tools fail here for a specific reason: they lack structured domain context. CBSE marking schemes change annually. Question formats — 2-mark, 5-mark, case-based, assertion-reasoning — follow precise patterns. Without that context baked in, AI produces plausible-sounding but structurally wrong questions.
+              Generic AI tools fail here for a specific reason: they lack structured domain context. School board marking schemes (CBSE, ICSE, IB, IGCSE) change annually, college syllabi vary by university, and competitive exam question formats follow precise, evolving patterns — 2-mark, 5-mark, case-based, assertion-reasoning. Without that context baked in, AI produces plausible-sounding but structurally wrong questions.
             </p>
             <p className="text-sm leading-relaxed">
               Most students also lack the prompting skills to extract quality output from raw AI tools, and token limits prevent uploading large documents repeatedly. OpenSchools eliminates all of that friction. Students just select a topic and practice — the context injection and quality control happen invisibly in the background.
