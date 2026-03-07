@@ -402,7 +402,7 @@ export default function PaperGeneratorPage() {
     <div className="min-h-screen" style={{ background: "#000" }}>
       <SessionTracker userId={dbUserId} />
 
-      <div className="p-4 md:p-6 pb-10">
+      <div className="p-4 md:p-6 pb-10 pt-24">
           <div className="max-w-3xl mx-auto">
 
             {/* Hero */}
@@ -411,9 +411,6 @@ export default function PaperGeneratorPage() {
                 <h1 className="text-xl font-semibold text-white">
                   Paper Generator
                 </h1>
-                <p className="text-xs mt-0.5 text-gray-500">
-                  Select questions → fill details → download CBSE-format paper &amp; answer key · ₹{pricePerMark}/mark
-                </p>
               </div>
 
               {/* First-free badge */}
