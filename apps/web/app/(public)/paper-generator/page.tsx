@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Moon, Sun, FileText, CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
+import { Moon, Sun, CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import UserMenu from "../practice/components/UserMenu";
 import AuthGateModal from "../practice/components/AuthGateModal";
@@ -429,10 +429,6 @@ export default function PaperGeneratorPage() {
 
             {/* Hero */}
             <div className="mb-6 flex items-start gap-4">
-              <div className="p-3 rounded-2xl flex-shrink-0"
-                style={{ background: "rgba(37,99,235,0.15)", border: "1px solid rgba(255,255,255,0.10)" }}>
-                <FileText size={22} className="text-blue-400" />
-              </div>
               <div>
                 <h1 className="text-xl font-semibold text-white">
                   Paper Generator
