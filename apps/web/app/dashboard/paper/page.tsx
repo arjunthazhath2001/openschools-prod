@@ -434,9 +434,10 @@ export default function PaperPage() {
                         <span className="text-sm font-semibold text-[var(--foreground)]">{c.mark_value} Mark{c.mark_value > 1 ? "s" : ""}</span>
                         <span className="text-xs text-[var(--muted)] text-center">{c.available} ques.</span>
                         <div className="flex justify-center">
-                          <input type="number" min={0} max={c.available} value={cnt === 0 ? "" : cnt} placeholder="0"
+                          <input type="text" inputMode="numeric" pattern="[0-9]*"
+                            value={cnt === 0 ? "" : cnt} placeholder="0"
                             onChange={(e) => {
-                              const v = Math.max(0, Math.min(c.available, parseInt(e.target.value) || 0));
+                              const v = Math.max(0, Math.min(c.available, parseInt(e.target.value.replace(/\D/g, "")) || 0));
                               setMarkCounts((prev) => ({ ...prev, [c.mark_value]: v }));
                             }}
                             className="w-20 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-1 focus:ring-blue-500"
