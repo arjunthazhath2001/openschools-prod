@@ -13,7 +13,7 @@ export default function AboutPage() {
       {/* ── Left: fixed image ── */}
       <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
         <img
-          src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772905147/download_2_px4lb2.jpg"
+          src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772907955/download_3_ux8xyc.jpg"
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
         />
