@@ -47,7 +47,7 @@ export default async function BlogPage() {
       {/* ── Left: fixed image with overlay ── */}
       <div className="hidden lg:flex lg:w-1/2 fixed top-0 left-0 h-full flex-col justify-end">
         <img
-          src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772902684/download_1_hutf3k.jpg"
+          src="https://res.cloudinary.com/dnque9ctb/image/upload/v1772903903/The_life_you_re_dreaming_of_is_already_yours_just_keep_showing_up_until_it_catches_up_to_you__1_hghvmt.jpg"
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
         />
