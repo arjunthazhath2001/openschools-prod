@@ -6,6 +6,7 @@ import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCirc
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import QuestionViewer, { type Question } from "../../components/QuestionViewer";
 import InteractionBar, { ShareModal, ReportModal } from "../../components/InteractionBar";
 import CommentsPanel from "../../components/CommentsPanel";
@@ -63,6 +64,12 @@ export default function PaperAnswerPage({
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
   const [mobileShowComments, setMobileShowComments] = useState(false);
+  const [qaHint, setQaHint] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setQaHint(false), 3000);
+    return () => clearTimeout(t);
+  }, []);
 
   // Fetch paper questions
   useEffect(() => {
@@ -202,14 +209,14 @@ export default function PaperAnswerPage({
           <div className="flex items-center gap-3">
             {/* Online count */}
             <div
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
               style={
                 theme === "dark"
-                  ? { background: "#0a1f0d", border: "1px solid #1a3a1e", color: "#4ade80" }
-                  : { background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.25)", color: "#15803d" }
+                  ? { background: "rgba(37,99,235,0.15)", border: "1px solid rgba(59,130,246,0.3)", color: "#93c5fd" }
+                  : { background: "rgba(37,99,235,0.08)", border: "1px solid rgba(59,130,246,0.25)", color: "#2563eb" }
               }
             >
-              <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
               {onlineCount} online
             </div>
 
@@ -244,6 +251,13 @@ export default function PaperAnswerPage({
                 </div>
               </div>
             )}
+
+            <Link
+              href="/practice"
+              className="hidden sm:inline-flex items-center px-3 py-1.5 rounded-lg bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold transition-smooth"
+            >
+              Practice More
+            </Link>
 
             <UserMenu />
 
@@ -370,16 +384,24 @@ export default function PaperAnswerPage({
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <MessageCircle size={16} />
           </button>
-          <button onClick={() => setView("question")}
+          <motion.button
+            onClick={() => setView("question")}
             className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
-            style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}>
+            style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}
+            animate={qaHint && view !== "question" ? { scale: [1, 1.18, 1, 1.18, 1], boxShadow: ["0 0 0 0 rgba(59,130,246,0)", "0 0 0 6px rgba(59,130,246,0.45)", "0 0 0 0 rgba(59,130,246,0)", "0 0 0 6px rgba(59,130,246,0.45)", "0 0 0 0 rgba(59,130,246,0)"] } : {}}
+            transition={{ duration: 1.2, repeat: qaHint ? Infinity : 0, repeatDelay: 0.5 }}
+          >
             Q
-          </button>
-          <button onClick={() => setView("answer")}
+          </motion.button>
+          <motion.button
+            onClick={() => setView("answer")}
             className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
-            style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}>
+            style={{ background: view === "answer" ? "#2563EB" : "var(--card-bg)", color: view === "answer" ? "#fff" : "var(--muted)" }}
+            animate={qaHint && view !== "answer" ? { scale: [1, 1.18, 1, 1.18, 1], boxShadow: ["0 0 0 0 rgba(59,130,246,0)", "0 0 0 6px rgba(59,130,246,0.45)", "0 0 0 0 rgba(59,130,246,0)", "0 0 0 6px rgba(59,130,246,0.45)", "0 0 0 0 rgba(59,130,246,0)"] } : {}}
+            transition={{ duration: 1.2, delay: 0.3, repeat: qaHint ? Infinity : 0, repeatDelay: 0.5 }}
+          >
             A
-          </button>
+          </motion.button>
           <button onClick={() => setMobileShowShare(true)}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>

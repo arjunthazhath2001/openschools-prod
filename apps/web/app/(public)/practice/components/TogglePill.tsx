@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
 type Props = {
@@ -8,8 +9,19 @@ type Props = {
 };
 
 export default function TogglePill({ active, onChange }: Props) {
+  const [hint, setHint] = useState(true);
+
+  useEffect(() => {
+    const t = setTimeout(() => setHint(false), 3500);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
-    <div className="relative inline-flex rounded-2xl p-1 glass">
+    <motion.div
+      className="relative inline-flex rounded-2xl p-1 glass"
+      animate={hint ? { boxShadow: ["0 0 0 0 rgba(59,130,246,0)", "0 0 0 6px rgba(59,130,246,0.4)", "0 0 0 0 rgba(59,130,246,0)"] } : { boxShadow: "0 0 0 0 rgba(59,130,246,0)" }}
+      transition={hint ? { duration: 1.0, repeat: Infinity, repeatDelay: 0.4 } : { duration: 0.3 }}
+    >
       <motion.div
         className="absolute top-1 bottom-1 rounded-xl"
         style={{
@@ -33,6 +45,6 @@ export default function TogglePill({ active, onChange }: Props) {
       >
         Answer
       </button>
-    </div>
+    </motion.div>
   );
 }
