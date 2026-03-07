@@ -4,7 +4,7 @@ import path                     from "path";
 import puppeteer                from "puppeteer";
 import { marked }               from "marked";
 import { papersRepository }     from "./papers.repository.js";
-import type { AdminGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput } from "./papers.schema.js";
+import type { AdminGenerateInput, AdminAutoGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput, TeacherAutoOrderInput, TeacherAutoGenerateInput } from "./papers.schema.js";
 
 // ─── Storage ─────────────────────────────────────────────────────────────────
 
@@ -484,6 +484,112 @@ export const papersService = {
 
   // ─── Marketing: list all papers (admin) ───────────────────────────────────
   listMarketingPapers: () => papersRepository.listMarketingPapers(),
+
+  // ─── Auto-generate: available counts per mark type ────────────────────────
+  getAutoCounts: (syllabus_id: number) => papersRepository.getAutoCountsBySyllabus(syllabus_id),
+
+  // ─── Auto-generate: admin (no payment) ────────────────────────────────────
+  adminAutoGenerate: async (input: AdminAutoGenerateInput) => {
+    // Randomly pick requested count of each mark type
+    const allQuestions: PaperQuestion[] = [];
+    for (const { mark_value, count } of input.mark_counts) {
+      const pool = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, mark_value);
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const picked   = shuffled.slice(0, Math.min(count, shuffled.length));
+      allQuestions.push(...picked);
+      if (picked.length < count) {
+        throw new Error(`Only ${picked.length} approved PAPER questions available for ${mark_value}-mark in this syllabus (requested ${count}).`);
+      }
+    }
+    if (allQuestions.length === 0) throw new Error("No questions found for the requested mark counts.");
+
+    const details: PaperDetails = {
+      school_name:  input.school_name,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: input.instructions,
+    };
+
+    const [questionPdf, answerKeyPdf] = await Promise.all([
+      htmlToPdfBase64(buildPaperHtml(details, allQuestions, false)),
+      htmlToPdfBase64(buildPaperHtml(details, allQuestions, true)),
+    ]);
+
+    return { question_pdf: questionPdf, answer_key_pdf: answerKeyPdf };
+  },
+
+  // ─── Auto-generate: teacher create Razorpay order ─────────────────────────
+  teacherAutoOrder: async (input: TeacherAutoOrderInput) => {
+    const totalMarks   = input.mark_counts.reduce((s, { mark_value, count }) => s + mark_value * count, 0);
+    const pricing      = await papersRepository.getActivePricing();
+    const pricePerMark = pricing ? Number(pricing.price_per_mark) : 0.5;
+    const totalAmount  = parseFloat((totalMarks * pricePerMark).toFixed(2));
+
+    return papersRepository.createOrder({
+      user_id:      input.user_id,
+      syllabus_id:  input.syllabus_id,
+      total_marks:  totalMarks,
+      total_amount: totalAmount,
+    });
+  },
+
+  // ─── Auto-generate: teacher verify payment + generate PDFs ───────────────
+  teacherAutoGenerate: async (input: TeacherAutoGenerateInput) => {
+    // Verify Razorpay signature
+    const expected = crypto
+      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
+      .update(`${input.razorpay_order_id}|${input.razorpay_payment_id}`)
+      .digest("hex");
+    if (expected !== input.razorpay_signature) throw new Error("Invalid payment signature");
+
+    const purchase = await papersRepository.getPurchaseById(input.purchase_id);
+    if (!purchase || purchase.teacher_id !== input.user_id) throw new Error("Invalid purchase");
+    if (purchase.status === "PAID") throw new Error("Purchase already used");
+
+    // Randomly pick questions
+    const allQuestions: PaperQuestion[] = [];
+    for (const { mark_value, count } of input.mark_counts) {
+      const pool = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, mark_value);
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      allQuestions.push(...shuffled.slice(0, Math.min(count, shuffled.length)));
+    }
+    if (allQuestions.length === 0) throw new Error("No questions found for the requested mark counts.");
+
+    const details: PaperDetails = {
+      school_name:  input.school_name,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: input.instructions,
+    };
+
+    const [qHtml, aHtml] = [
+      buildPaperHtml(details, allQuestions, false),
+      buildPaperHtml(details, allQuestions, true),
+    ];
+    const [questionPdfB64, answerKeyPdfB64] = await Promise.all([
+      htmlToPdfBase64(qHtml),
+      htmlToPdfBase64(aHtml),
+    ]);
+
+    const sub  = `teacher_${input.user_id}`;
+    const base = `auto_${input.purchase_id}`;
+    const qPath = savePdf(sub, `${base}_question.pdf`,    questionPdfB64);
+    const aPath = savePdf(sub, `${base}_answer_key.pdf`,  answerKeyPdfB64);
+
+    await papersRepository.completePurchase({
+      purchase_id:        input.purchase_id,
+      user_id:            input.user_id,
+      syllabus_id:        input.syllabus_id,
+      question_pdf_url:   qPath,
+      answer_key_pdf_url: aPath,
+    });
+
+    return { question_pdf: questionPdfB64, answer_key_pdf: answerKeyPdfB64 };
+  },
 
   // ─── Teacher: re-download saved PDF ───────────────────────────────────────
   getTeacherPdfPath: async (paper_id: number, user_id: number, type: "question" | "answer_key") => {

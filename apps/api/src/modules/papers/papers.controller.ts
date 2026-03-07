@@ -4,9 +4,12 @@ import { type Request, type Response } from "express";
 import { papersService }      from "./papers.service.js";
 import {
   adminGenerateSchema,
+  adminAutoGenerateSchema,
   marketingGenerateSchema,
   teacherOrderSchema,
   teacherGenerateSchema,
+  teacherAutoOrderSchema,
+  teacherAutoGenerateSchema,
 } from "./papers.schema.js";
 
 export const papersController = {
@@ -141,5 +144,50 @@ export const papersController = {
   listMarketingPapers: async (_req: Request, res: Response) => {
     const papers = await papersService.listMarketingPapers();
     res.json(papers);
+  },
+
+  // GET /papers/auto/counts?syllabus_id=
+  getAutoCounts: async (req: Request, res: Response) => {
+    const syllabus_id = Number(req.query.syllabus_id);
+    if (!syllabus_id) { res.status(400).json({ error: "syllabus_id required" }); return; }
+    const counts = await papersService.getAutoCounts(syllabus_id);
+    res.json(counts);
+  },
+
+  // POST /papers/admin/auto-generate
+  adminAutoGenerate: async (req: Request, res: Response) => {
+    const parsed = adminAutoGenerateSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    try {
+      const result = await papersService.adminAutoGenerate(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message ?? "Generation failed" });
+    }
+  },
+
+  // POST /papers/teacher/auto-order
+  teacherAutoOrder: async (req: Request, res: Response) => {
+    const parsed = teacherAutoOrderSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    const result = await papersService.teacherAutoOrder(parsed.data);
+    res.json(result);
+  },
+
+  // POST /papers/teacher/auto-generate
+  teacherAutoGenerate: async (req: Request, res: Response) => {
+    const parsed = teacherAutoGenerateSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    try {
+      const result = await papersService.teacherAutoGenerate(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      const msg = err?.message ?? "Generation failed";
+      if (msg.includes("signature") || msg.includes("purchase") || msg.includes("available")) {
+        res.status(400).json({ error: msg });
+      } else {
+        throw err;
+      }
+    }
   },
 };

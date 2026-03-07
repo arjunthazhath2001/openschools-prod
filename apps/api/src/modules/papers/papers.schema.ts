@@ -42,3 +42,35 @@ export type AdminGenerateInput      = z.infer<typeof adminGenerateSchema>;
 export type TeacherOrderInput       = z.infer<typeof teacherOrderSchema>;
 export type TeacherGenerateInput    = z.infer<typeof teacherGenerateSchema>;
 export type MarketingGenerateInput  = z.infer<typeof marketingGenerateSchema>;
+
+// ── Auto-generate (Full Exam mode) ───────────────────────────────────────────
+
+const markCountSchema = z.object({
+  mark_value: z.number().int().positive(),
+  count:      z.number().int().min(1),
+});
+
+export const adminAutoGenerateSchema = paperDetailsSchema.extend({
+  syllabus_id: z.number().int().positive(),
+  mark_counts: z.array(markCountSchema).min(1),
+});
+
+export const teacherAutoOrderSchema = z.object({
+  user_id:     z.number().int().positive(),
+  syllabus_id: z.number().int().positive(),
+  mark_counts: z.array(markCountSchema).min(1),
+});
+
+export const teacherAutoGenerateSchema = paperDetailsSchema.extend({
+  user_id:             z.number().int().positive(),
+  purchase_id:         z.number().int().positive(),
+  syllabus_id:         z.number().int().positive(),
+  mark_counts:         z.array(markCountSchema).min(1),
+  razorpay_order_id:   z.string().min(1),
+  razorpay_payment_id: z.string().min(1),
+  razorpay_signature:  z.string().min(1),
+});
+
+export type AdminAutoGenerateInput   = z.infer<typeof adminAutoGenerateSchema>;
+export type TeacherAutoOrderInput    = z.infer<typeof teacherAutoOrderSchema>;
+export type TeacherAutoGenerateInput = z.infer<typeof teacherAutoGenerateSchema>;

@@ -123,6 +123,46 @@ export const papersRepository = {
 
   getPurchaseById: (id: number) => prisma.purchase.findUnique({ where: { id } }),
 
+  // ─── Auto-generate: available question counts per mark type ─────────────────
+  getAutoCountsBySyllabus: async (syllabus_id: number) => {
+    const [allowedMarks, paperMode] = await Promise.all([
+      prisma.syllabusAllowedMark.findMany({
+        where:   { syllabus_id },
+        include: { mark: { select: { id: true, value: true } } },
+        orderBy: { id: "asc" },
+      }),
+      prisma.questionModeRef.findFirst({ where: { name: "PAPER" } }),
+    ]);
+    if (!paperMode) return [];
+    return Promise.all(
+      allowedMarks.map(async (am) => ({
+        mark_id:    am.mark.id,
+        mark_value: am.mark.value,
+        available:  await prisma.question.count({
+          where: { syllabus_id, is_approved: true, is_active: true, mode_id: paperMode.id, mark_id: am.mark.id },
+        }),
+      }))
+    );
+  },
+
+  // ─── Auto-generate: all questions for a given mark value (shuffle in service) ──
+  getQuestionsByMarkValue: (syllabus_id: number, mark_value: number) =>
+    prisma.question.findMany({
+      where: {
+        syllabus_id,
+        is_approved: true,
+        is_active:   true,
+        mode:        { name: "PAPER" },
+        mark:        { value: mark_value },
+      },
+      include: {
+        chapter:       { select: { name: true } },
+        subtopic:      { select: { name: true } },
+        mark:          { select: { value: true } },
+        question_type: { select: { name: true } },
+      },
+    }),
+
   // ─── Practice mode questions (for marketing paper selection) ────────────────
   getPracticeQuestions: (filters: {
     syllabus_id?: number;
