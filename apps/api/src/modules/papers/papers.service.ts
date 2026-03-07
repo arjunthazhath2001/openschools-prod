@@ -102,8 +102,9 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
   for (const [markValue, qs] of sections) {
     const label       = SECTION_LABELS[sectionIndex] ?? String.fromCharCode(65 + sectionIndex);
     const totalSecMarks = qs.length * markValue;
+    const pageBreak   = sectionIndex > 0 ? ' style="page-break-before: always;"' : '';
     sectionsHtml += `
-      <div class="section-header">
+      <div class="section-header"${pageBreak}>
         SECTION ${label} &mdash; (${qs.length} &times; ${markValue} = ${totalSecMarks} marks)
       </div>`;
 
@@ -203,8 +204,9 @@ function buildMarketingPaperHtml(
   for (const [markValue, qs] of sections) {
     const label         = SECTION_LABELS[sectionIndex] ?? String.fromCharCode(65 + sectionIndex);
     const totalSecMarks = qs.length * markValue;
+    const pageBreak     = sectionIndex > 0 ? ' style="page-break-before: always;"' : '';
     sectionsHtml += `
-      <div class="section-header">
+      <div class="section-header"${pageBreak}>
         SECTION ${label} &mdash; (${qs.length} &times; ${markValue} = ${totalSecMarks} marks)
       </div>`;
 
