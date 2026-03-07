@@ -20,5 +20,7 @@ router.get("/marketing/list",                 papersController.listMarketingPape
 router.post("/marketing/generate",            papersController.marketingGenerate);
 router.get("/marketing/:token/pdf",           papersController.downloadMarketingPdf);
 router.get("/marketing/:token",               papersController.getMarketingPaper);
+router.post("/teacher/free-generate",         papersController.teacherFreeGenerate);
+router.post("/teacher/auto-free-generate",    papersController.teacherAutoFreeGenerate);
 
 export default router;

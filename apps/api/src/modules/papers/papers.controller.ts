@@ -11,6 +11,8 @@ import {
   teacherGenerateSchema,
   teacherAutoOrderSchema,
   teacherAutoGenerateSchema,
+  teacherFreeGenerateSchema,
+  teacherAutoFreeGenerateSchema,
 } from "./papers.schema.js";
 
 export const papersController = {
@@ -195,6 +197,40 @@ export const papersController = {
       const msg = err?.message ?? "Generation failed";
       if (msg.includes("signature") || msg.includes("purchase") || msg.includes("available")) {
         res.status(400).json({ error: msg });
+      } else {
+        throw err;
+      }
+    }
+  },
+
+  // POST /papers/teacher/free-generate
+  teacherFreeGenerate: async (req: Request, res: Response) => {
+    const parsed = teacherFreeGenerateSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    try {
+      const result = await papersService.teacherFreeGenerate(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      const msg = err?.message ?? "Generation failed";
+      if (msg === "Free paper already used") {
+        res.status(403).json({ error: msg });
+      } else {
+        throw err;
+      }
+    }
+  },
+
+  // POST /papers/teacher/auto-free-generate
+  teacherAutoFreeGenerate: async (req: Request, res: Response) => {
+    const parsed = teacherAutoFreeGenerateSchema.safeParse(req.body);
+    if (!parsed.success) { res.status(400).json({ error: parsed.error.issues }); return; }
+    try {
+      const result = await papersService.teacherAutoFreeGenerate(parsed.data);
+      res.json(result);
+    } catch (err: any) {
+      const msg = err?.message ?? "Generation failed";
+      if (msg === "Free paper already used" || msg.includes("available") || msg.includes("requested")) {
+        res.status(msg === "Free paper already used" ? 403 : 400).json({ error: msg });
       } else {
         throw err;
       }

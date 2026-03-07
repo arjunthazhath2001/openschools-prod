@@ -75,3 +75,21 @@ export const teacherAutoGenerateSchema = paperDetailsSchema.extend({
 export type AdminAutoGenerateInput   = z.infer<typeof adminAutoGenerateSchema>;
 export type TeacherAutoOrderInput    = z.infer<typeof teacherAutoOrderSchema>;
 export type TeacherAutoGenerateInput = z.infer<typeof teacherAutoGenerateSchema>;
+
+// ── Free (first paper) generate ───────────────────────────────────────────────
+
+export const teacherFreeGenerateSchema = paperDetailsSchema.extend({
+  user_id:      z.number().int().positive(),
+  syllabus_id:  z.number().int().positive(),
+  question_ids: z.array(z.number().int().positive()).min(1).max(150),
+});
+
+export const teacherAutoFreeGenerateSchema = paperDetailsSchema.extend({
+  user_id:      z.number().int().positive(),
+  syllabus_id:  z.number().int().positive(),
+  mark_counts:  z.array(markCountSchema).min(1),
+  include_used: z.boolean().optional(),
+});
+
+export type TeacherFreeGenerateInput     = z.infer<typeof teacherFreeGenerateSchema>;
+export type TeacherAutoFreeGenerateInput = z.infer<typeof teacherAutoFreeGenerateSchema>;

@@ -4,7 +4,7 @@ import path                     from "path";
 import puppeteer                from "puppeteer";
 import { marked }               from "marked";
 import { papersRepository }     from "./papers.repository.js";
-import type { AdminGenerateInput, AdminAutoGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput, TeacherAutoOrderInput, TeacherAutoGenerateInput } from "./papers.schema.js";
+import type { AdminGenerateInput, AdminAutoGenerateInput, MarketingGenerateInput, TeacherGenerateInput, TeacherOrderInput, TeacherAutoOrderInput, TeacherAutoGenerateInput, TeacherFreeGenerateInput, TeacherAutoFreeGenerateInput } from "./papers.schema.js";
 
 // ─── Storage ─────────────────────────────────────────────────────────────────
 
@@ -616,5 +616,110 @@ export const papersService = {
     const filepath = type === "question" ? paper.question_pdf_url : paper.answer_key_pdf_url;
     if (!filepath || filepath === "generated") throw new Error("PDF not available for re-download");
     return filepath;
+  },
+
+  // ─── Teacher: free first paper (chapter-wise) ─────────────────────────────
+  teacherFreeGenerate: async (input: TeacherFreeGenerateInput) => {
+    const already = await papersRepository.hasGeneratedPaper(input.user_id);
+    if (already) throw new Error("Free paper already used");
+
+    const questions = await papersRepository.getQuestionsByIds(input.question_ids);
+    if (questions.length === 0) throw new Error("No valid questions found");
+
+    const totalMarks = questions.reduce((s: number, q: { mark?: { value: number } | null }) => s + (q.mark?.value ?? 1), 0);
+
+    const details: PaperDetails = {
+      school_name:  input.school_name,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: input.instructions,
+    };
+
+    const [questionPdf, answerKeyPdf] = await Promise.all([
+      htmlToPdfBase64(buildPaperHtml(details, questions, false)),
+      htmlToPdfBase64(buildPaperHtml(details, questions, true)),
+    ]);
+
+    const purchase = await papersRepository.createFreePurchase({
+      user_id:     input.user_id,
+      syllabus_id: input.syllabus_id,
+      total_marks: totalMarks,
+    });
+
+    const qPath  = savePdf(`teacher_${input.user_id}`, `free_${purchase.id}_question.pdf`,    questionPdf);
+    const akPath = savePdf(`teacher_${input.user_id}`, `free_${purchase.id}_answer_key.pdf`,  answerKeyPdf);
+
+    const paper = await papersRepository.completePurchase({
+      purchase_id:        purchase.id,
+      user_id:            input.user_id,
+      syllabus_id:        input.syllabus_id,
+      question_pdf_url:   qPath,
+      answer_key_pdf_url: akPath,
+    });
+
+    await papersRepository.recordQuestionUsage(input.user_id, paper.id, input.question_ids);
+
+    return { question_pdf: questionPdf, answer_key_pdf: answerKeyPdf };
+  },
+
+  // ─── Teacher: free first paper (full-exam / auto) ──────────────────────────
+  teacherAutoFreeGenerate: async (input: TeacherAutoFreeGenerateInput) => {
+    const already = await papersRepository.hasGeneratedPaper(input.user_id);
+    if (already) throw new Error("Free paper already used");
+
+    const usedIds = input.include_used
+      ? []
+      : await papersRepository.getUsedQuestionIds(input.user_id, input.syllabus_id);
+
+    const allQuestions: PaperQuestion[] = [];
+    for (const { mark_value, count } of input.mark_counts) {
+      const pool     = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, mark_value, usedIds.length ? usedIds : undefined);
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const picked   = shuffled.slice(0, Math.min(count, shuffled.length));
+      allQuestions.push(...picked);
+      if (picked.length < count) {
+        throw new Error(`Only ${picked.length} questions available for ${mark_value}-mark (requested ${count}).`);
+      }
+    }
+    if (allQuestions.length === 0) throw new Error("No questions found for the requested mark counts.");
+
+    const totalMarks = allQuestions.reduce((s, q) => s + (q.mark?.value ?? 1), 0);
+
+    const details: PaperDetails = {
+      school_name:  input.school_name,
+      exam_title:   input.exam_title,
+      subject:      input.subject,
+      class_name:   input.class_name,
+      time_allowed: input.time_allowed,
+      instructions: input.instructions,
+    };
+
+    const [questionPdf, answerKeyPdf] = await Promise.all([
+      htmlToPdfBase64(buildPaperHtml(details, allQuestions, false)),
+      htmlToPdfBase64(buildPaperHtml(details, allQuestions, true)),
+    ]);
+
+    const purchase = await papersRepository.createFreePurchase({
+      user_id:     input.user_id,
+      syllabus_id: input.syllabus_id,
+      total_marks: totalMarks,
+    });
+
+    const qPath  = savePdf(`teacher_${input.user_id}`, `free_auto_${purchase.id}_question.pdf`,    questionPdf);
+    const akPath = savePdf(`teacher_${input.user_id}`, `free_auto_${purchase.id}_answer_key.pdf`,  answerKeyPdf);
+
+    const paper = await papersRepository.completePurchase({
+      purchase_id:        purchase.id,
+      user_id:            input.user_id,
+      syllabus_id:        input.syllabus_id,
+      question_pdf_url:   qPath,
+      answer_key_pdf_url: akPath,
+    });
+
+    await papersRepository.recordQuestionUsage(input.user_id, paper.id, allQuestions.map((q) => q.id));
+
+    return { question_pdf: questionPdf, answer_key_pdf: answerKeyPdf };
   },
 };

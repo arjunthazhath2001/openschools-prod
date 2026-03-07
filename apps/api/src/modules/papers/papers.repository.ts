@@ -122,6 +122,22 @@ export const papersRepository = {
 
   getPurchaseById: (id: number) => prisma.purchase.findUnique({ where: { id } }),
 
+  // ─── Free paper: check + create ─────────────────────────────────────────────
+  hasGeneratedPaper: (teacher_id: number) =>
+    prisma.generatedPaper.count({ where: { teacher_id } }).then((c) => c > 0),
+
+  createFreePurchase: (data: { user_id: number; syllabus_id: number; total_marks: number }) =>
+    prisma.purchase.create({
+      data: {
+        teacher_id:        data.user_id,
+        syllabus_id:       data.syllabus_id,
+        total_marks:       data.total_marks,
+        total_amount:      0,
+        status:            "PAID",
+        razorpay_order_id: "FREE",
+      },
+    }),
+
   // ─── Teacher question usage tracking ────────────────────────────────────────
   getUsedQuestionIds: async (teacher_id: number, syllabus_id?: number) => {
     const rows = await prisma.teacherQuestionUsage.findMany({
