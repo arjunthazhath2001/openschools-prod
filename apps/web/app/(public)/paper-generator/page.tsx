@@ -181,6 +181,7 @@ export default function PaperGeneratorPage() {
   // ── Derived totals ─────────────────────────────────────────────────────────
   const totalMarksChapter = questions.filter((q) => selected.has(q.id)).reduce((s, q) => s + (q.mark?.value ?? 1), 0);
   const totalMarksAuto    = autoCounts.reduce((s, c) => s + c.mark_value * (markCounts[c.mark_value] ?? 0), 0);
+  const totalQuestionsAuto = autoCounts.reduce((s, c) => s + (markCounts[c.mark_value] ?? 0), 0);
   const hasAnyAutoCount   = autoCounts.some((c) => (markCounts[c.mark_value] ?? 0) > 0);
   const activeTotalMarks  = mode === "chapter" ? totalMarksChapter : totalMarksAuto;
   const totalPrice        = parseFloat((activeTotalMarks * pricePerMark).toFixed(2));
@@ -805,27 +806,25 @@ export default function PaperGeneratorPage() {
                       <p className="text-xs p-5 text-gray-600">No PAPER-mode questions for this syllabus.</p>
                     ) : (
                       <>
-                        <div className="px-5 py-2 grid grid-cols-4 text-[10px] uppercase tracking-wider font-semibold text-gray-600"
+                        <div className="px-5 py-2 grid grid-cols-3 text-[10px] uppercase tracking-wider font-semibold text-gray-600"
                           style={{ borderBottom: "1px solid #1e2937", background: "#111827" }}>
                           <span>Mark Type</span>
-                          <span className="text-center">Available</span>
-                          <span className="text-center">Count</span>
+                          <span className="text-center">How Many Questions</span>
                           <span className="text-right">Subtotal</span>
                         </div>
                         {autoCounts.map((c) => {
                           const cnt = markCounts[c.mark_value] ?? 0;
                           return (
-                            <div key={c.mark_value} className="grid grid-cols-4 items-center px-5 py-3 gap-2"
+                            <div key={c.mark_value} className="grid grid-cols-3 items-center px-5 py-3 gap-2"
                               style={{ borderBottom: "1px solid #1e2937" }}>
                               <span className="text-sm font-semibold text-gray-200">
                                 {c.mark_value} Mark{c.mark_value > 1 ? "s" : ""}
                               </span>
-                              <span className="text-xs text-center text-gray-600">{c.available} ques.</span>
                               <div className="flex justify-center">
                                 <input type="text" inputMode="numeric" pattern="[0-9]*"
                                   value={cnt === 0 ? "" : cnt} placeholder="0"
                                   onChange={(e) => {
-                                    const v = Math.max(0, Math.min(c.available, parseInt(e.target.value.replace(/\D/g, "")) || 0));
+                                    const v = Math.max(0, parseInt(e.target.value.replace(/\D/g, "")) || 0);
                                     setMarkCounts((prev) => ({ ...prev, [c.mark_value]: v }));
                                   }}
                                   className="w-20 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:ring-1 focus:ring-blue-500/50 text-gray-200"
@@ -845,7 +844,7 @@ export default function PaperGeneratorPage() {
                             Include previously used questions
                           </label>
                           <div className="flex gap-4 text-xs text-gray-600">
-                            <span>Total · <span className="text-blue-400 font-semibold">{totalMarksAuto}M</span></span>
+                            <span>Questions · <span className="text-blue-400 font-semibold">{totalQuestionsAuto}</span></span>
                             <span>Est. · <span className="text-blue-400 font-semibold">{isFirstFree ? "FREE" : `₹${(totalMarksAuto * pricePerMark).toFixed(2)}`}</span></span>
                           </div>
                         </div>
