@@ -19,7 +19,7 @@ const NAV_ITEMS = [
   { name: "School",            link: "/school"      },
   { name: "Competitive Exams", link: "/comp-exams"  },
   { name: "Higher Education",  link: "/higher-ed"   },
-  { name: "Teach & Earn",      link: "/teach-earn"  },
+  { name: "About",             link: "/about"       },
   { name: "Blog",              link: "/blog"        },
 ];
 
