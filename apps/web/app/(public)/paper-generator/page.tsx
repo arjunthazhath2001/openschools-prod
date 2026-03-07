@@ -577,7 +577,7 @@ export default function PaperGeneratorPage() {
           <ul className="space-y-3">
             {[
               "Generate custom question papers for any subject instantly",
-              "Covers schools (CBSE, ICSE, IB, IGCSE, State Boards), colleges, and competitive exams (JEE, NEET, CAT & more) — question paper + answer key included",
+              "Schools (CBSE, ICSE, IB, IGCSE, State Boards), colleges & competitive exams (JEE, NEET, CAT) — with answer key",
               "First paper is completely free",
             ].map((point) => (
               <li key={point} className="flex items-start gap-2.5 text-sm text-white/85">
