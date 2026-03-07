@@ -68,9 +68,18 @@ export default function AdminMarketingPaperPage() {
   // ── Past papers
   const [pastPapers, setPastPapers] = useState<PastPaper[]>([]);
 
+  // ── Debug
+  const [syllabiFetchError, setSyllabiFetchError] = useState<string | null>(null);
+
   useEffect(() => {
-    fetch(`${API}/academic/syllabi`).then((r) => r.json()).then(setSyllabi).catch(() => {});
-    fetch(`${API}/papers/marketing/list`).then((r) => r.json()).then(setPastPapers).catch(() => {});
+    fetch(`${API}/academic/syllabi`)
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+      .then((data) => { if (Array.isArray(data)) setSyllabi(data); else setSyllabiFetchError(`Unexpected response: ${JSON.stringify(data).slice(0, 100)}`); })
+      .catch((err) => setSyllabiFetchError(String(err)));
+    fetch(`${API}/papers/marketing/list`)
+      .then((r) => r.json())
+      .then((data) => { if (Array.isArray(data)) setPastPapers(data); })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -193,6 +202,14 @@ export default function AdminMarketingPaperPage() {
               {loadingQ ? "Loading…" : "Load Questions"}
             </button>
           </div>
+
+          {/* Syllabi fetch error */}
+          {syllabiFetchError && (
+            <p className="text-[11px] text-red-400 flex-shrink-0">
+              Could not load syllabi — <code className="font-mono">{syllabiFetchError}</code>
+              {" · "}<span className="text-gray-500">API: {API}</span>
+            </p>
+          )}
 
           {/* Note */}
           <p className="text-[11px] text-gray-600 flex-shrink-0">
