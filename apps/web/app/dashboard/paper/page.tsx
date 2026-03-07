@@ -95,6 +95,10 @@ export default function PaperPage() {
   const [autoCounts,    setAutoCounts]    = useState<AutoCount[]>([]);
   const [markCounts,    setMarkCounts]    = useState<Record<number, number>>({});
   const [loadingCounts, setLoadingCounts] = useState(false);
+  const [includeUsed,   setIncludeUsed]   = useState(false);
+
+  // ── Chapter-wise used question tracking ───────────────────────────────────
+  const [usedIds, setUsedIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     try {
@@ -156,11 +160,23 @@ export default function PaperPage() {
     setQuestions([]); setSelected(new Set());
   }, [syllabusId, unitId, chapterId]);
 
+  // ── Fetch used question IDs for chapter-wise "Used" badges ───────────────
+  useEffect(() => {
+    setUsedIds(new Set());
+    if (!syllabusId || !dbUserId || mode !== "chapter") return;
+    fetch(`${API}/papers/teacher/used-ids?teacher_id=${dbUserId}&syllabus_id=${syllabusId}`)
+      .then((r) => r.json())
+      .then((ids: number[]) => setUsedIds(new Set(ids)))
+      .catch(() => {});
+  }, [syllabusId, dbUserId, mode]);
+
   // ── Load auto counts ──────────────────────────────────────────────────────
   useEffect(() => {
-    if (mode !== "auto" || !syllabusId) { setAutoCounts([]); setMarkCounts({}); return; }
+    if (mode !== "auto" || !syllabusId || !dbUserId) { setAutoCounts([]); setMarkCounts({}); return; }
     setLoadingCounts(true);
-    fetch(`${API}/papers/auto/counts?syllabus_id=${syllabusId}`)
+    const params = new URLSearchParams({ syllabus_id: syllabusId, teacher_id: String(dbUserId) });
+    if (includeUsed) params.set("include_used", "true");
+    fetch(`${API}/papers/auto/counts?${params}`)
       .then((r) => r.json())
       .then((data: AutoCount[]) => {
         setAutoCounts(data);
@@ -168,7 +184,7 @@ export default function PaperPage() {
       })
       .catch(() => {})
       .finally(() => setLoadingCounts(false));
-  }, [syllabusId, mode]);
+  }, [syllabusId, mode, dbUserId, includeUsed]);
 
   const totalMarks = questions.filter((q) => selected.has(q.id)).reduce((s, q) => s + (q.mark?.value ?? 1), 0);
   const totalMarksAuto = autoCounts.reduce((s, c) => s + c.mark_value * (markCounts[c.mark_value] ?? 0), 0);
@@ -242,6 +258,7 @@ export default function PaperPage() {
                 : {
                     user_id: dbUserId, purchase_id: orderData.purchase_id, syllabus_id: Number(syllabusId),
                     mark_counts: markCountsArr,
+                    include_used: includeUsed,
                     razorpay_order_id: response.razorpay_order_id, razorpay_payment_id: response.razorpay_payment_id, razorpay_signature: response.razorpay_signature,
                     school_name: schoolName.trim(), exam_title: examTitle.trim() || "Examination",
                     subject: subject.trim(), class_name: className.trim(), time_allowed: timeAllowed.trim() || "3 Hours",
@@ -378,6 +395,11 @@ export default function PaperPage() {
                         <div className="flex gap-3 mt-1 text-[10px] text-[var(--muted)]">
                           {q.chapter && <span>{q.chapter.name}</span>}
                           {q.question_type && <span>{q.question_type.name}</span>}
+                          {usedIds.has(q.id) && (
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-medium" style={{ background: "var(--card-hover)", border: "1px solid var(--card-border)", color: "var(--muted)" }}>
+                              Used
+                            </span>
+                          )}
                         </div>
                       </div>
                       <span className="text-[10px] text-[var(--muted)] flex-shrink-0 mt-0.5">[{q.mark?.value ?? 1}M]</span>
@@ -426,13 +448,16 @@ export default function PaperPage() {
                       </div>
                     );
                   })}
-                  <div className="px-5 py-3 flex justify-between items-center"
+                  <div className="px-5 py-3 flex flex-wrap items-center justify-between gap-3"
                     style={{ borderTop: "1px solid var(--card-border)", background: "var(--card-hover)" }}>
-                    <div className="text-xs text-[var(--muted)]">
-                      Total · <span className="text-blue-400 font-semibold">{totalMarksAuto}M</span>
-                    </div>
-                    <div className="text-xs text-[var(--muted)]">
-                      Est. price: <span className="text-blue-400 font-semibold">₹{(totalMarksAuto * pricePerMark).toFixed(2)}</span>
+                    <label className="flex items-center gap-2 text-xs text-[var(--muted)] cursor-pointer select-none">
+                      <input type="checkbox" checked={includeUsed} onChange={(e) => setIncludeUsed(e.target.checked)}
+                        className="rounded accent-blue-500" />
+                      Include previously used questions
+                    </label>
+                    <div className="flex gap-4 text-xs text-[var(--muted)]">
+                      <span>Total · <span className="text-blue-400 font-semibold">{totalMarksAuto}M</span></span>
+                      <span>Est. · <span className="text-blue-400 font-semibold">₹{(totalMarksAuto * pricePerMark).toFixed(2)}</span></span>
                     </div>
                   </div>
                 </>}

@@ -12,6 +12,7 @@ router.get("/teacher/history",                papersController.teacherHistory);
 router.get("/teacher/download/:paper_id",     papersController.teacherDownload);
 router.get("/practice-questions",             papersController.getPracticeQuestions);
 router.get("/auto/counts",                    papersController.getAutoCounts);
+router.get("/teacher/used-ids",               papersController.getTeacherUsedIds);
 router.post("/admin/auto-generate",           papersController.adminAutoGenerate);
 router.post("/teacher/auto-order",            papersController.teacherAutoOrder);
 router.post("/teacher/auto-generate",         papersController.teacherAutoGenerate);

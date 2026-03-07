@@ -123,8 +123,25 @@ export const papersRepository = {
 
   getPurchaseById: (id: number) => prisma.purchase.findUnique({ where: { id } }),
 
+  // ─── Teacher question usage tracking ────────────────────────────────────────
+  getUsedQuestionIds: async (teacher_id: number, syllabus_id?: number) => {
+    const rows = await prisma.teacherQuestionUsage.findMany({
+      where: syllabus_id !== undefined
+        ? { teacher_id, question: { syllabus_id } }
+        : { teacher_id },
+      select: { question_id: true },
+    });
+    return rows.map((r) => r.question_id);
+  },
+
+  recordQuestionUsage: (teacher_id: number, paper_id: number, question_ids: number[]) =>
+    prisma.teacherQuestionUsage.createMany({
+      data:           question_ids.map((question_id) => ({ teacher_id, question_id, paper_id })),
+      skipDuplicates: true,
+    }),
+
   // ─── Auto-generate: available question counts per mark type ─────────────────
-  getAutoCountsBySyllabus: async (syllabus_id: number) => {
+  getAutoCountsBySyllabus: async (syllabus_id: number, exclude_ids?: number[]) => {
     const [allowedMarks, paperMode] = await Promise.all([
       prisma.syllabusAllowedMark.findMany({
         where:   { syllabus_id },
@@ -139,14 +156,17 @@ export const papersRepository = {
         mark_id:    am.mark.id,
         mark_value: am.mark.value,
         available:  await prisma.question.count({
-          where: { syllabus_id, is_approved: true, is_active: true, mode_id: paperMode.id, mark_id: am.mark.id },
+          where: {
+            syllabus_id, is_approved: true, is_active: true, mode_id: paperMode.id, mark_id: am.mark.id,
+            ...(exclude_ids?.length ? { id: { notIn: exclude_ids } } : {}),
+          },
         }),
       }))
     );
   },
 
   // ─── Auto-generate: all questions for a given mark value (shuffle in service) ──
-  getQuestionsByMarkValue: (syllabus_id: number, mark_value: number) =>
+  getQuestionsByMarkValue: (syllabus_id: number, mark_value: number, exclude_ids?: number[]) =>
     prisma.question.findMany({
       where: {
         syllabus_id,
@@ -154,6 +174,7 @@ export const papersRepository = {
         is_active:   true,
         mode:        { name: "PAPER" },
         mark:        { value: mark_value },
+        ...(exclude_ids?.length ? { id: { notIn: exclude_ids } } : {}),
       },
       include: {
         chapter:       { select: { name: true } },

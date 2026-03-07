@@ -408,13 +408,15 @@ export const papersService = {
     const qPath  = savePdf("teacher", `purchase_${input.purchase_id}_question.pdf`,    questionPdf);
     const akPath = savePdf("teacher", `purchase_${input.purchase_id}_answer_key.pdf`,  answerKeyPdf);
 
-    await papersRepository.completePurchase({
+    const paper = await papersRepository.completePurchase({
       purchase_id:        input.purchase_id,
       user_id:            input.user_id,
       syllabus_id:        input.syllabus_id,
       question_pdf_url:   qPath,
       answer_key_pdf_url: akPath,
     });
+
+    await papersRepository.recordQuestionUsage(input.user_id, paper.id, input.question_ids);
 
     return { question_pdf: questionPdf, answer_key_pdf: answerKeyPdf };
   },
@@ -486,7 +488,13 @@ export const papersService = {
   listMarketingPapers: () => papersRepository.listMarketingPapers(),
 
   // ─── Auto-generate: available counts per mark type ────────────────────────
-  getAutoCounts: (syllabus_id: number) => papersRepository.getAutoCountsBySyllabus(syllabus_id),
+  getAutoCounts: async (syllabus_id: number, teacher_id?: number, include_used?: boolean) => {
+    if (teacher_id !== undefined && !include_used) {
+      const usedIds = await papersRepository.getUsedQuestionIds(teacher_id, syllabus_id);
+      return papersRepository.getAutoCountsBySyllabus(syllabus_id, usedIds.length ? usedIds : undefined);
+    }
+    return papersRepository.getAutoCountsBySyllabus(syllabus_id);
+  },
 
   // ─── Auto-generate: admin (no payment) ────────────────────────────────────
   adminAutoGenerate: async (input: AdminAutoGenerateInput) => {
@@ -548,10 +556,15 @@ export const papersService = {
     if (!purchase || purchase.teacher_id !== input.user_id) throw new Error("Invalid purchase");
     if (purchase.status === "PAID") throw new Error("Purchase already used");
 
+    // Exclude previously-used questions unless teacher opted in
+    const usedIds = input.include_used
+      ? []
+      : await papersRepository.getUsedQuestionIds(input.user_id, input.syllabus_id);
+
     // Randomly pick questions
     const allQuestions: PaperQuestion[] = [];
     for (const { mark_value, count } of input.mark_counts) {
-      const pool = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, mark_value);
+      const pool     = await papersRepository.getQuestionsByMarkValue(input.syllabus_id, mark_value, usedIds.length ? usedIds : undefined);
       const shuffled = [...pool].sort(() => Math.random() - 0.5);
       allQuestions.push(...shuffled.slice(0, Math.min(count, shuffled.length)));
     }
@@ -580,13 +593,15 @@ export const papersService = {
     const qPath = savePdf(sub, `${base}_question.pdf`,    questionPdfB64);
     const aPath = savePdf(sub, `${base}_answer_key.pdf`,  answerKeyPdfB64);
 
-    await papersRepository.completePurchase({
+    const paper = await papersRepository.completePurchase({
       purchase_id:        input.purchase_id,
       user_id:            input.user_id,
       syllabus_id:        input.syllabus_id,
       question_pdf_url:   qPath,
       answer_key_pdf_url: aPath,
     });
+
+    await papersRepository.recordQuestionUsage(input.user_id, paper.id, allQuestions.map((q) => q.id));
 
     return { question_pdf: questionPdfB64, answer_key_pdf: answerKeyPdfB64 };
   },

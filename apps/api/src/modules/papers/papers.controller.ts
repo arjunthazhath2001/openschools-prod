@@ -2,6 +2,7 @@ import fs                       from "fs";
 import path                     from "path";
 import { type Request, type Response } from "express";
 import { papersService }      from "./papers.service.js";
+import { papersRepository }  from "./papers.repository.js";
 import {
   adminGenerateSchema,
   adminAutoGenerateSchema,
@@ -129,8 +130,6 @@ export const papersController = {
     const token = String(req.params.token);
     const paper = await papersService.getMarketingPaper(token).catch(() => null);
     if (!paper) { res.status(404).json({ error: "Paper not found" }); return; }
-    // Get pdf_path from repository directly
-    const { papersRepository } = await import("./papers.repository.js");
     const record = await papersRepository.getMarketingPaper(token);
     if (!record || !record.pdf_path || record.pdf_path === "pending" || !fs.existsSync(record.pdf_path)) {
       res.status(404).json({ error: "PDF not found" }); return;
@@ -146,12 +145,23 @@ export const papersController = {
     res.json(papers);
   },
 
-  // GET /papers/auto/counts?syllabus_id=
+  // GET /papers/auto/counts?syllabus_id=&teacher_id=&include_used=
   getAutoCounts: async (req: Request, res: Response) => {
-    const syllabus_id = Number(req.query.syllabus_id);
+    const syllabus_id  = Number(req.query.syllabus_id);
+    const teacher_id   = req.query.teacher_id   ? Number(req.query.teacher_id) : undefined;
+    const include_used = req.query.include_used === "true";
     if (!syllabus_id) { res.status(400).json({ error: "syllabus_id required" }); return; }
-    const counts = await papersService.getAutoCounts(syllabus_id);
+    const counts = await papersService.getAutoCounts(syllabus_id, teacher_id, include_used);
     res.json(counts);
+  },
+
+  // GET /papers/teacher/used-ids?teacher_id=&syllabus_id=
+  getTeacherUsedIds: async (req: Request, res: Response) => {
+    const teacher_id  = Number(req.query.teacher_id);
+    const syllabus_id = req.query.syllabus_id ? Number(req.query.syllabus_id) : undefined;
+    if (!teacher_id) { res.status(400).json({ error: "teacher_id required" }); return; }
+    const ids = await papersRepository.getUsedQuestionIds(teacher_id, syllabus_id);
+    res.json(ids);
   },
 
   // POST /papers/admin/auto-generate
