@@ -102,9 +102,8 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
   for (const [markValue, qs] of sections) {
     const label       = SECTION_LABELS[sectionIndex] ?? String.fromCharCode(65 + sectionIndex);
     const totalSecMarks = qs.length * markValue;
-    const pageBreak   = sectionIndex > 0 ? ' style="page-break-before: always;"' : '';
     sectionsHtml += `
-      <div class="section-header"${pageBreak}>
+      <div class="section-header">
         SECTION ${label} &mdash; (${qs.length} &times; ${markValue} = ${totalSecMarks} marks)
       </div>`;
 
@@ -130,7 +129,6 @@ function buildPaperHtml(details: PaperDetails, questions: PaperQuestion[], isAns
 <head>
   <meta charset="UTF-8" />
   <style>
-    @page { margin: 18mm 20mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.45; }
     .header { text-align: center; margin-bottom: 10px; }
@@ -204,9 +202,8 @@ function buildMarketingPaperHtml(
   for (const [markValue, qs] of sections) {
     const label         = SECTION_LABELS[sectionIndex] ?? String.fromCharCode(65 + sectionIndex);
     const totalSecMarks = qs.length * markValue;
-    const pageBreak     = sectionIndex > 0 ? ' style="page-break-before: always;"' : '';
     sectionsHtml += `
-      <div class="section-header"${pageBreak}>
+      <div class="section-header">
         SECTION ${label} &mdash; (${qs.length} &times; ${markValue} = ${totalSecMarks} marks)
       </div>`;
 
@@ -232,7 +229,6 @@ function buildMarketingPaperHtml(
 <head>
   <meta charset="UTF-8" />
   <style>
-    @page { margin: 18mm 20mm; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: "Times New Roman", Times, serif; font-size: 11pt; color: #000; line-height: 1.45; }
     .header { text-align: center; margin-bottom: 10px; }
@@ -313,8 +309,16 @@ async function htmlToPdfBase64(html: string): Promise<string> {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({
-      format:          "A4",
-      printBackground: true,
+      format:                "A4",
+      printBackground:       true,
+      displayHeaderFooter:   true,
+      headerTemplate:        "<span></span>",
+      footerTemplate:        `<div style="width:100%;padding:0 20mm;box-sizing:border-box;font-family:'Times New Roman',Times,serif;">
+        <div style="border-top:1px solid #000;padding-top:4px;text-align:center;font-size:9pt;color:#000;">
+          Page <span class="pageNumber"></span> of <span class="totalPages"></span>
+        </div>
+      </div>`,
+      margin: { top: "18mm", right: "20mm", bottom: "22mm", left: "20mm" },
     });
     return Buffer.from(pdf).toString("base64");
   } finally {
