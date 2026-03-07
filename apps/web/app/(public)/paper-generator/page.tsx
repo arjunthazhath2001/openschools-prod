@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
 import { Moon, Sun, CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
+import Link from "next/link";
 import { useUser } from "@clerk/nextjs";
 import UserMenu from "../practice/components/UserMenu";
 import AuthGateModal from "../practice/components/AuthGateModal";
@@ -773,13 +774,17 @@ function PaperGenHeader({
 }) {
   return (
     <header
-      className="sticky top-0 z-30 px-5 py-3 flex items-center justify-end"
+      className="sticky top-0 z-30 px-5 py-3 flex items-center justify-between"
       style={{
         background: theme === "dark" ? "#000" : "var(--sidebar-bg)",
         borderBottom: "1px solid #1e2937",
         paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
       }}
     >
+      <Link href="/" className="text-sm font-semibold text-white hover:text-blue-400 transition-colors">
+        OpenSchools
+      </Link>
+
       <div className="flex items-center gap-3">
         <UserMenu />
 
