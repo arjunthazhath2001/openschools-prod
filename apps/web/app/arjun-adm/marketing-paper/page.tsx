@@ -166,7 +166,7 @@ export default function AdminMarketingPaperPage() {
     if (chapterId) params.set("chapter_id", chapterId);
     fetch(`${API}/papers/practice-questions?${params}`)
       .then((r) => r.json())
-      .then(setQuestions)
+      .then((data) => { if (Array.isArray(data)) setQuestions(data); })
       .catch(() => {})
       .finally(() => setLoadingQ(false));
   }, [syllabusId, unitId, chapterId]);

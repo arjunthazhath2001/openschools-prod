@@ -89,8 +89,13 @@ export const papersController = {
     const syllabus_id = req.query.syllabus_id ? Number(req.query.syllabus_id) : undefined;
     const unit_id     = req.query.unit_id     ? Number(req.query.unit_id)     : undefined;
     const chapter_id  = req.query.chapter_id  ? Number(req.query.chapter_id)  : undefined;
-    const questions   = await papersService.getPracticeQuestions({ syllabus_id, unit_id, chapter_id });
-    res.json(questions);
+    try {
+      const questions = await papersService.getPracticeQuestions({ syllabus_id, unit_id, chapter_id });
+      res.json(questions);
+    } catch (err: any) {
+      console.error("[getPracticeQuestions]", err);
+      res.status(500).json({ error: err?.message ?? "Failed to fetch questions" });
+    }
   },
 
   // POST /papers/marketing/generate
