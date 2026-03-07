@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import Navbar from "@/app/(marketing)/components/Navbar";
 
 export const metadata: Metadata = {
   title: "Paper Generator | OpenSchools",
@@ -10,6 +11,7 @@ export default function PaperGeneratorLayout({ children }: { children: React.Rea
   return (
     <>
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+      <Navbar />
       {children}
     </>
   );

@@ -2,10 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { motion } from "framer-motion";
-import { Moon, Sun, CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
-import Link from "next/link";
+import { CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
-import UserMenu from "../practice/components/UserMenu";
 import AuthGateModal from "../practice/components/AuthGateModal";
 import SessionTracker from "@/app/components/SessionTracker";
 
@@ -45,22 +43,6 @@ function downloadBase64Pdf(b64: string, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function useTheme() {
-  const [theme, setThemeState] = useState<"dark" | "light">("dark");
-  useEffect(() => {
-    const saved = (localStorage.getItem("theme") as "dark" | "light") || "dark";
-    setThemeState(saved);
-    document.documentElement.setAttribute("data-theme", saved);
-  }, []);
-  const toggle = useCallback(() => {
-    const next = theme === "dark" ? "light" : "dark";
-    setThemeState(next);
-    localStorage.setItem("theme", next);
-    document.documentElement.setAttribute("data-theme", next);
-  }, [theme]);
-  return { theme, toggle };
-}
-
 // ─── Step indicator ───────────────────────────────────────────────────────────
 
 function Steps({ step }: { step: 1 | 2 | 3 }) {
@@ -97,7 +79,6 @@ function Steps({ step }: { step: 1 | 2 | 3 }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function PaperGeneratorPage() {
-  const { theme, toggle: toggleTheme } = useTheme();
   const { user: clerkUser, isSignedIn } = useUser();
 
   const [dbUserId,     setDbUserId]     = useState<number | null>(null);
@@ -383,7 +364,6 @@ export default function PaperGeneratorPage() {
       <div className="flex min-h-screen" style={{ background: "#000" }}>
         <SessionTracker userId={dbUserId} />
         <main className="flex-1 flex flex-col min-h-screen">
-          <PaperGenHeader theme={theme} toggleTheme={toggleTheme} />
           <div className="flex-1 flex items-center justify-center p-6">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -419,13 +399,10 @@ export default function PaperGeneratorPage() {
   const canProceedStep2 = schoolName.trim() && subject.trim() && className.trim();
 
   return (
-    <div className="flex min-h-screen" style={{ background: "#000" }}>
+    <div className="min-h-screen" style={{ background: "#000" }}>
       <SessionTracker userId={dbUserId} />
 
-      <main className="flex-1 flex flex-col min-h-screen">
-        <PaperGenHeader theme={theme} toggleTheme={toggleTheme} />
-
-        <div className="flex-1 p-4 md:p-6 pb-10">
+      <div className="p-4 md:p-6 pb-10">
           <div className="max-w-3xl mx-auto">
 
             {/* Hero */}
@@ -757,66 +734,9 @@ export default function PaperGeneratorPage() {
 
           </div>
         </div>
-      </main>
+      </div>
 
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
     </div>
-  );
-}
-
-// ─── Shared header ─────────────────────────────────────────────────────────────
-
-function PaperGenHeader({
-  theme, toggleTheme,
-}: {
-  theme: "dark" | "light";
-  toggleTheme: () => void;
-}) {
-  return (
-    <header
-      className="sticky top-0 z-30 px-5 py-3 flex items-center justify-between"
-      style={{
-        background: theme === "dark" ? "#000" : "var(--sidebar-bg)",
-        borderBottom: "1px solid #1e2937",
-        paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
-      }}
-    >
-      <Link href="/" className="text-sm font-semibold text-white hover:text-blue-400 transition-colors">
-        OpenSchools
-      </Link>
-
-      <div className="flex items-center gap-3">
-        <UserMenu />
-
-        {/* Theme toggle */}
-        <button
-          onClick={toggleTheme}
-          className="relative flex items-center w-14 h-7 rounded-full cursor-pointer shrink-0"
-          style={{
-            background:  theme === "dark" ? "rgba(29,78,216,0.12)"  : "rgba(245,158,11,0.10)",
-            border:      theme === "dark" ? "1px solid rgba(59,130,246,0.2)" : "1px solid rgba(245,158,11,0.2)",
-            boxShadow:   "inset 0 1px 3px rgba(0,0,0,0.25)",
-          }}
-          aria-label="Toggle theme"
-        >
-          <Moon size={10} className="absolute left-1.5 text-blue-300 opacity-50" />
-          <Sun  size={10} className="absolute right-1.5 text-amber-300 opacity-50" />
-          <motion.div
-            animate={{ x: theme === "dark" ? 2 : 30 }}
-            transition={{ type: "spring", stiffness: 500, damping: 35 }}
-            className="absolute w-[22px] h-[22px] rounded-full flex items-center justify-center"
-            style={{
-              background: theme === "dark" ? "#3B82F6" : "#F59E0B",
-              border:     "1px solid rgba(255,255,255,0.18)",
-              boxShadow:  theme === "dark"
-                ? "inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 4px rgba(59,130,246,0.25)"
-                : "inset 0 1px 0 rgba(255,255,255,0.2), 0 1px 4px rgba(245,158,11,0.25)",
-            }}
-          >
-            {theme === "dark" ? <Moon size={11} className="text-white" /> : <Sun size={11} className="text-white" />}
-          </motion.div>
-        </button>
-      </div>
-    </header>
   );
 }
