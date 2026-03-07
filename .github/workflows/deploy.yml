@@ -24,8 +24,11 @@ jobs:
 
           T "Ensuring Chromium system libraries (needed by Puppeteer at runtime)..."
           sudo apt-get install -y --no-install-recommends \
-            libnss3 libatk-bridge2.0-0 libxcomposite1 libxdamage1 \
-            libxrandr2 libgbm1 libasound2 2>/dev/null || true
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
+            libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 \
+            libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libglib2.0-0 libdbus-1-3 \
+            libnspr4 libnss3 libxext6 libxrender1 libx11-6 libx11-xcb1 libxcb1 \
+            libxcursor1 libxi6 libxtst6 fonts-liberation 2>/dev/null || true
           T "Done: chromium-deps"
 
           T "Installing dependencies..."
