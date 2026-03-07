@@ -198,8 +198,8 @@ function CommentForm({
       {/* Textarea */}
       <textarea
         value={text} onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder} rows={2} maxLength={2000}
-        className="w-full px-2.5 py-1.5 rounded-lg text-xs glass text-[var(--foreground)] placeholder-[var(--muted)] outline-none focus:border-blue-500 border border-[var(--card-border)] transition-smooth resize-none"
+        placeholder={placeholder} rows={4} maxLength={2000}
+        className="w-full px-3 py-2.5 rounded-xl text-xs glass text-[var(--foreground)] placeholder-[var(--muted)] outline-none focus:border-blue-500 border border-[var(--card-border)] transition-smooth resize-none"
       />
 
       {/* Bottom action bar */}
