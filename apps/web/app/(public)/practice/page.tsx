@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+
+// Fires before paint on client, falls back to useEffect on server (SSR no-op).
+const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
@@ -149,11 +152,10 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     return () => clearInterval(interval);
   }, [isSignedIn, dbUserId, signOut, router]);
 
-  // ── Saved-filters persistence ─────────────────────────────────────────────
-  // Restore saved filters once on mount (from a previous Submit click).
-  // Sanitize before applying: child filters without their parent are invalid
-  // and can arise from a past race condition in the cascade auto-select.
-  useEffect(() => {
+  // ── Saved-filters + question-cache restore ────────────────────────────────
+  // useIsoLayout fires before the first browser paint so the user never sees
+  // the "Select filters" empty state, and cached questions appear instantly.
+  useIsoLayout(() => {
     try {
       const raw = localStorage.getItem("openschools_saved_filters");
       if (raw) {
@@ -161,6 +163,19 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         if (!saved.unitId)    { saved.chapterId = null; saved.subtopicId = null; }
         if (!saved.chapterId) { saved.subtopicId = null; }
         setFilters(saved);
+      }
+    } catch { /* ignore */ }
+
+    // Restore cached questions so content shows immediately while the fresh
+    // fetch runs in the background (stale-while-revalidate).
+    try {
+      const cachedQ = localStorage.getItem("openschools_cached_questions");
+      if (cachedQ) {
+        const qs = JSON.parse(cachedQ) as Question[];
+        if (qs.length > 0) {
+          setQuestions(qs);
+          setFreeChapterId(qs[0]?.chapter_id ?? null);
+        }
       }
     } catch { /* ignore */ }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -251,8 +266,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   }, [current?.id, view, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset the free-tier anchor and paywall whenever the user picks a different syllabus.
+  // Also clear the question cache so the wrong subject doesn't flash on the next visit.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { setFreeChapterId(null); setFreeUnitId(null); setIsPaywalled(false); }, [filters.syllabusId]);
+  useEffect(() => {
+    setFreeChapterId(null); setFreeUnitId(null); setIsPaywalled(false);
+    try { localStorage.removeItem("openschools_cached_questions"); } catch { /* ignore */ }
+  }, [filters.syllabusId]);
 
   // When freeUnitId resolves (FilterSidebar units load completes), re-check whether the
   // currently active filter is already gated. Handles saved-filters restore: e.g. user
@@ -303,9 +322,9 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         setQuestions(data);
         setIndex(0);
         setView("question");
-        // Lock the free-chapter anchor on first load for this syllabus (sticky: never overwritten).
-        // freeUnitId is now resolved by FilterSidebar's onFreeUnitResolved callback (units[0].id).
         setFreeChapterId((prev) => prev ?? (data[0]?.chapter_id ?? null));
+        // Cache for instant restore on next visit.
+        try { localStorage.setItem("openschools_cached_questions", JSON.stringify(data)); } catch { /* quota exceeded */ }
       })
       .finally(() => setLoading(false));
   }, [filters]);
