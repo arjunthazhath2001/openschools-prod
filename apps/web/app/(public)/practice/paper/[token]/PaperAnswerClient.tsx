@@ -192,6 +192,16 @@ export default function PaperAnswerClient({
             paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
           }}
         >
+          {/* Logo — top left */}
+          <Link href="/" className="flex items-center gap-1.5 shrink-0">
+            <img
+              src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png"
+              alt="OpenSchools"
+              className="h-7 w-7 object-contain"
+            />
+            <span className="hidden sm:inline text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
+          </Link>
+
           <div className="flex items-center gap-3">
             {/* Online count */}
             <div
@@ -212,18 +222,16 @@ export default function PaperAnswerClient({
                 className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px]"
                 style={{ background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.2)", color: "var(--muted)" }}
               >
-                <span className="text-blue-400">📄</span>
                 <span>{paperSubject || paperTitle}</span>
                 {questions.length > 0 && (
                   <span className="text-[var(--muted)]">· Q {index + 1}/{questions.length}</span>
                 )}
               </div>
             )}
-          </div>
 
-          <div className="flex items-center gap-3">
             {current && (
               <div className="hidden md:flex items-center gap-4 text-[var(--muted)]">
+                <div className="w-px h-4 bg-[var(--card-border)]" />
                 <div className="flex items-center gap-1.5">
                   <kbd className="kbd-key-sm">←</kbd>
                   <kbd className="kbd-key-sm">→</kbd>
