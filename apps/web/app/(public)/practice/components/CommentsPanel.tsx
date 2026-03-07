@@ -182,59 +182,62 @@ function CommentForm({
 
   return (
     <div className="space-y-1.5">
-      {/* Attachment preview */}
-      {imageUrl && (
-        <div className="relative inline-block">
-          <img src={imageUrl} alt="preview" className="max-h-24 rounded-lg border border-[var(--card-border)] object-contain" />
-          <button
-            onClick={() => setImageUrl(null)}
-            className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-500 flex items-center justify-center cursor-pointer"
-          >
-            <X size={9} className="text-white" />
-          </button>
-        </div>
-      )}
-
-      {/* Textarea */}
-      <textarea
-        value={text} onChange={(e) => setText(e.target.value)}
-        placeholder={placeholder} rows={4} maxLength={2000}
-        className="w-full px-3 py-2.5 rounded-xl text-xs glass text-[var(--foreground)] placeholder-[var(--muted)] outline-none focus:border-blue-500 border border-[var(--card-border)] transition-smooth resize-none"
-      />
-
-      {/* Bottom action bar */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => { setShowGifs((v) => !v); }}
-            className={`px-2 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-smooth cursor-pointer border ${
-              showGifs
-                ? "border-blue-500 text-blue-300 bg-blue-500/10"
-                : "glass border-[var(--card-border)] text-[var(--muted)] hover:text-blue-300 hover:border-blue-500/50"
-            }`}
-          >
-            GIF
-          </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="p-1.5 rounded-lg glass border border-[var(--card-border)] hover:bg-[var(--card-hover)] transition-smooth cursor-pointer"
-            title="Upload image"
-          >
-            <ImagePlus size={12} className="text-[var(--muted)]" />
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          {onCancel && (
-            <button onClick={onCancel} className="text-[10px] text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth cursor-pointer">
-              Cancel
+      {/* Unified comment box: textarea + action bar inside one border */}
+      <div className="rounded-xl glass border border-[var(--card-border)] focus-within:border-blue-500 transition-smooth overflow-hidden">
+        {/* Attachment preview */}
+        {imageUrl && (
+          <div className="relative inline-block px-3 pt-2.5">
+            <img src={imageUrl} alt="preview" className="max-h-24 rounded-lg border border-[var(--card-border)] object-contain" />
+            <button
+              onClick={() => setImageUrl(null)}
+              className="absolute top-1 right-1 w-4 h-4 rounded-full bg-red-500 flex items-center justify-center cursor-pointer"
+            >
+              <X size={9} className="text-white" />
             </button>
-          )}
-          <button
-            onClick={submit} disabled={submitting}
-            className="p-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 transition-smooth disabled:opacity-50 cursor-pointer"
-          >
-            <Send size={12} className="text-white" />
-          </button>
+          </div>
+        )}
+
+        {/* Textarea — no border of its own */}
+        <textarea
+          value={text} onChange={(e) => setText(e.target.value)}
+          placeholder={placeholder} rows={4} maxLength={2000}
+          className="w-full px-3 pt-2.5 pb-1 text-xs bg-transparent text-[var(--foreground)] placeholder-[var(--muted)] outline-none resize-none"
+        />
+
+        {/* Bottom action bar inside the box */}
+        <div className="flex items-center justify-between px-2.5 pb-2">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => { setShowGifs((v) => !v); }}
+              className={`px-2 py-1 rounded-lg text-[9px] font-bold tracking-wide transition-smooth cursor-pointer border ${
+                showGifs
+                  ? "border-blue-500 text-blue-300 bg-blue-500/10"
+                  : "border-transparent text-[var(--muted)] hover:text-blue-300"
+              }`}
+            >
+              GIF
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer"
+              title="Upload image"
+            >
+              <ImagePlus size={12} className="text-[var(--muted)]" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2">
+            {onCancel && (
+              <button onClick={onCancel} className="text-[10px] text-[var(--muted)] hover:text-[var(--foreground)] transition-smooth cursor-pointer">
+                Cancel
+              </button>
+            )}
+            <button
+              onClick={submit} disabled={submitting}
+              className="p-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 transition-smooth disabled:opacity-50 cursor-pointer"
+            >
+              <Send size={12} className="text-white" />
+            </button>
+          </div>
         </div>
       </div>
 
