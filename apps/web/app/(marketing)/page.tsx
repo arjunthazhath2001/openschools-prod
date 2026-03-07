@@ -72,19 +72,19 @@ function Hero() {
               boxShadow: "0 0 24px rgba(37,99,235,0.45)",
             }}
           >
-            Start Practicing
+            Question Bank
             <ArrowRight size={14} />
           </Link>
           <Link
-            href="#how-it-works"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-medium text-white/70 hover:text-white transition-smooth"
+            href="/paper-generator"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-semibold text-white"
             style={{
-              background: "rgba(255,255,255,0.08)",
-              border: "1px solid rgba(255,255,255,0.14)",
-              backdropFilter: "blur(8px)",
+              background: "linear-gradient(to bottom, #60A5FA, #3B82F6)",
+              boxShadow: "0 0 18px rgba(59,130,246,0.28)",
             }}
           >
-            How it works
+            Question Paper Generator
+            <ArrowRight size={14} />
           </Link>
         </div>
 
