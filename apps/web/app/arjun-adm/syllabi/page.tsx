@@ -57,11 +57,13 @@ function StatusDot({ active }: { active: boolean }) {
 interface SyllabusRowProps {
   s: Syllabus; isSelected: boolean;
   togglingId: string | null;
-  onSelect: () => void;
-  onToggle: (id: number, current: boolean) => void;
+  onSelect:  () => void;
+  onToggle:  (id: number, current: boolean) => void;
+  onDelete:  (id: number, title: string) => void;
+  deletingId: number | null;
 }
 
-function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle }: SyllabusRowProps) {
+function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle, onDelete, deletingId }: SyllabusRowProps) {
   const key = `syl-${s.id}`;
   return (
     <li
@@ -92,6 +94,14 @@ function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle }: Syllabus
           }`}
         >
           {togglingId === key ? "..." : s.is_active ? "Off" : "On"}
+        </button>
+        <button
+          onClick={(e) => { e.stopPropagation(); onDelete(s.id, s.title || s.container_slug); }}
+          disabled={deletingId === s.id}
+          className="text-xs px-1.5 py-0.5 rounded border border-gray-700 text-gray-500 hover:border-red-800 hover:text-red-400 hover:bg-red-950 transition-colors disabled:opacity-40 flex-shrink-0"
+          title="Delete syllabus permanently"
+        >
+          {deletingId === s.id ? "..." : "Del"}
         </button>
       </div>
     </li>
@@ -475,6 +485,8 @@ export default function SyllabiPage() {
   const [showAddForm,   setShowAddForm]   = useState(false);
   const [togglingId,    setTogglingId]    = useState<string | null>(null);
   const [error,         setError]         = useState<string | null>(null);
+  const [deletingId,    setDeletingId]    = useState<number | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; title: string } | null>(null);
 
   // Add syllabus form state
   const [formInstId,  setFormInstId]  = useState("");
@@ -595,6 +607,18 @@ export default function SyllabiPage() {
       setSyllabi((p) => p.map((x) => x.id === id ? { ...x, has_exam_tracks: !current } : x));
       if (selectedSyl?.id === id) setSelectedSyl((s) => s ? { ...s, has_exam_tracks: !current } : s);
     } catch (e: any) { setError(e.message ?? "Failed"); }
+  }
+
+  async function deleteSyllabus(id: number) {
+    setDeletingId(id); setError(null); setDeleteConfirm(null);
+    try {
+      const res = await fetch(`${API}/academic/syllabi/${id}`, { method: "DELETE" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.message ?? `Server error: ${res.status}`);
+      setSyllabi((p) => p.filter((x) => x.id !== id));
+      if (selectedSyl?.id === id) setSelectedSyl(null);
+    } catch (e: any) { setError(e.message ?? "Delete failed"); }
+    finally { setDeletingId(null); }
   }
 
   async function submitAddSyllabus(e: React.FormEvent) {
@@ -810,6 +834,33 @@ export default function SyllabiPage() {
 
   return (
     <div className="flex flex-col h-full gap-4">
+
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-gray-900 border border-red-800 rounded-xl p-6 w-full max-w-sm shadow-xl">
+            <h3 className="text-base font-bold text-white mb-2">Delete Syllabus?</h3>
+            <p className="text-sm text-gray-400 mb-1">
+              This will permanently delete <span className="text-white font-medium">{deleteConfirm.title}</span> and <span className="text-red-400 font-medium">all its units, chapters, questions, and related data</span>.
+            </p>
+            <p className="text-xs text-gray-600 mb-5">This cannot be undone. Blocked if purchases exist.</p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="flex-1 px-4 py-2 rounded-lg border border-gray-700 text-gray-400 hover:text-white text-sm transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => deleteSyllabus(deleteConfirm.id)}
+                className="flex-1 px-4 py-2 rounded-lg bg-red-700 hover:bg-red-600 text-white text-sm font-semibold transition-colors"
+              >
+                Delete permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Header */}
       <div className="flex-shrink-0 flex items-end justify-between">
@@ -1039,6 +1090,8 @@ export default function SyllabiPage() {
                 togglingId={togglingId}
                 onSelect={() => { setSelectedSyl(s); setEditingId(null); setContentResult(null); }}
                 onToggle={toggleSyllabus}
+                onDelete={(id, title) => setDeleteConfirm({ id, title })}
+                deletingId={deletingId}
               />
             ))}
           </ul>

@@ -199,6 +199,71 @@ export const academicRepository = {
   updateSyllabus:     (id: number, data: any) => prisma.syllabus.update({ where: { id }, data }),
   findSyllabusBySlug: (slug: string) => prisma.syllabus.findUnique({ where: { container_slug: slug } }),
 
+  // Cascade-delete a syllabus and ALL its related data in FK-safe order.
+  // Blocked if any purchases exist (can't delete paid content).
+  deleteSyllabus: async (id: number) => {
+    const purchases = await prisma.purchase.count({ where: { syllabus_id: id } });
+    if (purchases > 0) throw new Error(`Cannot delete: ${purchases} purchase(s) exist for this syllabus.`);
+
+    // Collect IDs of questions belonging to this syllabus so we can delete
+    // their child records before deleting the questions themselves.
+    const questions = await prisma.question.findMany({ where: { syllabus_id: id }, select: { id: true } });
+    const qIds = questions.map((q) => q.id);
+
+    // Collect contest IDs for this syllabus.
+    const contests = await prisma.contest.findMany({ where: { syllabus_id: id }, select: { id: true } });
+    const cIds = contests.map((c) => c.id);
+
+    await prisma.$transaction([
+      // ── Question child records ──
+      prisma.marketingPaperQuestion.deleteMany({ where: { question_id: { in: qIds } } }),
+      prisma.questionReport.deleteMany(       { where: { question_id: { in: qIds } } }),
+      prisma.questionComment.deleteMany(      { where: { question_id: { in: qIds } } }),
+      prisma.questionLike.deleteMany(         { where: { question_id: { in: qIds } } }),
+      prisma.questionView.deleteMany(         { where: { question_id: { in: qIds } } }),
+      prisma.teacherQuestionUsage.deleteMany( { where: { question_id: { in: qIds } } }),
+      prisma.contestSubmission.deleteMany(    { where: { question_id: { in: qIds } } }),
+      prisma.contestQuestion.deleteMany(      { where: { question_id: { in: qIds } } }),
+      // PracticeProgress uses last_question_id (nullable FK) — null it out instead of deleting.
+      prisma.practiceProgress.updateMany(     { where: { last_question_id: { in: qIds } }, data: { last_question_id: null } }),
+
+      // ── Contests (syllabus-level; child records above already cleared) ──
+      prisma.contestVote.deleteMany(          { where: { contest_id: { in: cIds } } }),
+      prisma.contest.deleteMany(              { where: { syllabus_id: id } }),
+
+      // ── Questions ──
+      prisma.question.deleteMany(             { where: { syllabus_id: id } }),
+
+      // ── Syllabus-level records ──
+      prisma.practiceProgress.deleteMany(     { where: { syllabus_id: id } }),
+      prisma.studentSyllabus.deleteMany(      { where: { syllabus_id: id } }),
+      prisma.teacherSyllabusAssignment.deleteMany({ where: { syllabus_id: id } }),
+      prisma.subscription.deleteMany(         { where: { syllabus_id: id } }),
+      prisma.generatedPaper.deleteMany(       { where: { syllabus_id: id } }),
+      prisma.syllabusConfig.deleteMany(       { where: { syllabus_id: id } }),
+      prisma.syllabusPrompt.deleteMany(       { where: { syllabus_id: id } }),
+      prisma.syllabusAllowedMark.deleteMany(  { where: { syllabus_id: id } }),
+      prisma.questionType.deleteMany(         { where: { syllabus_id: id } }),
+      prisma.generationBatch.deleteMany(      { where: { syllabus_id: id } }),
+
+      // ── Structural: subtopics → chapters → units ──
+      // (We need sub-queries for IDs; done in sequence below outside $transaction)
+    ]);
+
+    // Units/chapters/subtopics require a sequential multi-step delete (same as deleteAllUnits).
+    const units    = await prisma.unit.findMany(    { where: { syllabus_id: id }, select: { id: true } });
+    const unitIds  = units.map((u) => u.id);
+    const chapters = await prisma.chapter.findMany( { where: { unit_id: { in: unitIds } }, select: { id: true } });
+    const chapIds  = chapters.map((c) => c.id);
+
+    await prisma.$transaction([
+      prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapIds } } }),
+      prisma.chapter.deleteMany( { where: { unit_id:    { in: unitIds } } }),
+      prisma.unit.deleteMany(    { where: { syllabus_id: id } }),
+      prisma.syllabus.delete(    { where: { id } }),
+    ]);
+  },
+
   // ─── Syllabus Allowed Marks ──────────────────────────────────────────────
   getAllowedMarks: (syllabus_id?: number) =>
     prisma.syllabusAllowedMark.findMany({

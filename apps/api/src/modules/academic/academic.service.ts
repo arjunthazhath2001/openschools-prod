@@ -178,6 +178,7 @@ export const academicService = {
     if (data.is_active !== undefined) await academicRepository.cascadeSyllabusActive(id, data.is_active);
     return result;
   },
+  deleteSyllabus: (id: number) => academicRepository.deleteSyllabus(id),
 
   // ─── Syllabi bulk upload (names, not IDs) ──────────────────────────────────
   // Required columns:  institution, country, subject

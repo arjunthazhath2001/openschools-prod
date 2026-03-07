@@ -38,6 +38,7 @@ router.get("/syllabi",                     academicController.getSyllabi);
 router.get("/syllabi/:id",                 academicController.getSyllabusById);
 router.post("/syllabi",                    academicController.createSyllabus);
 router.patch("/syllabi/:id",               academicController.updateSyllabus);
+router.delete("/syllabi/:id",              academicController.deleteSyllabus);
 
 // ─── Syllabus Allowed Marks ──────────────────────────────────────────────────
 router.post("/syllabus-allowed-marks/bulk-upload", upload.single("file"), academicController.bulkUploadAllowedMarks);

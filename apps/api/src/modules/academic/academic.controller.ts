@@ -179,6 +179,15 @@ export const academicController = {
     const result = await academicService.updateSyllabus(id, data);
     res.json(result);
   },
+  async deleteSyllabus(req: Request, res: Response) {
+    const { id } = syllabusIdParamSchema.parse(req.params);
+    try {
+      await academicService.deleteSyllabus(id);
+      res.json({ message: "Syllabus deleted" });
+    } catch (err: any) {
+      res.status(400).json({ message: err?.message ?? "Delete failed" });
+    }
+  },
   async bulkUploadSyllabi(req: Request, res: Response) {
     try {
       const rows  = parseXlsx(req);
