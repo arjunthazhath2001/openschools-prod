@@ -215,6 +215,9 @@ export const academicRepository = {
     const cIds = contests.map((c) => c.id);
 
     await prisma.$transaction([
+      // ── PracticeProgress first — it has a FK to questions (last_question_id) ──
+      prisma.practiceProgress.deleteMany(     { where: { syllabus_id: id } }),
+
       // ── Question child records ──
       prisma.marketingPaperQuestion.deleteMany({ where: { question_id: { in: qIds } } }),
       prisma.questionReport.deleteMany(       { where: { question_id: { in: qIds } } }),
@@ -224,8 +227,6 @@ export const academicRepository = {
       prisma.teacherQuestionUsage.deleteMany( { where: { question_id: { in: qIds } } }),
       prisma.contestSubmission.deleteMany(    { where: { question_id: { in: qIds } } }),
       prisma.contestQuestion.deleteMany(      { where: { question_id: { in: qIds } } }),
-      // PracticeProgress uses last_question_id (nullable FK) — null it out instead of deleting.
-      prisma.practiceProgress.updateMany(     { where: { last_question_id: { in: qIds } }, data: { last_question_id: null } }),
 
       // ── Contests (syllabus-level; child records above already cleared) ──
       prisma.contestVote.deleteMany(          { where: { contest_id: { in: cIds } } }),
@@ -234,8 +235,7 @@ export const academicRepository = {
       // ── Questions ──
       prisma.question.deleteMany(             { where: { syllabus_id: id } }),
 
-      // ── Syllabus-level records ──
-      prisma.practiceProgress.deleteMany(     { where: { syllabus_id: id } }),
+      // ── Remaining syllabus-level records ──
       prisma.studentSyllabus.deleteMany(      { where: { syllabus_id: id } }),
       prisma.teacherSyllabusAssignment.deleteMany({ where: { syllabus_id: id } }),
       prisma.subscription.deleteMany(         { where: { syllabus_id: id } }),
