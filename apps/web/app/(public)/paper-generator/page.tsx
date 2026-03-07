@@ -734,9 +734,8 @@ export default function PaperGeneratorPage() {
 
           </div>
         </div>
-      </div>
 
       <AuthGateModal open={showAuthGate} onClose={() => setShowAuthGate(false)} />
-    </div>
+      </div>
   );
 }
