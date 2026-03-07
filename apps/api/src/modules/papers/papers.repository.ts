@@ -16,7 +16,6 @@ export const papersRepository = {
     const where: Record<string, unknown> = {
       is_approved: true,
       is_active:   true,
-      mode:        { name: "PAPER" },
     };
     if (filters.syllabus_id !== undefined) where.syllabus_id = filters.syllabus_id;
     if (filters.unit_id     !== undefined) where.chapter     = { unit_id: filters.unit_id };
@@ -142,22 +141,18 @@ export const papersRepository = {
 
   // ─── Auto-generate: available question counts per mark type ─────────────────
   getAutoCountsBySyllabus: async (syllabus_id: number, exclude_ids?: number[]) => {
-    const [allowedMarks, paperMode] = await Promise.all([
-      prisma.syllabusAllowedMark.findMany({
-        where:   { syllabus_id },
-        include: { mark: { select: { id: true, value: true } } },
-        orderBy: { id: "asc" },
-      }),
-      prisma.questionModeRef.findFirst({ where: { name: "PAPER" } }),
-    ]);
-    if (!paperMode) return [];
+    const allowedMarks = await prisma.syllabusAllowedMark.findMany({
+      where:   { syllabus_id },
+      include: { mark: { select: { id: true, value: true } } },
+      orderBy: { id: "asc" },
+    });
     return Promise.all(
       allowedMarks.map(async (am) => ({
         mark_id:    am.mark.id,
         mark_value: am.mark.value,
         available:  await prisma.question.count({
           where: {
-            syllabus_id, is_approved: true, is_active: true, mode_id: paperMode.id, mark_id: am.mark.id,
+            syllabus_id, is_approved: true, is_active: true, mark_id: am.mark.id,
             ...(exclude_ids?.length ? { id: { notIn: exclude_ids } } : {}),
           },
         }),
@@ -172,7 +167,6 @@ export const papersRepository = {
         syllabus_id,
         is_approved: true,
         is_active:   true,
-        mode:        { name: "PAPER" },
         mark:        { value: mark_value },
         ...(exclude_ids?.length ? { id: { notIn: exclude_ids } } : {}),
       },
