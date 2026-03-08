@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import PracticeLink from "./PracticeLink";
 import { marked } from "marked";
@@ -119,6 +119,11 @@ export default async function LearnPage({
   const { slug } = await params;
   const data     = await fetchLanding(slug);
   if (!data) notFound();
+
+  // Redirect to the canonical school URL if board/grade/subject are known
+  if (data.board?.slug && data.grade?.slug && data.subject?.slug) {
+    redirect(`/school/${data.board.slug}/${data.grade.slug}/${data.subject.slug}`);
+  }
 
   const contentHtml = data.content ? await marked(data.content) : null;
   const faqs        = data.syllabus_faqs ?? [];

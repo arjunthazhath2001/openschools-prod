@@ -73,14 +73,35 @@ export const academicRepository = {
         is_active: true,
       },
       select: {
+        id:               true,
         container_slug:   true,
         title:            true,
         meta_title:       true,
         meta_description: true,
         content:          true,
+        ncert_book_url:   true,
+        hero_image_url:   true,
         board:   { select: { name: true, slug: true } },
         grade:   { select: { name: true, slug: true } },
         subject: { select: { name: true, slug: true } },
+        syllabus_allowed_marks: {
+          where:   { is_active: true },
+          orderBy: { mark: { value: "asc" } },
+          select:  { mark: { select: { id: true, value: true } } },
+        },
+        syllabus_yearly_papers: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+          select: {
+            id: true, year: true, label: true,
+            question_paper_url: true, answer_key_url: true,
+          },
+        },
+        syllabus_faqs: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+          select:  { id: true, question: true, answer: true },
+        },
         units: {
           where: { is_active: true },
           orderBy: { id: "asc" },
