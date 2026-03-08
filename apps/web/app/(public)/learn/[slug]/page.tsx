@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import type { Metadata } from "next";
+import PracticeLink from "./PracticeLink";
 import { marked } from "marked";
 import "github-markdown-css/github-markdown-dark.css";
 
@@ -46,9 +46,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 async function fetchLanding(slug: string): Promise<LandingData | null> {
   try {
-    const res = await fetch(`${API}/academic/seo/${slug}`, {
-      next: { revalidate: 3600 },
-    });
+    const res = await fetch(`${API}/academic/seo/${slug}`, { next: { revalidate: 3600 } });
     if (!res.ok) return null;
     return res.json();
   } catch {
@@ -56,7 +54,7 @@ async function fetchLanding(slug: string): Promise<LandingData | null> {
   }
 }
 
-// ─── Static params (build all slugs at build time) ───────────────────────────
+// ─── Static params ────────────────────────────────────────────────────────────
 
 export async function generateStaticParams() {
   try {
@@ -111,20 +109,6 @@ function DownloadButton({ href, label }: { href: string; label: string }) {
   );
 }
 
-function PracticeButton({ href, label }: { href: string; label: string }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors"
-    >
-      {label}
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 12h14M12 5l7 7-7 7" />
-      </svg>
-    </Link>
-  );
-}
-
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default async function LearnPage({
@@ -139,17 +123,33 @@ export default async function LearnPage({
   const contentHtml = data.content ? await marked(data.content) : null;
   const faqs        = data.syllabus_faqs ?? [];
 
-  // Build dynamic labels from syllabus data
+  // Dynamic labels
   const boardName   = data.board?.name   ?? "";
   const gradeName   = data.grade?.name   ?? "";
   const subjectName = data.subject?.name ?? "";
   const qualifier   = [boardName, gradeName, subjectName].filter(Boolean).join(" ");
 
-  // Marks available for practice
-  const marks = data.syllabus_allowed_marks.map((m) => m.mark.value).sort((a, b) => a - b);
+  // Pre-select practice page filters: first unit + first chapter of this syllabus
+  const firstUnit    = data.units[0]          ?? null;
+  const firstChapter = firstUnit?.chapters[0] ?? null;
+  const markItems    = data.syllabus_allowed_marks
+    .map((m) => ({ id: m.mark.id, value: m.mark.value }))
+    .sort((a, b) => a.value - b.value);
 
-  // Practice URL builder — links to practice page pre-filtered by syllabus
-  const practiceBase = `/practice?syllabus=${data.id}`;
+  // Shared base props for every PracticeLink on this page
+  const base = {
+    syllabusId:    data.id,
+    syllabusTitle: data.title || qualifier,
+    unitId:        firstUnit?.id    ?? null,
+    chapterId:     firstChapter?.id ?? null,
+  };
+
+  const btnCls     = "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-sm font-medium text-white transition-colors";
+  const arrowSvg   = (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h14M12 5l7 7-7 7" />
+    </svg>
+  );
 
   const faqJsonLd = faqs.length > 0 ? {
     "@context": "https://schema.org",
@@ -171,9 +171,8 @@ export default async function LearnPage({
       )}
       <div className="max-w-5xl mx-auto px-4 pt-24 pb-24 space-y-16">
 
-        {/* ── Hero Section ─────────────────────────────────────────────── */}
+        {/* ── Hero ─────────────────────────────────────────────────────── */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-10 items-center">
-          {/* Left: text */}
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
               {boardName   && <span className="px-2.5 py-0.5 rounded-full text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30">{boardName}</span>}
@@ -187,18 +186,15 @@ export default async function LearnPage({
               {data.meta_description || `Practice ${qualifier} questions, download study materials, and ace your exams with OpenSchools.`}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <PracticeButton href={practiceBase} label={`Practice ${qualifier} Questions`} />
+              <PracticeLink {...base} label={`Practice ${qualifier} Questions`} className={btnCls}>
+                {`Practice ${qualifier} Questions`} {arrowSvg}
+              </PracticeLink>
             </div>
           </div>
 
-          {/* Right: image */}
           {data.hero_image_url ? (
             <div className="rounded-2xl overflow-hidden border border-gray-800 aspect-video">
-              <img
-                src={data.hero_image_url}
-                alt={`${qualifier} study material`}
-                className="w-full h-full object-cover"
-              />
+              <img src={data.hero_image_url} alt={`${qualifier} study material`} className="w-full h-full object-cover" />
             </div>
           ) : (
             <div className="rounded-2xl border border-gray-800 bg-gray-900 aspect-video flex items-center justify-center">
@@ -210,12 +206,8 @@ export default async function LearnPage({
         {/* ── NCERT Book Download ──────────────────────────────────────── */}
         {data.ncert_book_url && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">
-              Download {qualifier} NCERT Book (PDF)
-            </h2>
-            <p className="text-sm text-gray-400">
-              Get the official NCERT textbook for {qualifier} — free to download.
-            </p>
+            <h2 className="text-xl font-semibold text-white">Download {qualifier} NCERT Book (PDF)</h2>
+            <p className="text-sm text-gray-400">Get the official NCERT textbook for {qualifier} — free to download.</p>
             <DownloadButton href={data.ncert_book_url} label={`Download ${qualifier} NCERT Book PDF`} />
           </section>
         )}
@@ -223,34 +215,15 @@ export default async function LearnPage({
         {/* ── Previous Year Papers ─────────────────────────────────────── */}
         {data.syllabus_yearly_papers.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-white">
-              {qualifier} Previous Year Question Papers
-            </h2>
-            <p className="text-sm text-gray-400">
-              Download past board exam question papers and answer keys for {qualifier}.
-            </p>
+            <h2 className="text-xl font-semibold text-white">{qualifier} Previous Year Question Papers</h2>
+            <p className="text-sm text-gray-400">Download past board exam question papers and answer keys for {qualifier}.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {data.syllabus_yearly_papers.map((paper) => (
-                <div
-                  key={paper.id}
-                  className="rounded-xl border border-gray-800 bg-gray-900 p-4 space-y-3"
-                >
-                  <h3 className="font-medium text-gray-100 text-sm">
-                    {qualifier} {paper.label}
-                  </h3>
+                <div key={paper.id} className="rounded-xl border border-gray-800 bg-gray-900 p-4 space-y-3">
+                  <h3 className="font-medium text-gray-100 text-sm">{qualifier} {paper.label}</h3>
                   <div className="flex flex-wrap gap-2">
-                    {paper.question_paper_url && (
-                      <DownloadButton
-                        href={paper.question_paper_url}
-                        label={`${paper.year} Question Paper`}
-                      />
-                    )}
-                    {paper.answer_key_url && (
-                      <DownloadButton
-                        href={paper.answer_key_url}
-                        label={`${paper.year} Answer Key`}
-                      />
-                    )}
+                    {paper.question_paper_url && <DownloadButton href={paper.question_paper_url} label={`${paper.year} Question Paper`} />}
+                    {paper.answer_key_url     && <DownloadButton href={paper.answer_key_url}     label={`${paper.year} Answer Key`} />}
                   </div>
                 </div>
               ))}
@@ -259,38 +232,33 @@ export default async function LearnPage({
         )}
 
         {/* ── Practice by Mark Type ────────────────────────────────────── */}
-        {marks.length > 0 && (
+        {markItems.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-white">
-              Practice {qualifier} Important Questions
-            </h2>
-            <p className="text-sm text-gray-400">
-              Filter by mark type to focus on the questions most likely to appear in your exam.
-            </p>
+            <h2 className="text-xl font-semibold text-white">Practice {qualifier} Important Questions</h2>
+            <p className="text-sm text-gray-400">Filter by mark type to focus on the questions most likely to appear in your exam.</p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {marks.map((mark) => (
-                <Link
-                  key={mark}
-                  href={`${practiceBase}&marks=${mark}`}
+              {markItems.map((m) => (
+                <PracticeLink
+                  key={m.id}
+                  {...base}
+                  markId={m.id}
+                  label={`Practice ${qualifier} ${m.value} mark questions`}
                   className="rounded-xl border border-gray-800 bg-gray-900 hover:bg-gray-800 hover:border-blue-500/40 transition-all p-4 text-center group"
                 >
-                  <p className="text-2xl font-bold text-blue-400 group-hover:text-blue-300">{mark}</p>
-                  <p className="text-xs text-gray-500 mt-1">
-                    {mark === 1 ? "1 mark" : `${mark} marks`}
-                  </p>
-                  <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400 transition-colors">
-                    Practice →
-                  </p>
-                </Link>
+                  <p className="text-2xl font-bold text-blue-400 group-hover:text-blue-300">{m.value}</p>
+                  <p className="text-xs text-gray-500 mt-1">{m.value === 1 ? "1 mark" : `${m.value} marks`}</p>
+                  <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400 transition-colors">Practice →</p>
+                </PracticeLink>
               ))}
-              <Link
-                href={practiceBase}
+              <PracticeLink
+                {...base}
+                label={`Practice all ${qualifier} questions`}
                 className="rounded-xl border border-blue-500/30 bg-blue-600/10 hover:bg-blue-600/20 transition-all p-4 text-center group"
               >
                 <p className="text-2xl font-bold text-blue-400">All</p>
                 <p className="text-xs text-gray-500 mt-1">All marks</p>
                 <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400">Practice →</p>
-              </Link>
+              </PracticeLink>
             </div>
           </section>
         )}
@@ -298,12 +266,8 @@ export default async function LearnPage({
         {/* ── Syllabus (Units & Chapters) ──────────────────────────────── */}
         {data.units.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-white">
-              {qualifier} Syllabus
-            </h2>
-            <p className="text-sm text-gray-400">
-              Full unit and chapter breakdown for the {qualifier} curriculum.
-            </p>
+            <h2 className="text-xl font-semibold text-white">{qualifier} Syllabus</h2>
+            <p className="text-sm text-gray-400">Full unit and chapter breakdown for the {qualifier} curriculum.</p>
             <div className="space-y-3">
               {data.units.map((unit) => (
                 <div key={unit.id} className="rounded-xl border border-gray-800 bg-gray-900 overflow-hidden">
@@ -312,10 +276,7 @@ export default async function LearnPage({
                   </div>
                   <div className="px-4 py-3 flex flex-wrap gap-2">
                     {unit.chapters.map((ch) => (
-                      <span
-                        key={ch.id}
-                        className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-400 border border-gray-700"
-                      >
+                      <span key={ch.id} className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-400 border border-gray-700">
                         {ch.name}
                       </span>
                     ))}
@@ -329,40 +290,25 @@ export default async function LearnPage({
         {/* ── About / SEO content ──────────────────────────────────────── */}
         {contentHtml && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">
-              About {qualifier}
-            </h2>
-            <div
-              className="markdown-body text-sm leading-relaxed"
-              dangerouslySetInnerHTML={{ __html: contentHtml }}
-            />
+            <h2 className="text-xl font-semibold text-white">About {qualifier}</h2>
+            <div className="markdown-body text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: contentHtml }} />
           </section>
         )}
 
         {/* ── FAQ Section ──────────────────────────────────────────────── */}
         {faqs.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-white">
-              Frequently Asked Questions — {qualifier}
-            </h2>
+            <h2 className="text-xl font-semibold text-white">Frequently Asked Questions — {qualifier}</h2>
             <div className="space-y-3">
               {faqs.map((faq) => (
-                <details
-                  key={faq.id}
-                  className="rounded-xl border border-gray-800 bg-gray-900 group"
-                >
+                <details key={faq.id} className="rounded-xl border border-gray-800 bg-gray-900 group">
                   <summary className="flex items-center justify-between px-5 py-4 cursor-pointer list-none select-none">
                     <span className="text-sm font-medium text-gray-100 pr-4">{faq.question}</span>
-                    <svg
-                      className="w-4 h-4 flex-shrink-0 text-gray-500 transition-transform group-open:rotate-180"
-                      viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-                    >
+                    <svg className="w-4 h-4 flex-shrink-0 text-gray-500 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                   </summary>
-                  <div className="px-5 pb-4 text-sm text-gray-400 leading-relaxed">
-                    {faq.answer}
-                  </div>
+                  <div className="px-5 pb-4 text-sm text-gray-400 leading-relaxed">{faq.answer}</div>
                 </details>
               ))}
             </div>
@@ -371,13 +317,11 @@ export default async function LearnPage({
 
         {/* ── CTA footer ───────────────────────────────────────────────── */}
         <section className="rounded-2xl border border-blue-500/20 bg-blue-600/5 p-8 text-center space-y-4">
-          <h2 className="text-xl font-bold text-white">
-            Ready to practice {subjectName || "questions"}?
-          </h2>
-          <p className="text-sm text-gray-400">
-            Join thousands of students practising {qualifier} questions on OpenSchools.
-          </p>
-          <PracticeButton href={practiceBase} label={`Start Practising ${qualifier}`} />
+          <h2 className="text-xl font-bold text-white">Ready to practice {subjectName || "questions"}?</h2>
+          <p className="text-sm text-gray-400">Join thousands of students practising {qualifier} questions on OpenSchools.</p>
+          <PracticeLink {...base} label={`Start Practising ${qualifier}`} className={btnCls}>
+            {`Start Practising ${qualifier}`} {arrowSvg}
+          </PracticeLink>
         </section>
 
       </div>
