@@ -214,54 +214,55 @@ export const academicRepository = {
     const contests = await prisma.contest.findMany({ where: { syllabus_id: id }, select: { id: true } });
     const cIds = contests.map((c) => c.id);
 
-    await prisma.$transaction([
-      // ── PracticeProgress first — it has a FK to questions (last_question_id) ──
-      prisma.practiceProgress.deleteMany(     { where: { syllabus_id: id } }),
+    // Run deletions sequentially (not in one giant transaction) to avoid
+    // Neon's 5-second interactive transaction timeout on large cascades.
 
-      // ── Question child records ──
-      prisma.marketingPaperQuestion.deleteMany({ where: { question_id: { in: qIds } } }),
-      prisma.questionReport.deleteMany(       { where: { question_id: { in: qIds } } }),
-      prisma.questionComment.deleteMany(      { where: { question_id: { in: qIds } } }),
-      prisma.questionLike.deleteMany(         { where: { question_id: { in: qIds } } }),
-      prisma.questionView.deleteMany(         { where: { question_id: { in: qIds } } }),
-      prisma.teacherQuestionUsage.deleteMany( { where: { question_id: { in: qIds } } }),
-      prisma.contestSubmission.deleteMany(    { where: { question_id: { in: qIds } } }),
-      prisma.contestQuestion.deleteMany(      { where: { question_id: { in: qIds } } }),
+    // ── PracticeProgress first — FK to questions (last_question_id) ──
+    await prisma.practiceProgress.deleteMany({ where: { syllabus_id: id } });
 
-      // ── Contests (syllabus-level; child records above already cleared) ──
-      prisma.contestVote.deleteMany(          { where: { contest_id: { in: cIds } } }),
-      prisma.contest.deleteMany(              { where: { syllabus_id: id } }),
+    // ── Question child records ──
+    if (qIds.length > 0) {
+      await prisma.marketingPaperQuestion.deleteMany({ where: { question_id: { in: qIds } } });
+      await prisma.questionReport.deleteMany(        { where: { question_id: { in: qIds } } });
+      await prisma.questionComment.deleteMany(       { where: { question_id: { in: qIds } } });
+      await prisma.questionLike.deleteMany(          { where: { question_id: { in: qIds } } });
+      await prisma.questionView.deleteMany(          { where: { question_id: { in: qIds } } });
+      await prisma.teacherQuestionUsage.deleteMany(  { where: { question_id: { in: qIds } } });
+      await prisma.contestSubmission.deleteMany(     { where: { question_id: { in: qIds } } });
+      await prisma.contestQuestion.deleteMany(       { where: { question_id: { in: qIds } } });
+    }
 
-      // ── Questions ──
-      prisma.question.deleteMany(             { where: { syllabus_id: id } }),
+    // ── Contests ──
+    if (cIds.length > 0) {
+      await prisma.contestVote.deleteMany({ where: { contest_id: { in: cIds } } });
+      await prisma.contest.deleteMany(    { where: { syllabus_id: id } });
+    }
 
-      // ── Remaining syllabus-level records ──
-      prisma.studentSyllabus.deleteMany(      { where: { syllabus_id: id } }),
-      prisma.teacherSyllabusAssignment.deleteMany({ where: { syllabus_id: id } }),
-      prisma.subscription.deleteMany(         { where: { syllabus_id: id } }),
-      prisma.generatedPaper.deleteMany(       { where: { syllabus_id: id } }),
-      prisma.syllabusConfig.deleteMany(       { where: { syllabus_id: id } }),
-      prisma.syllabusPrompt.deleteMany(       { where: { syllabus_id: id } }),
-      prisma.syllabusAllowedMark.deleteMany(  { where: { syllabus_id: id } }),
-      prisma.questionType.deleteMany(         { where: { syllabus_id: id } }),
-      prisma.generationBatch.deleteMany(      { where: { syllabus_id: id } }),
+    // ── Questions ──
+    await prisma.question.deleteMany({ where: { syllabus_id: id } });
 
-      // ── Structural: subtopics → chapters → units ──
-      // (We need sub-queries for IDs; done in sequence below outside $transaction)
-    ]);
+    // ── Syllabus-level records ──
+    await prisma.studentSyllabus.deleteMany(          { where: { syllabus_id: id } });
+    await prisma.teacherSyllabusAssignment.deleteMany({ where: { syllabus_id: id } });
+    await prisma.subscription.deleteMany(             { where: { syllabus_id: id } });
+    await prisma.generatedPaper.deleteMany(           { where: { syllabus_id: id } });
+    await prisma.syllabusConfig.deleteMany(           { where: { syllabus_id: id } });
+    await prisma.syllabusPrompt.deleteMany(           { where: { syllabus_id: id } });
+    await prisma.syllabusYearlyPaper.deleteMany(      { where: { syllabus_id: id } });
+    await prisma.syllabusAllowedMark.deleteMany(      { where: { syllabus_id: id } });
+    await prisma.questionType.deleteMany(             { where: { syllabus_id: id } });
+    await prisma.generationBatch.deleteMany(          { where: { syllabus_id: id } });
 
-    // Units/chapters/subtopics require a sequential multi-step delete (same as deleteAllUnits).
+    // ── Structural: subtopics → chapters → units ──
     const units    = await prisma.unit.findMany(    { where: { syllabus_id: id }, select: { id: true } });
     const unitIds  = units.map((u) => u.id);
     const chapters = await prisma.chapter.findMany( { where: { unit_id: { in: unitIds } }, select: { id: true } });
     const chapIds  = chapters.map((c) => c.id);
 
-    await prisma.$transaction([
-      prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapIds } } }),
-      prisma.chapter.deleteMany( { where: { unit_id:    { in: unitIds } } }),
-      prisma.unit.deleteMany(    { where: { syllabus_id: id } }),
-      prisma.syllabus.delete(    { where: { id } }),
-    ]);
+    if (chapIds.length > 0) await prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapIds } } });
+    if (unitIds.length > 0) await prisma.chapter.deleteMany( { where: { unit_id:    { in: unitIds } } });
+    await prisma.unit.deleteMany(   { where: { syllabus_id: id } });
+    await prisma.syllabus.delete(   { where: { id } });
   },
 
   // ─── Syllabus Allowed Marks ──────────────────────────────────────────────
