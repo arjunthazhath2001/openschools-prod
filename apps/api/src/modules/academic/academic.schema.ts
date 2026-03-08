@@ -35,10 +35,12 @@ export const createSyllabusSchema = z.object({
 });
 export const updateSyllabusSchema  = z.object({
   is_active:        z.boolean().optional(),
-  title:            z.string().min(1).optional(),
-  meta_title:       z.string().min(1).optional(),
-  meta_description: z.string().min(1).optional(),
+  title:            z.string().optional(),
+  meta_title:       z.string().optional(),
+  meta_description: z.string().optional(),
   content:          z.string().optional(),
+  ncert_book_url:   z.string().nullable().optional(),
+  hero_image_url:   z.string().nullable().optional(),
 });
 export const syllabusIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 export const syllabusQuerySchema   = z.object({
