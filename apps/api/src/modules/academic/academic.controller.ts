@@ -419,4 +419,31 @@ export const academicController = {
     await academicService.deleteYearlyPaper(id);
     res.json({ message: "Deleted" });
   },
+
+  // ─── FAQs ─────────────────────────────────────────────────────────────────
+  async getFaqs(req: Request, res: Response) {
+    const id   = Number(req.params.id);
+    const data = await academicService.getFaqs(id);
+    res.json(data);
+  },
+
+  async createFaq(req: Request, res: Response) {
+    try {
+      const id     = Number(req.params.id);
+      const result = await academicService.createFaq(id, req.body);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+
+  async updateFaq(req: Request, res: Response) {
+    const id     = Number(req.params.id);
+    const result = await academicService.updateFaq(id, req.body);
+    res.json(result);
+  },
+
+  async deleteFaq(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    await academicService.deleteFaq(id);
+    res.json({ message: "Deleted" });
+  },
 };

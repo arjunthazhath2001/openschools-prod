@@ -177,6 +177,131 @@ function YearlyPapersPanel({ syllabusId }: { syllabusId: number }) {
   );
 }
 
+// ─── FAQs Sub-Panel ──────────────────────────────────────────────────────────
+
+interface Faq {
+  id:         number;
+  question:   string;
+  answer:     string;
+  sort_order: number;
+  is_active:  boolean;
+}
+
+function FaqsPanel({ syllabusId }: { syllabusId: number }) {
+  const [faqs,    setFaqs]    = useState<Faq[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [adding,  setAdding]  = useState(false);
+  const [form,    setForm]    = useState({ question: "", answer: "", sort_order: "0" });
+  const [saving,  setSaving]  = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    const r = await fetch(`${API}/academic/syllabi/${syllabusId}/faqs`);
+    if (r.ok) setFaqs(await r.json());
+    setLoading(false);
+  }, [syllabusId]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleAdd = async () => {
+    if (!form.question.trim() || !form.answer.trim()) return;
+    setSaving(true);
+    const r = await fetch(`${API}/academic/syllabi/${syllabusId}/faqs`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question:   form.question.trim(),
+        answer:     form.answer.trim(),
+        sort_order: Number(form.sort_order),
+      }),
+    });
+    if (r.ok) {
+      setForm({ question: "", answer: "", sort_order: "0" });
+      setAdding(false);
+      await load();
+    }
+    setSaving(false);
+  };
+
+  const handleToggle = async (faq: Faq) => {
+    await fetch(`${API}/academic/faqs/${faq.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: !faq.is_active }),
+    });
+    await load();
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!confirm("Delete this FAQ?")) return;
+    await fetch(`${API}/academic/faqs/${id}`, { method: "DELETE" });
+    await load();
+  };
+
+  if (loading) return <p className="text-xs text-gray-500 py-2">Loading FAQs…</p>;
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-gray-500">
+        FAQs appear on the landing page and get indexed as Google rich results (FAQ schema). Aim for 4–6 questions.
+      </p>
+
+      {faqs.length === 0 && !adding && (
+        <p className="text-xs text-gray-600 italic">No FAQs added yet.</p>
+      )}
+
+      {faqs.map((faq) => (
+        <div key={faq.id} className="bg-gray-900 rounded-lg p-3 text-xs space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <p className="font-medium text-gray-200 leading-snug">{faq.question}</p>
+            <div className="flex gap-1.5 flex-shrink-0">
+              <button
+                onClick={() => handleToggle(faq)}
+                className={`${btnCls} ${faq.is_active ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-800 text-gray-500 hover:bg-gray-700"}`}
+              >
+                {faq.is_active ? "Active" : "Hidden"}
+              </button>
+              <button onClick={() => handleDelete(faq.id)} className={`${btnCls} bg-red-900/40 text-red-400 hover:bg-red-900/70`}>Delete</button>
+            </div>
+          </div>
+          <p className="text-gray-500 leading-relaxed">{faq.answer}</p>
+          <p className="text-gray-700">Sort: {faq.sort_order}</p>
+        </div>
+      ))}
+
+      {adding ? (
+        <div className="bg-gray-900 rounded-lg p-3 space-y-2">
+          <div>
+            <label className={labelCls}>Question *</label>
+            <input className={inputCls} placeholder="e.g. What is the syllabus for CBSE Class 10 Maths?" value={form.question}
+              onChange={(e) => setForm((p) => ({ ...p, question: e.target.value }))} />
+          </div>
+          <div>
+            <label className={labelCls}>Answer *</label>
+            <textarea className={inputCls} rows={3} placeholder="Detailed answer…" value={form.answer}
+              onChange={(e) => setForm((p) => ({ ...p, answer: e.target.value }))} />
+          </div>
+          <div className="w-24">
+            <label className={labelCls}>Sort order</label>
+            <input className={inputCls} type="number" value={form.sort_order}
+              onChange={(e) => setForm((p) => ({ ...p, sort_order: e.target.value }))} />
+          </div>
+          <div className="flex gap-2 pt-1">
+            <button onClick={handleAdd} disabled={saving} className={`${btnCls} bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50`}>
+              {saving ? "Saving…" : "Save FAQ"}
+            </button>
+            <button onClick={() => setAdding(false)} className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600`}>Cancel</button>
+          </div>
+        </div>
+      ) : (
+        <button onClick={() => setAdding(true)} className={`${btnCls} bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white`}>
+          + Add FAQ
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── Edit Modal ───────────────────────────────────────────────────────────────
 
 interface EditModalProps {
@@ -193,7 +318,7 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
   const [ncertUrl,         setNcertUrl]        = useState(syllabus.ncert_book_url   ?? "");
   const [heroUrl,          setHeroUrl]         = useState(syllabus.hero_image_url   ?? "");
   const [saving,           setSaving]          = useState(false);
-  const [tab,              setTab]             = useState<"seo" | "papers">("seo");
+  const [tab,              setTab]             = useState<"seo" | "papers" | "faqs">("seo");
 
   const handleSave = async () => {
     setSaving(true);
@@ -241,7 +366,7 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
 
         {/* Tabs */}
         <div className="flex border-b border-gray-800 px-6">
-          {(["seo", "papers"] as const).map((t) => (
+          {(["seo", "papers", "faqs"] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -249,7 +374,7 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
                 tab === t ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"
               }`}
             >
-              {t === "seo" ? "SEO & Content" : "Previous Year Papers"}
+              {t === "seo" ? "SEO & Content" : t === "papers" ? "Previous Year Papers" : "FAQs"}
             </button>
           ))}
         </div>
@@ -301,8 +426,10 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
                 <button onClick={onClose} className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600`}>Cancel</button>
               </div>
             </>
-          ) : (
+          ) : tab === "papers" ? (
             <YearlyPapersPanel syllabusId={syllabus.id} />
+          ) : (
+            <FaqsPanel syllabusId={syllabus.id} />
           )}
         </div>
       </div>

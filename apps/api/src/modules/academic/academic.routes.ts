@@ -86,4 +86,10 @@ router.post("/syllabi/:id/yearly-papers",  academicController.createYearlyPaper)
 router.patch("/yearly-papers/:id",         academicController.updateYearlyPaper);
 router.delete("/yearly-papers/:id",        academicController.deleteYearlyPaper);
 
+// ─── FAQs ─────────────────────────────────────────────────────────────────────
+router.get("/syllabi/:id/faqs",   academicController.getFaqs);
+router.post("/syllabi/:id/faqs",  academicController.createFaq);
+router.patch("/faqs/:id",         academicController.updateFaq);
+router.delete("/faqs/:id",        academicController.deleteFaq);
+
 export default router;

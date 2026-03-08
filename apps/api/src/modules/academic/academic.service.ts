@@ -371,6 +371,20 @@ export const academicService = {
   updateYearlyPaper: (id: number, data: any) => academicRepository.updateYearlyPaper(id, data),
   deleteYearlyPaper: (id: number)             => academicRepository.deleteYearlyPaper(id),
 
+  // ─── FAQs ──────────────────────────────────────────────────────────────
+  getFaqs: (syllabus_id: number) => academicRepository.getFaqs(syllabus_id),
+
+  createFaq: (syllabus_id: number, data: any) =>
+    academicRepository.createFaq({
+      syllabus_id,
+      question:   String(data.question ?? "").trim(),
+      answer:     String(data.answer   ?? "").trim(),
+      sort_order: Number(data.sort_order ?? 0),
+    }),
+
+  updateFaq: (id: number, data: any) => academicRepository.updateFaq(id, data),
+  deleteFaq: (id: number)             => academicRepository.deleteFaq(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>

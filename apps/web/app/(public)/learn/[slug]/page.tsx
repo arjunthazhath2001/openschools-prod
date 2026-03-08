@@ -17,6 +17,7 @@ interface YearlyPaper {
   sort_order:         number;
 }
 
+interface Faq     { id: number; question: string; answer: string; sort_order: number; }
 interface Chapter { id: number; name: string; }
 interface Unit    { id: number; name: string; chapters: Chapter[]; }
 
@@ -35,6 +36,7 @@ interface LandingData {
   institution?:     { name: string } | null;
   syllabus_allowed_marks: { mark: { id: number; value: number } }[];
   syllabus_yearly_papers: YearlyPaper[];
+  syllabus_faqs:    Faq[];
   units:            Unit[];
 }
 
@@ -135,6 +137,7 @@ export default async function LearnPage({
   if (!data) notFound();
 
   const contentHtml = data.content ? await marked(data.content) : null;
+  const faqs        = data.syllabus_faqs ?? [];
 
   // Build dynamic labels from syllabus data
   const boardName   = data.board?.name   ?? "";
@@ -148,8 +151,24 @@ export default async function LearnPage({
   // Practice URL builder — links to practice page pre-filtered by syllabus
   const practiceBase = `/practice?syllabus=${data.id}`;
 
+  const faqJsonLd = faqs.length > 0 ? {
+    "@context": "https://schema.org",
+    "@type":    "FAQPage",
+    mainEntity: faqs.map((f) => ({
+      "@type":        "Question",
+      name:           f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
+  } : null;
+
   return (
     <div className="min-h-screen" style={{ background: "var(--background)" }}>
+      {faqJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+        />
+      )}
       <div className="max-w-5xl mx-auto px-4 pt-24 pb-24 space-y-16">
 
         {/* ── Hero Section ─────────────────────────────────────────────── */}
@@ -317,6 +336,36 @@ export default async function LearnPage({
               className="markdown-body text-sm leading-relaxed"
               dangerouslySetInnerHTML={{ __html: contentHtml }}
             />
+          </section>
+        )}
+
+        {/* ── FAQ Section ──────────────────────────────────────────────── */}
+        {faqs.length > 0 && (
+          <section className="space-y-5">
+            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+              Frequently Asked Questions — {qualifier}
+            </h2>
+            <div className="space-y-3">
+              {faqs.map((faq) => (
+                <details
+                  key={faq.id}
+                  className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] group"
+                >
+                  <summary className="flex items-center justify-between px-5 py-4 cursor-pointer list-none select-none">
+                    <span className="text-sm font-medium text-[var(--foreground)] pr-4">{faq.question}</span>
+                    <svg
+                      className="w-4 h-4 flex-shrink-0 text-[var(--muted-foreground)] transition-transform group-open:rotate-180"
+                      viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </summary>
+                  <div className="px-5 pb-4 text-sm text-[var(--muted-foreground)] leading-relaxed">
+                    {faq.answer}
+                  </div>
+                </details>
+              ))}
+            </div>
           </section>
         )}
 

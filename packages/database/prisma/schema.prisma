@@ -333,6 +333,7 @@ model Syllabus {
 
   units                        Unit[]
   syllabus_yearly_papers       SyllabusYearlyPaper[]
+  syllabus_faqs                SyllabusFaq[]
   syllabus_allowed_marks       SyllabusAllowedMark[]
   question_types               QuestionType[]
   generation_batches           GenerationBatch[]
@@ -388,6 +389,20 @@ model SyllabusYearlyPaper {
 
   @@index([syllabus_id])
   @@map("syllabus_yearly_papers")
+}
+
+model SyllabusFaq {
+  id          Int     @id @default(autoincrement())
+  syllabus_id Int
+  question    String  @db.Text
+  answer      String  @db.Text
+  sort_order  Int     @default(0)
+  is_active   Boolean @default(true)
+
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+
+  @@index([syllabus_id])
+  @@map("syllabus_faqs")
 }
 
 model Unit {

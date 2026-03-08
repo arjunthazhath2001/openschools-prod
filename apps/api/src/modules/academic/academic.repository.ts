@@ -249,6 +249,7 @@ export const academicRepository = {
     await prisma.syllabusConfig.deleteMany(           { where: { syllabus_id: id } });
     await prisma.syllabusPrompt.deleteMany(           { where: { syllabus_id: id } });
     await prisma.syllabusYearlyPaper.deleteMany(      { where: { syllabus_id: id } });
+    await prisma.syllabusFaq.deleteMany(              { where: { syllabus_id: id } });
     await prisma.syllabusAllowedMark.deleteMany(      { where: { syllabus_id: id } });
     await prisma.questionType.deleteMany(             { where: { syllabus_id: id } });
     await prisma.generationBatch.deleteMany(          { where: { syllabus_id: id } });
@@ -454,6 +455,11 @@ export const academicRepository = {
             },
           },
         },
+        syllabus_faqs: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+          select:  { id: true, question: true, answer: true, sort_order: true },
+        },
       },
     }),
 
@@ -478,4 +484,20 @@ export const academicRepository = {
 
   deleteYearlyPaper: (id: number) =>
     prisma.syllabusYearlyPaper.delete({ where: { id } }),
+
+  // ─── FAQs ─────────────────────────────────────────────────────────────────
+  getFaqs: (syllabus_id: number) =>
+    prisma.syllabusFaq.findMany({
+      where:   { syllabus_id },
+      orderBy: { sort_order: "asc" },
+    }),
+
+  createFaq: (data: { syllabus_id: number; question: string; answer: string; sort_order: number }) =>
+    prisma.syllabusFaq.create({ data }),
+
+  updateFaq: (id: number, data: any) =>
+    prisma.syllabusFaq.update({ where: { id }, data }),
+
+  deleteFaq: (id: number) =>
+    prisma.syllabusFaq.delete({ where: { id } }),
 };
