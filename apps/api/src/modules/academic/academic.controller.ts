@@ -327,6 +327,9 @@ export const academicController = {
         subtopic:    String(r["subtopic"]    ?? "").trim(),
       }));
       const stats = await academicService.bulkUploadContent(parsed);
+      // Invalidate units cache for every syllabus touched by the upload
+      const syllabusIds = [...new Set(parsed.map((r) => r.syllabus_id).filter(Boolean))];
+      await Promise.all(syllabusIds.map((id) => cacheDel(`units:${id}`)));
       res.json({ message: "Bulk upload complete", stats });
     } catch (err: any) { res.status(500).json({ message: err?.message ?? "Bulk upload failed" }); }
   },
