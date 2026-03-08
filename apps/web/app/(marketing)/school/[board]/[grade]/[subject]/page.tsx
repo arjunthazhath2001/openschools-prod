@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
-import PracticeLink from "@/app/(public)/learn/[slug]/PracticeLink";
+import PracticeLink from "@/components/PracticeLink";
 import { marked } from "marked";
 import "github-markdown-css/github-markdown-dark.css";
 import type { Metadata } from "next";

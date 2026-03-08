@@ -392,12 +392,13 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
       body: JSON.stringify(body),
     });
     if (r.ok) {
-      // Bust ISR caches: landing page + school navigation pages
-      const paths = [`/learn/${syllabus.container_slug}`];
+      // Bust ISR caches for the school subject page and grade page
+      const paths: string[] = [];
       if (syllabus.board?.slug && syllabus.grade?.slug && syllabus.subject?.slug) {
-        const sp = `/school/${syllabus.board.slug}/${syllabus.grade.slug}/${syllabus.subject.slug}`;
-        const gp = `/school/${syllabus.board.slug}/${syllabus.grade.slug}`;
-        paths.push(sp, gp);
+        paths.push(
+          `/school/${syllabus.board.slug}/${syllabus.grade.slug}/${syllabus.subject.slug}`,
+          `/school/${syllabus.board.slug}/${syllabus.grade.slug}`,
+        );
       }
       await fetch("/api/revalidate", {
         method: "POST",
@@ -421,7 +422,9 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
           </div>
           <div className="flex items-center gap-2">
             <a
-              href={`/learn/${syllabus.container_slug}`}
+              href={syllabus.board?.slug && syllabus.grade?.slug && syllabus.subject?.slug
+                ? `/school/${syllabus.board.slug}/${syllabus.grade.slug}/${syllabus.subject.slug}`
+                : "#"}
               target="_blank"
               rel="noreferrer"
               className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600`}
