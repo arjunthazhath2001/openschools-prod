@@ -351,6 +351,26 @@ export const academicService = {
   updateSyllabusConfig: (id: number, data: any) => academicRepository.updateSyllabusConfig(id, data),
   deleteSyllabusConfig: (id: number) => academicRepository.deleteSyllabusConfig(id),
 
+  // ─── SEO landing pages ─────────────────────────────────────────────────
+  getSeoSyllabusList:       () => academicRepository.getSeoSyllabusList(),
+  getSyllabusLandingBySlug: (slug: string) => academicRepository.getSyllabusLandingBySlug(slug),
+
+  // ─── Yearly papers ─────────────────────────────────────────────────────
+  getYearlyPapers: (syllabus_id: number) => academicRepository.getYearlyPapers(syllabus_id),
+
+  createYearlyPaper: (syllabus_id: number, data: any) =>
+    academicRepository.createYearlyPaper({
+      syllabus_id,
+      year:               Number(data.year),
+      label:              String(data.label ?? "").trim(),
+      question_paper_url: data.question_paper_url ? String(data.question_paper_url).trim() : null,
+      answer_key_url:     data.answer_key_url     ? String(data.answer_key_url).trim()     : null,
+      sort_order:         Number(data.sort_order ?? 0),
+    }),
+
+  updateYearlyPaper: (id: number, data: any) => academicRepository.updateYearlyPaper(id, data),
+  deleteYearlyPaper: (id: number)             => academicRepository.deleteYearlyPaper(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>

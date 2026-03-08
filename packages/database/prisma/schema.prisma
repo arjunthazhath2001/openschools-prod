@@ -312,6 +312,8 @@ model Syllabus {
   meta_title               String
   meta_description         String
   content                  String   @db.Text
+  ncert_book_url           String?  @db.Text
+  hero_image_url           String?  @db.Text
   created_at               DateTime @default(now())
   updated_at               DateTime @updatedAt
 
@@ -330,6 +332,7 @@ model Syllabus {
   subject               Subject               @relation(fields: [subject_id], references: [id])
 
   units                        Unit[]
+  syllabus_yearly_papers       SyllabusYearlyPaper[]
   syllabus_allowed_marks       SyllabusAllowedMark[]
   question_types               QuestionType[]
   generation_batches           GenerationBatch[]
@@ -369,6 +372,22 @@ model SyllabusAllowedMark {
   mark     MasterMark @relation(fields: [mark_id], references: [id])
 
   @@map("syllabus_allowed_marks")
+}
+
+model SyllabusYearlyPaper {
+  id                  Int     @id @default(autoincrement())
+  syllabus_id         Int
+  year                Int
+  label               String  // e.g. "2024 Board Exam", "2023 Sample Paper"
+  question_paper_url  String? @db.Text
+  answer_key_url      String? @db.Text
+  sort_order          Int     @default(0)
+  is_active           Boolean @default(true)
+
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+
+  @@index([syllabus_id])
+  @@map("syllabus_yearly_papers")
 }
 
 model Unit {

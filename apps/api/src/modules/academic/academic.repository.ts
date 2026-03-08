@@ -392,4 +392,89 @@ export const academicRepository = {
     prisma.syllabusConfig.update({ where: { id }, data }),
   deleteSyllabusConfig: (id: number) =>
     prisma.syllabusConfig.delete({ where: { id } }),
+
+  // ─── SEO landing pages ───────────────────────────────────────────────────
+  getSeoSyllabusList: () =>
+    prisma.syllabus.findMany({
+      where: { is_active: true },
+      orderBy: { id: "asc" },
+      select: {
+        id:               true,
+        container_slug:   true,
+        title:            true,
+        meta_title:       true,
+        meta_description: true,
+        ncert_book_url:   true,
+        hero_image_url:   true,
+        content:          true,
+        board:            { select: { name: true } },
+        grade:            { select: { name: true } },
+        subject:          { select: { name: true } },
+        institution:      { select: { name: true } },
+        syllabus_yearly_papers: { where: { is_active: true }, select: { id: true } },
+      },
+    }),
+
+  getSyllabusLandingBySlug: (slug: string) =>
+    prisma.syllabus.findUnique({
+      where: { container_slug: slug },
+      select: {
+        id:               true,
+        container_slug:   true,
+        title:            true,
+        meta_title:       true,
+        meta_description: true,
+        content:          true,
+        ncert_book_url:   true,
+        hero_image_url:   true,
+        board:            { select: { name: true, slug: true } },
+        grade:            { select: { name: true, slug: true } },
+        subject:          { select: { name: true, slug: true } },
+        institution:      { select: { name: true } },
+        syllabus_allowed_marks: {
+          where:   { is_active: true },
+          orderBy: { mark: { value: "asc" } },
+          select:  { mark: { select: { id: true, value: true } } },
+        },
+        syllabus_yearly_papers: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+        },
+        units: {
+          where:   { is_active: true },
+          orderBy: { id: "asc" },
+          select: {
+            id:   true,
+            name: true,
+            chapters: {
+              where:   { is_active: true },
+              orderBy: { id: "asc" },
+              select:  { id: true, name: true },
+            },
+          },
+        },
+      },
+    }),
+
+  // ─── Yearly papers ───────────────────────────────────────────────────────
+  getYearlyPapers: (syllabus_id: number) =>
+    prisma.syllabusYearlyPaper.findMany({
+      where: { syllabus_id },
+      orderBy: { sort_order: "asc" },
+    }),
+
+  createYearlyPaper: (data: {
+    syllabus_id:        number;
+    year:               number;
+    label:              string;
+    question_paper_url: string | null;
+    answer_key_url:     string | null;
+    sort_order:         number;
+  }) => prisma.syllabusYearlyPaper.create({ data }),
+
+  updateYearlyPaper: (id: number, data: any) =>
+    prisma.syllabusYearlyPaper.update({ where: { id }, data }),
+
+  deleteYearlyPaper: (id: number) =>
+    prisma.syllabusYearlyPaper.delete({ where: { id } }),
 };

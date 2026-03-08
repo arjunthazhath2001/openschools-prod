@@ -23,6 +23,19 @@ async function getPublishedPosts(): Promise<BlogPost[]> {
   }
 }
 
+async function getLearnSlugs(): Promise<string[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/syllabi`, {
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return [];
+    const list: { container_slug: string }[] = await res.json();
+    return list.map((s) => s.container_slug);
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}/`,              priority: 1.0, changeFrequency: "weekly",  lastModified: new Date() },
@@ -41,7 +54,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/what-we-do`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
   ];
 
-  const posts = await getPublishedPosts();
+  const [posts, learnSlugs] = await Promise.all([getPublishedPosts(), getLearnSlugs()]);
+
   const blogEntries: MetadataRoute.Sitemap = posts.map((post) => ({
     url:             `${BASE}/blog/${post.slug}`,
     lastModified:    post.updatedAt ? new Date(post.updatedAt) : new Date(post.publishedAt),
@@ -49,5 +63,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority:        0.7,
   }));
 
-  return [...staticPages, ...blogEntries];
+  const learnEntries: MetadataRoute.Sitemap = learnSlugs.map((slug) => ({
+    url:             `${BASE}/learn/${slug}`,
+    changeFrequency: "weekly" as const,
+    priority:        0.85,
+    lastModified:    new Date(),
+  }));
+
+  return [...staticPages, ...learnEntries, ...blogEntries];
 }

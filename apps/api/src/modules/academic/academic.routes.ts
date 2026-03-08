@@ -76,4 +76,14 @@ router.post("/syllabus-config",            academicController.createSyllabusConf
 router.patch("/syllabus-config/:id",       academicController.updateSyllabusConfig);
 router.delete("/syllabus-config/:id",      academicController.deleteSyllabusConfig);
 
+// ─── SEO landing pages (public, no auth) ─────────────────────────────────────
+router.get("/seo/syllabi",                 academicController.getSeoSyllabusList);
+router.get("/seo/:slug",                   academicController.getSyllabusLandingBySlug);
+
+// ─── Yearly papers ───────────────────────────────────────────────────────────
+router.get("/syllabi/:id/yearly-papers",   academicController.getYearlyPapers);
+router.post("/syllabi/:id/yearly-papers",  academicController.createYearlyPaper);
+router.patch("/yearly-papers/:id",         academicController.updateYearlyPaper);
+router.delete("/yearly-papers/:id",        academicController.deleteYearlyPaper);
+
 export default router;

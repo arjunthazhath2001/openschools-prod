@@ -31,6 +31,11 @@ const NAV = [
     soon: false,
   },
   {
+    label: "SEO Pages",
+    href: "/arjun-adm/seo-pages",
+    soon: false,
+  },
+  {
     label: "Purchases",
     href: "/arjun-adm/purchases",
     soon: false,

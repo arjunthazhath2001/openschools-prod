@@ -375,4 +375,45 @@ export const academicController = {
     await academicService.deleteSyllabusConfig(id);
     res.json({ message: "Deleted" });
   },
+
+  // ─── SEO landing pages ───────────────────────────────────────────────────
+  async getSeoSyllabusList(_req: Request, res: Response) {
+    const data = await academicService.getSeoSyllabusList();
+    res.json(data);
+  },
+
+  async getSyllabusLandingBySlug(req: Request, res: Response) {
+    const slug = String(req.params.slug ?? "").trim();
+    if (!slug) { res.status(400).json({ message: "slug required" }); return; }
+    const data = await academicService.getSyllabusLandingBySlug(slug);
+    if (!data)  { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+
+  // ─── Yearly papers ───────────────────────────────────────────────────────
+  async getYearlyPapers(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    const data = await academicService.getYearlyPapers(id);
+    res.json(data);
+  },
+
+  async createYearlyPaper(req: Request, res: Response) {
+    try {
+      const id     = Number(req.params.id);
+      const result = await academicService.createYearlyPaper(id, req.body);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+
+  async updateYearlyPaper(req: Request, res: Response) {
+    const id     = Number(req.params.id);
+    const result = await academicService.updateYearlyPaper(id, req.body);
+    res.json(result);
+  },
+
+  async deleteYearlyPaper(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    await academicService.deleteYearlyPaper(id);
+    res.json({ message: "Deleted" });
+  },
 };
