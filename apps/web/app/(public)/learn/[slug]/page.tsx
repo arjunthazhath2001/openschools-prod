@@ -97,7 +97,7 @@ function DownloadButton({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-700 bg-gray-900 hover:bg-gray-800 text-sm font-medium text-gray-100 transition-colors"
+      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-gray-100 text-sm font-semibold text-gray-900 transition-colors"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -236,28 +236,46 @@ export default async function LearnPage({
           <section className="space-y-5">
             <h2 className="text-xl font-semibold text-white">Practice {qualifier} Important Questions</h2>
             <p className="text-sm text-gray-400">Filter by mark type to focus on the questions most likely to appear in your exam.</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {markItems.map((m) => (
                 <PracticeLink
                   key={m.id}
                   {...base}
                   markId={m.id}
-                  label={`Practice ${qualifier} ${m.value} mark questions`}
-                  className="rounded-xl border border-gray-800 bg-gray-900 hover:bg-gray-800 hover:border-blue-500/40 transition-all p-4 text-center group"
+                  label={`Practice ${qualifier} ${m.value} Mark Questions`}
+                  className="rounded-xl border border-gray-800 bg-gray-900 hover:bg-gray-800 hover:border-blue-500/40 transition-all p-5 text-left group flex flex-col gap-3"
                 >
-                  <p className="text-2xl font-bold text-blue-400 group-hover:text-blue-300">{m.value}</p>
-                  <p className="text-xs text-gray-500 mt-1">{m.value === 1 ? "1 mark" : `${m.value} marks`}</p>
-                  <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400 transition-colors">Practice →</p>
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-100 leading-snug">
+                      {qualifier} {m.value} Mark Questions
+                    </h3>
+                    <p className="text-xs text-gray-500 mt-1">
+                      {m.value === 1
+                        ? "Short answer — 1 mark each"
+                        : m.value <= 3
+                        ? `Short answer — ${m.value} marks each`
+                        : `Long answer — ${m.value} marks each`}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-blue-600 group-hover:bg-blue-500 transition-colors px-3 py-1.5 rounded-lg self-start">
+                    Practice {m.value} Mark Questions →
+                  </span>
                 </PracticeLink>
               ))}
               <PracticeLink
                 {...base}
                 label={`Practice all ${qualifier} questions`}
-                className="rounded-xl border border-blue-500/30 bg-blue-600/10 hover:bg-blue-600/20 transition-all p-4 text-center group"
+                className="rounded-xl border border-blue-500/30 bg-blue-600/10 hover:bg-blue-600/20 transition-all p-5 text-left group flex flex-col gap-3"
               >
-                <p className="text-2xl font-bold text-blue-400">All</p>
-                <p className="text-xs text-gray-500 mt-1">All marks</p>
-                <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400">Practice →</p>
+                <div>
+                  <h3 className="text-sm font-semibold text-gray-100 leading-snug">
+                    All {qualifier} Questions
+                  </h3>
+                  <p className="text-xs text-gray-500 mt-1">Practice all mark types together</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-white bg-blue-600 group-hover:bg-blue-500 transition-colors px-3 py-1.5 rounded-lg self-start">
+                  Practice All Questions →
+                </span>
               </PracticeLink>
             </div>
           </section>
