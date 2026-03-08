@@ -15,9 +15,24 @@ export const metadata: Metadata = {
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-type Grade = { slug: string; name: string };
+type Subject = { slug: string; name: string };
+type Grade   = { slug: string; name: string; subjects: Subject[] };
 
 /* ─── Data fetching ───────────────────────────────────────── */
+
+async function getSubjectsForGrade(gradeSlug: string): Promise<Subject[]> {
+  try {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+    const res = await fetch(
+      `${apiUrl}/academic/school/boards/cbse/grades/${gradeSlug}/subjects`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
 
 async function getCbseGrades(): Promise<Grade[]> {
   try {
@@ -26,7 +41,10 @@ async function getCbseGrades(): Promise<Grade[]> {
       next: { revalidate: 3600 },
     });
     if (!res.ok) return [];
-    return res.json();
+    const grades: Omit<Grade, "subjects">[] = await res.json();
+    return Promise.all(
+      grades.map(async (g) => ({ ...g, subjects: await getSubjectsForGrade(g.slug) }))
+    );
   } catch {
     return [];
   }
@@ -142,7 +160,7 @@ export default async function CbsePage() {
 
   return (
     <main style={{ background: "#000", minHeight: "100vh", color: "#fff" }}>
-      <style>{`.cbse-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25);transition:border-color 0.2s,background 0.2s}.cbse-grade-card:hover{border-color:rgba(96,165,250,0.5)!important;background:rgba(37,99,235,0.08)!important}`}</style>
+      <style>{`.cbse-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25)}.cbse-subject-pill:hover{background:rgba(37,99,235,0.15)!important;border-color:rgba(96,165,250,0.6)!important}`}</style>
 
       {/* ─── Hero ─────────────────────────────────────────── */}
       <section
@@ -667,21 +685,35 @@ export default async function CbsePage() {
           )}
 
           {grades.length > 0 ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: "1.1rem" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
               {grades.map((grade) => (
-                <Link
-                  key={grade.slug}
-                  href={`/school/cbse/${grade.slug}`}
-                  style={{ textDecoration: "none" }}
-                >
-                  <div className="cbse-grade-card" style={{ borderRadius: "0.75rem", padding: "1.6rem 1.4rem", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", cursor: "pointer" }}>
-                    <div>
-                      <p style={{ color: "rgba(147,197,253,0.5)", fontSize: "0.7rem", marginBottom: "0.3rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>CBSE</p>
-                      <p style={{ color: "#fff", fontWeight: 600, fontSize: "1rem" }}>{grade.name}</p>
-                    </div>
-                    <ArrowRight size={16} color="rgba(96,165,250,0.6)" />
+                <div key={grade.slug} className="cbse-grade-card" style={{ borderRadius: "0.75rem", padding: "1.5rem" }}>
+                  <p style={{ color: "rgba(147,197,253,0.5)", fontSize: "0.7rem", marginBottom: "0.4rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>CBSE</p>
+                  <p style={{ color: "#fff", fontWeight: 700, fontSize: "1rem", marginBottom: "1rem" }}>{grade.name}</p>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem" }}>
+                    {grade.subjects.map((subject) => (
+                      <Link
+                        key={subject.slug}
+                        href={`/school/cbse/${grade.slug}/${subject.slug}`}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: "0.35rem",
+                          padding: "0.45rem 1rem",
+                          borderRadius: "999px",
+                          border: "1px solid rgba(37,99,235,0.4)",
+                          color: "rgba(147,197,253,0.9)",
+                          fontSize: "0.85rem",
+                          fontWeight: 500,
+                          textDecoration: "none",
+                        }}
+                        className="cbse-subject-pill"
+                      >
+                        {subject.name} <ArrowRight size={12} />
+                      </Link>
+                    ))}
                   </div>
-                </Link>
+                </div>
               ))}
             </div>
           ) : (

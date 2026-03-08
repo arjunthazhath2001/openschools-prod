@@ -10,9 +10,24 @@ export const revalidate = 3600;
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-type Grade = { slug: string; name: string };
+type Subject = { slug: string; name: string };
+type Grade   = { slug: string; name: string; subjects: Subject[] };
 
 /* ─── Data fetching ───────────────────────────────────────── */
+
+async function getSubjects(boardSlug: string, gradeSlug: string): Promise<Subject[]> {
+  try {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+    const res = await fetch(
+      `${apiUrl}/academic/school/boards/${boardSlug}/grades/${gradeSlug}/subjects`,
+      { next: { revalidate: 3600 } }
+    );
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
 
 async function getBoardGrades(boardSlug: string): Promise<Grade[] | null> {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -21,7 +36,11 @@ async function getBoardGrades(boardSlug: string): Promise<Grade[] | null> {
     { next: { revalidate: 3600 } }
   );
   if (!res.ok) return null;
-  return res.json();
+  const grades: Omit<Grade, "subjects">[] = await res.json();
+  const withSubjects = await Promise.all(
+    grades.map(async (g) => ({ ...g, subjects: await getSubjects(boardSlug, g.slug) }))
+  );
+  return withSubjects;
 }
 
 /* ─── Metadata ────────────────────────────────────────────── */
@@ -55,7 +74,7 @@ export default async function BoardPage({
 
   return (
     <main style={{ background: "#000", minHeight: "100vh", color: "#fff" }}>
-      <style>{`.board-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25);transition:border-color 0.2s,background 0.2s}.board-grade-card:hover{border-color:rgba(96,165,250,0.5)!important;background:rgba(37,99,235,0.08)!important}`}</style>
+      <style>{`.board-grade-card{background:#000;border:1px solid rgba(37,99,235,0.25)}.subject-pill:hover{background:rgba(37,99,235,0.15)!important;border-color:rgba(96,165,250,0.6)!important}`}</style>
 
       {/* ─── Hero ───────────────────────────────────────────── */}
       <section
@@ -162,40 +181,44 @@ export default async function BoardPage({
             {grades.length} {grades.length === 1 ? "class" : "classes"} available under {boardName}
           </p>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: "1.25rem",
-            }}
-          >
+          <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
             {grades.map((grade) => (
-              <Link
+              <div
                 key={grade.slug}
-                href={`/school/${boardSlug}/${grade.slug}`}
-                style={{ textDecoration: "none" }}
+                className="board-grade-card"
+                style={{ borderRadius: "0.75rem", padding: "1.5rem" }}
               >
-                <div
-                  className="board-grade-card"
-                  style={{
-                    borderRadius: "0.75rem",
-                    padding: "1.75rem 1.5rem",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "1rem",
-                  }}
-                >
-                  <div>
-                    <p style={{ color: "rgba(147,197,253,0.6)", fontSize: "0.75rem", marginBottom: "0.35rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                      {boardName}
-                    </p>
-                    <p style={{ color: "#fff", fontWeight: 600, fontSize: "1.1rem" }}>{grade.name}</p>
-                  </div>
-                  <ArrowRight size={18} color="rgba(96,165,250,0.6)" />
+                <p style={{ color: "rgba(147,197,253,0.6)", fontSize: "0.72rem", marginBottom: "0.5rem", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  {boardName}
+                </p>
+                <p style={{ color: "#fff", fontWeight: 700, fontSize: "1.05rem", marginBottom: "1rem" }}>
+                  {grade.name}
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem" }}>
+                  {grade.subjects.map((subject) => (
+                    <Link
+                      key={subject.slug}
+                      href={`/school/${boardSlug}/${grade.slug}/${subject.slug}`}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "0.35rem",
+                        padding: "0.45rem 1rem",
+                        borderRadius: "999px",
+                        border: "1px solid rgba(37,99,235,0.4)",
+                        color: "rgba(147,197,253,0.9)",
+                        fontSize: "0.85rem",
+                        fontWeight: 500,
+                        textDecoration: "none",
+                        transition: "background 0.15s, border-color 0.15s",
+                      }}
+                      className="subject-pill"
+                    >
+                      {subject.name} <ArrowRight size={12} />
+                    </Link>
+                  ))}
                 </div>
-              </Link>
+              </div>
             ))}
           </div>
         </div>
