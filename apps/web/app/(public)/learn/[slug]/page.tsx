@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { marked } from "marked";
-import "github-markdown-css/github-markdown.css";
+import "github-markdown-css/github-markdown-dark.css";
 
 export const revalidate = 3600;
 
@@ -99,7 +99,7 @@ function DownloadButton({ href, label }: { href: string; label: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:bg-[var(--card-hover)] text-sm font-medium text-[var(--foreground)] transition-colors"
+      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-gray-700 bg-gray-900 hover:bg-gray-800 text-sm font-medium text-gray-100 transition-colors"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -162,7 +162,7 @@ export default async function LearnPage({
   } : null;
 
   return (
-    <div className="min-h-screen" style={{ background: "var(--background)" }}>
+    <div className="min-h-screen bg-gray-950 text-gray-100">
       {faqJsonLd && (
         <script
           type="application/ld+json"
@@ -176,14 +176,14 @@ export default async function LearnPage({
           {/* Left: text */}
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
-              {boardName   && <span className="px-2.5 py-0.5 rounded-full text-xs bg-blue-500/15 text-blue-400 border border-blue-500/20">{boardName}</span>}
-              {gradeName   && <span className="px-2.5 py-0.5 rounded-full text-xs bg-purple-500/15 text-purple-400 border border-purple-500/20">{gradeName}</span>}
-              {subjectName && <span className="px-2.5 py-0.5 rounded-full text-xs bg-green-500/15 text-green-400 border border-green-500/20">{subjectName}</span>}
+              {boardName   && <span className="px-2.5 py-0.5 rounded-full text-xs bg-blue-500/20 text-blue-400 border border-blue-500/30">{boardName}</span>}
+              {gradeName   && <span className="px-2.5 py-0.5 rounded-full text-xs bg-blue-600/20 text-blue-300 border border-blue-600/30">{gradeName}</span>}
+              {subjectName && <span className="px-2.5 py-0.5 rounded-full text-xs bg-blue-700/20 text-blue-200 border border-blue-700/30">{subjectName}</span>}
             </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-[var(--foreground)] leading-tight">
+            <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
               {data.title || `${qualifier} Questions`}
             </h1>
-            <p className="text-[var(--muted-foreground)] text-base leading-relaxed">
+            <p className="text-gray-400 text-base leading-relaxed">
               {data.meta_description || `Practice ${qualifier} questions, download study materials, and ace your exams with OpenSchools.`}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -193,7 +193,7 @@ export default async function LearnPage({
 
           {/* Right: image */}
           {data.hero_image_url ? (
-            <div className="rounded-2xl overflow-hidden border border-[var(--card-border)] aspect-video">
+            <div className="rounded-2xl overflow-hidden border border-gray-800 aspect-video">
               <img
                 src={data.hero_image_url}
                 alt={`${qualifier} study material`}
@@ -201,7 +201,7 @@ export default async function LearnPage({
               />
             </div>
           ) : (
-            <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] aspect-video flex items-center justify-center">
+            <div className="rounded-2xl border border-gray-800 bg-gray-900 aspect-video flex items-center justify-center">
               <span className="text-4xl opacity-20">📚</span>
             </div>
           )}
@@ -210,10 +210,10 @@ export default async function LearnPage({
         {/* ── NCERT Book Download ──────────────────────────────────────── */}
         {data.ncert_book_url && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               Download {qualifier} NCERT Book (PDF)
             </h2>
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-gray-400">
               Get the official NCERT textbook for {qualifier} — free to download.
             </p>
             <DownloadButton href={data.ncert_book_url} label={`Download ${qualifier} NCERT Book PDF`} />
@@ -223,19 +223,19 @@ export default async function LearnPage({
         {/* ── Previous Year Papers ─────────────────────────────────────── */}
         {data.syllabus_yearly_papers.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               {qualifier} Previous Year Question Papers
             </h2>
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-gray-400">
               Download past board exam question papers and answer keys for {qualifier}.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {data.syllabus_yearly_papers.map((paper) => (
                 <div
                   key={paper.id}
-                  className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-3"
+                  className="rounded-xl border border-gray-800 bg-gray-900 p-4 space-y-3"
                 >
-                  <h3 className="font-medium text-[var(--foreground)] text-sm">
+                  <h3 className="font-medium text-gray-100 text-sm">
                     {qualifier} {paper.label}
                   </h3>
                   <div className="flex flex-wrap gap-2">
@@ -261,10 +261,10 @@ export default async function LearnPage({
         {/* ── Practice by Mark Type ────────────────────────────────────── */}
         {marks.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               Practice {qualifier} Important Questions
             </h2>
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-gray-400">
               Filter by mark type to focus on the questions most likely to appear in your exam.
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -272,10 +272,10 @@ export default async function LearnPage({
                 <Link
                   key={mark}
                   href={`${practiceBase}&marks=${mark}`}
-                  className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:bg-[var(--card-hover)] hover:border-blue-500/40 transition-all p-4 text-center group"
+                  className="rounded-xl border border-gray-800 bg-gray-900 hover:bg-gray-800 hover:border-blue-500/40 transition-all p-4 text-center group"
                 >
                   <p className="text-2xl font-bold text-blue-400 group-hover:text-blue-300">{mark}</p>
-                  <p className="text-xs text-[var(--muted-foreground)] mt-1">
+                  <p className="text-xs text-gray-500 mt-1">
                     {mark === 1 ? "1 mark" : `${mark} marks`}
                   </p>
                   <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400 transition-colors">
@@ -288,7 +288,7 @@ export default async function LearnPage({
                 className="rounded-xl border border-blue-500/30 bg-blue-600/10 hover:bg-blue-600/20 transition-all p-4 text-center group"
               >
                 <p className="text-2xl font-bold text-blue-400">All</p>
-                <p className="text-xs text-[var(--muted-foreground)] mt-1">All marks</p>
+                <p className="text-xs text-gray-500 mt-1">All marks</p>
                 <p className="text-xs text-blue-500 mt-2 group-hover:text-blue-400">Practice →</p>
               </Link>
             </div>
@@ -298,23 +298,23 @@ export default async function LearnPage({
         {/* ── Syllabus (Units & Chapters) ──────────────────────────────── */}
         {data.units.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               {qualifier} Syllabus
             </h2>
-            <p className="text-sm text-[var(--muted-foreground)]">
+            <p className="text-sm text-gray-400">
               Full unit and chapter breakdown for the {qualifier} curriculum.
             </p>
             <div className="space-y-3">
               {data.units.map((unit) => (
-                <div key={unit.id} className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] overflow-hidden">
-                  <div className="px-4 py-3 border-b border-[var(--card-border)] bg-[var(--card-hover)]">
-                    <p className="text-sm font-semibold text-[var(--foreground)]">{unit.name}</p>
+                <div key={unit.id} className="rounded-xl border border-gray-800 bg-gray-900 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-gray-800 bg-gray-800/60">
+                    <p className="text-sm font-semibold text-gray-100">{unit.name}</p>
                   </div>
                   <div className="px-4 py-3 flex flex-wrap gap-2">
                     {unit.chapters.map((ch) => (
                       <span
                         key={ch.id}
-                        className="px-2.5 py-1 rounded-lg text-xs bg-[var(--card-hover)] text-[var(--muted-foreground)] border border-[var(--card-border)]"
+                        className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-400 border border-gray-700"
                       >
                         {ch.name}
                       </span>
@@ -329,7 +329,7 @@ export default async function LearnPage({
         {/* ── About / SEO content ──────────────────────────────────────── */}
         {contentHtml && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               About {qualifier}
             </h2>
             <div
@@ -342,25 +342,25 @@ export default async function LearnPage({
         {/* ── FAQ Section ──────────────────────────────────────────────── */}
         {faqs.length > 0 && (
           <section className="space-y-5">
-            <h2 className="text-xl font-semibold text-[var(--foreground)]">
+            <h2 className="text-xl font-semibold text-white">
               Frequently Asked Questions — {qualifier}
             </h2>
             <div className="space-y-3">
               {faqs.map((faq) => (
                 <details
                   key={faq.id}
-                  className="rounded-xl border border-[var(--card-border)] bg-[var(--card)] group"
+                  className="rounded-xl border border-gray-800 bg-gray-900 group"
                 >
                   <summary className="flex items-center justify-between px-5 py-4 cursor-pointer list-none select-none">
-                    <span className="text-sm font-medium text-[var(--foreground)] pr-4">{faq.question}</span>
+                    <span className="text-sm font-medium text-gray-100 pr-4">{faq.question}</span>
                     <svg
-                      className="w-4 h-4 flex-shrink-0 text-[var(--muted-foreground)] transition-transform group-open:rotate-180"
+                      className="w-4 h-4 flex-shrink-0 text-gray-500 transition-transform group-open:rotate-180"
                       viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                   </summary>
-                  <div className="px-5 pb-4 text-sm text-[var(--muted-foreground)] leading-relaxed">
+                  <div className="px-5 pb-4 text-sm text-gray-400 leading-relaxed">
                     {faq.answer}
                   </div>
                 </details>
@@ -371,10 +371,10 @@ export default async function LearnPage({
 
         {/* ── CTA footer ───────────────────────────────────────────────── */}
         <section className="rounded-2xl border border-blue-500/20 bg-blue-600/5 p-8 text-center space-y-4">
-          <h2 className="text-xl font-bold text-[var(--foreground)]">
+          <h2 className="text-xl font-bold text-white">
             Ready to practice {subjectName || "questions"}?
           </h2>
-          <p className="text-sm text-[var(--muted-foreground)]">
+          <p className="text-sm text-gray-400">
             Join thousands of students practising {qualifier} questions on OpenSchools.
           </p>
           <PracticeButton href={practiceBase} label={`Start Practising ${qualifier}`} />
