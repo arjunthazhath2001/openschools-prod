@@ -168,24 +168,45 @@ export default async function SchoolSubjectPage({
             ))}
           </div>
 
-          <Link
-            href="/sign-in"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "0.5rem",
-              padding: "0.8rem 1.75rem",
-              borderRadius: "0.5rem",
-              fontWeight: 700,
-              fontSize: "0.95rem",
-              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-              boxShadow: "0 0 24px rgba(37,99,235,0.45)",
-              color: "#fff",
-              textDecoration: "none",
-            }}
-          >
-            Start Practising <ArrowRight size={16} />
-          </Link>
+          <div style={{ display: "flex", gap: "0.75rem", justifyContent: "center", flexWrap: "wrap" }}>
+            <Link
+              href="/sign-in"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.5rem",
+                padding: "0.8rem 1.75rem",
+                borderRadius: "0.5rem",
+                fontWeight: 700,
+                fontSize: "0.95rem",
+                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                boxShadow: "0 0 24px rgba(37,99,235,0.45)",
+                color: "#fff",
+                textDecoration: "none",
+              }}
+            >
+              Start Practising <ArrowRight size={16} />
+            </Link>
+            {syllabus.container_slug && (
+              <Link
+                href={`/learn/${syllabus.container_slug}`}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "0.5rem",
+                  padding: "0.8rem 1.75rem",
+                  borderRadius: "0.5rem",
+                  fontWeight: 600,
+                  fontSize: "0.95rem",
+                  border: "1px solid rgba(96,165,250,0.4)",
+                  color: "rgba(147,197,253,0.9)",
+                  textDecoration: "none",
+                }}
+              >
+                Study Guide & Important Questions <ArrowRight size={16} />
+              </Link>
+            )}
+          </div>
         </div>
       </section>
 

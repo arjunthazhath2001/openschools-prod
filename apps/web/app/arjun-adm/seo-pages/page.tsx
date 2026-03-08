@@ -18,9 +18,9 @@ interface SyllabusSummary {
   ncert_book_url:   string | null;
   hero_image_url:   string | null;
   content:          string;
-  board?:           { name: string } | null;
-  grade?:           { name: string } | null;
-  subject?:         { name: string } | null;
+  board?:           { name: string; slug: string } | null;
+  grade?:           { name: string; slug: string } | null;
+  subject?:         { name: string; slug: string } | null;
   institution?:     { name: string } | null;
   syllabus_yearly_papers: { id: number }[];
 }
@@ -336,12 +336,18 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
       body: JSON.stringify(body),
     });
     if (r.ok) {
-      // Bust the ISR cache so the landing page reflects changes immediately
+      // Bust ISR caches: landing page + school navigation pages
+      const paths = [`/learn/${syllabus.container_slug}`];
+      if (syllabus.board?.slug && syllabus.grade?.slug && syllabus.subject?.slug) {
+        const sp = `/school/${syllabus.board.slug}/${syllabus.grade.slug}/${syllabus.subject.slug}`;
+        const gp = `/school/${syllabus.board.slug}/${syllabus.grade.slug}`;
+        paths.push(sp, gp);
+      }
       await fetch("/api/revalidate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path: `/learn/${syllabus.container_slug}` }),
-      }).catch(() => {}); // non-blocking — don't fail save if revalidation fails
+        body: JSON.stringify({ paths }),
+      }).catch(() => {});
       onSaved(body);
       onClose();
     }
