@@ -433,13 +433,14 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
           }}
         >
-          {/* Mobile/tablet: logo absolutely centered */}
+          {/* Mobile/tablet only: logo absolutely centered, no overlap with left/right groups */}
           <Link href="/" className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
             <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
             <span className="text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
           </Link>
 
           <div className="flex items-center gap-3">
+            {/* Hamburger — mobile/tablet only */}
             <button
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-xl glass transition-smooth cursor-pointer"
@@ -447,13 +448,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               <Menu size={18} />
             </button>
 
-            {/* Desktop: logo in left group */}
-            <Link href="/" className="hidden lg:flex items-center gap-1.5">
-              <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
-              <span className="text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
-            </Link>
-
-            {/* Online count pill */}
+            {/* Online count pill — desktop only (sidebar already shows branding on desktop) */}
             <div
               className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
               style={
@@ -468,19 +463,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Online count pill — mobile/tablet only (desktop shows in left group) */}
-            <div
-              className="lg:hidden flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
-              style={
-                theme === "dark"
-                  ? { background: "rgba(37,99,235,0.12)", border: "1px solid rgba(59,130,246,0.3)", color: "#60a5fa" }
-                  : { background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.25)", color: "#2563eb" }
-              }
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              {onlineCount} online
-            </div>
-
             {/* Search by question ID */}
             <div className="hidden sm:flex items-center gap-1">
               <div className="relative flex items-center">
