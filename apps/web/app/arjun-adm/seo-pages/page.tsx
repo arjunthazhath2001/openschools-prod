@@ -188,11 +188,13 @@ interface Faq {
 }
 
 function FaqsPanel({ syllabusId }: { syllabusId: number }) {
-  const [faqs,    setFaqs]    = useState<Faq[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [adding,  setAdding]  = useState(false);
-  const [form,    setForm]    = useState({ question: "", answer: "", sort_order: "0" });
-  const [saving,  setSaving]  = useState(false);
+  const [faqs,      setFaqs]      = useState<Faq[]>([]);
+  const [loading,   setLoading]   = useState(true);
+  const [adding,    setAdding]    = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editForm,  setEditForm]  = useState({ question: "", answer: "", sort_order: "0" });
+  const [form,      setForm]      = useState({ question: "", answer: "", sort_order: "0" });
+  const [saving,    setSaving]    = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -218,6 +220,31 @@ function FaqsPanel({ syllabusId }: { syllabusId: number }) {
     if (r.ok) {
       setForm({ question: "", answer: "", sort_order: "0" });
       setAdding(false);
+      await load();
+    }
+    setSaving(false);
+  };
+
+  const startEdit = (faq: Faq) => {
+    setEditingId(faq.id);
+    setEditForm({ question: faq.question, answer: faq.answer, sort_order: String(faq.sort_order) });
+    setAdding(false);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editForm.question.trim() || !editForm.answer.trim() || editingId === null) return;
+    setSaving(true);
+    const r = await fetch(`${API}/academic/faqs/${editingId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question:   editForm.question.trim(),
+        answer:     editForm.answer.trim(),
+        sort_order: Number(editForm.sort_order),
+      }),
+    });
+    if (r.ok) {
+      setEditingId(null);
       await load();
     }
     setSaving(false);
@@ -251,21 +278,50 @@ function FaqsPanel({ syllabusId }: { syllabusId: number }) {
       )}
 
       {faqs.map((faq) => (
-        <div key={faq.id} className="bg-gray-900 rounded-lg p-3 text-xs space-y-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="font-medium text-gray-200 leading-snug">{faq.question}</p>
-            <div className="flex gap-1.5 flex-shrink-0">
-              <button
-                onClick={() => handleToggle(faq)}
-                className={`${btnCls} ${faq.is_active ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-800 text-gray-500 hover:bg-gray-700"}`}
-              >
-                {faq.is_active ? "Active" : "Hidden"}
-              </button>
-              <button onClick={() => handleDelete(faq.id)} className={`${btnCls} bg-red-900/40 text-red-400 hover:bg-red-900/70`}>Delete</button>
+        <div key={faq.id} className="bg-gray-900 rounded-lg p-3 space-y-2">
+          {editingId === faq.id ? (
+            <div className="space-y-2">
+              <div>
+                <label className={labelCls}>Question *</label>
+                <input className={inputCls} value={editForm.question}
+                  onChange={(e) => setEditForm((p) => ({ ...p, question: e.target.value }))} />
+              </div>
+              <div>
+                <label className={labelCls}>Answer *</label>
+                <textarea className={inputCls} rows={3} value={editForm.answer}
+                  onChange={(e) => setEditForm((p) => ({ ...p, answer: e.target.value }))} />
+              </div>
+              <div className="w-24">
+                <label className={labelCls}>Sort order</label>
+                <input className={inputCls} type="number" value={editForm.sort_order}
+                  onChange={(e) => setEditForm((p) => ({ ...p, sort_order: e.target.value }))} />
+              </div>
+              <div className="flex gap-2 pt-1">
+                <button onClick={handleSaveEdit} disabled={saving} className={`${btnCls} bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50`}>
+                  {saving ? "Saving…" : "Save"}
+                </button>
+                <button onClick={() => setEditingId(null)} className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600`}>Cancel</button>
+              </div>
             </div>
-          </div>
-          <p className="text-gray-500 leading-relaxed">{faq.answer}</p>
-          <p className="text-gray-700">Sort: {faq.sort_order}</p>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-medium text-gray-200 leading-snug">{faq.question}</p>
+                <div className="flex gap-1.5 flex-shrink-0">
+                  <button onClick={() => startEdit(faq)} className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600`}>Edit</button>
+                  <button
+                    onClick={() => handleToggle(faq)}
+                    className={`${btnCls} ${faq.is_active ? "bg-gray-700 text-gray-300 hover:bg-gray-600" : "bg-gray-800 text-gray-500 hover:bg-gray-700"}`}
+                  >
+                    {faq.is_active ? "Active" : "Hidden"}
+                  </button>
+                  <button onClick={() => handleDelete(faq.id)} className={`${btnCls} bg-red-900/40 text-red-400 hover:bg-red-900/70`}>Delete</button>
+                </div>
+              </div>
+              <p className="text-sm text-gray-400 leading-relaxed">{faq.answer}</p>
+              <p className="text-xs text-gray-700">Sort: {faq.sort_order}</p>
+            </>
+          )}
         </div>
       ))}
 
@@ -294,7 +350,7 @@ function FaqsPanel({ syllabusId }: { syllabusId: number }) {
           </div>
         </div>
       ) : (
-        <button onClick={() => setAdding(true)} className={`${btnCls} bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white`}>
+        <button onClick={() => { setAdding(true); setEditingId(null); }} className={`${btnCls} bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white`}>
           + Add FAQ
         </button>
       )}
