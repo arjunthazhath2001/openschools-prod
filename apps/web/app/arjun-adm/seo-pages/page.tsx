@@ -336,6 +336,12 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
       body: JSON.stringify(body),
     });
     if (r.ok) {
+      // Bust the ISR cache so the landing page reflects changes immediately
+      await fetch("/api/revalidate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: `/learn/${syllabus.container_slug}` }),
+      }).catch(() => {}); // non-blocking — don't fail save if revalidation fails
       onSaved(body);
       onClose();
     }
