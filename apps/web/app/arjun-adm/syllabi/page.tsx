@@ -645,8 +645,10 @@ export default function SyllabiPage() {
 
       const res = await fetch(`${API}/academic/syllabi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
-      const created = await res.json();
-      setSyllabi((p) => [...p, created]);
+      await res.json();
+      const qs = filterInstId ? `?institution_id=${filterInstId}` : "";
+      const refreshed = await fetch(`${API}/academic/syllabi${qs}`).then((r) => r.json());
+      setSyllabi(refreshed);
       setShowAddForm(false);
       resetForm();
     } catch (e: any) { setError(e.message ?? "Failed to create syllabus"); }
@@ -825,7 +827,7 @@ export default function SyllabiPage() {
     ? syllabi.filter((s) => {
         const q = searchQuery.toLowerCase();
         return (
-          s.subject.name.toLowerCase().includes(q) ||
+          (s.subject?.name ?? "").toLowerCase().includes(q) ||
           s.container_slug.toLowerCase().includes(q) ||
           s.title.toLowerCase().includes(q)
         );
