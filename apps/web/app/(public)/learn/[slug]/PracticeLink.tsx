@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
 // Must stay in sync with FilterSideBar.tsx FILTER_VERSION constant
@@ -22,8 +21,6 @@ interface Props {
 export default function PracticeLink({
   label, syllabusId, syllabusTitle, unitId, chapterId, markId = null, className, children,
 }: Props) {
-  const router = useRouter();
-
   const handleClick = () => {
     try {
       localStorage.setItem(FILTERS_KEY, JSON.stringify({
@@ -40,7 +37,7 @@ export default function PracticeLink({
       // Write matching version so FilterSidebar's version check doesn't wipe our filters
       localStorage.setItem(VERSION_KEY, FILTER_VERSION);
     } catch { /* ignore storage errors (e.g. private browsing) */ }
-    router.push("/practice");
+    window.open("/practice", "_blank");
   };
 
   return (
