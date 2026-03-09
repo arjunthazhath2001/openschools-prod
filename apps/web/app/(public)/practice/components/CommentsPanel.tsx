@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { MessageCircle, CornerDownRight, ChevronDown, ChevronUp, Send, ImagePlus, X, Search, Trash2, ThumbsUp } from "lucide-react";
+import { CornerDownRight, ChevronDown, ChevronUp, Send, ImagePlus, X, Search, Trash2, ThumbsUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser } from "@clerk/nextjs";
 
@@ -200,7 +200,7 @@ function CommentForm({
         {/* Textarea — no border of its own */}
         <textarea
           value={text} onChange={(e) => setText(e.target.value)}
-          placeholder={placeholder} rows={4} maxLength={2000}
+          placeholder={placeholder} rows={6} maxLength={2000}
           className="w-full px-3 pt-2.5 pb-1 text-xs bg-transparent text-[var(--foreground)] placeholder-[var(--muted)] outline-none resize-none"
         />
 
@@ -447,12 +447,7 @@ export default function CommentsPanel({ questionId, username, onAuthRequired }: 
         )}
       </AnimatePresence>
 
-      <div className="glass rounded-2xl p-4 space-y-3">
-        <p className="text-[10px] uppercase tracking-[0.15em] text-[var(--muted)] font-semibold flex items-center gap-1.5">
-          <MessageCircle size={11} />
-          Discussion {count > 0 && `(${count})`}
-        </p>
-
+      <div className="space-y-3">
         <CommentForm questionId={questionId} username={username} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
 
         {loading ? (
