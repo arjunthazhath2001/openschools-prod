@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { questionGeneratorService } from "./question-generator.service.js";
+import { cacheDelPattern } from "../../config/redis.js";
 
 const generateSchema = z.object({
   syllabus_id:         z.number().int().positive(),
@@ -42,6 +43,7 @@ export const questionGeneratorController = {
     try {
       const { id } = questionIdSchema.parse(req.params);
       const result = await questionGeneratorService.approveQuestion(id);
+      await cacheDelPattern("q:*");
       res.json(result);
     } catch (err: any) {
       res.status(500).json({ message: err?.message ?? "Failed" });
@@ -52,6 +54,7 @@ export const questionGeneratorController = {
     try {
       const { id } = questionIdSchema.parse(req.params);
       const result = await questionGeneratorService.rejectQuestion(id);
+      await cacheDelPattern("q:*");
       res.json(result);
     } catch (err: any) {
       res.status(500).json({ message: err?.message ?? "Failed" });
