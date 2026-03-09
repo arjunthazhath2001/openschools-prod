@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import katex from "katex";
 import { X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TogglePill from "./TogglePill";
 import "github-markdown-css/github-markdown.css";
+import "katex/dist/katex.min.css";
 
 export type Question = {
   id: number;
@@ -36,21 +38,58 @@ type Props = {
   nav:            React.ReactNode;
 };
 
+// Extract $$...$$ and $...$ math before marked runs (so marked can't mangle LaTeX syntax),
+// replace with safe placeholder tokens, then restore KaTeX-rendered HTML after DOMPurify.
+function extractMath(content: string): { text: string; blocks: string[] } {
+  const blocks: string[] = [];
+  let text = content;
+
+  // Display math $$...$$ (must come before inline $...$)
+  text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, math) => {
+    const idx = blocks.length;
+    try {
+      blocks.push(katex.renderToString(math.trim(), { displayMode: true, throwOnError: false }));
+    } catch {
+      blocks.push(`<span>$$${math}$$</span>`);
+    }
+    return `KATEX_${idx}_END`;
+  });
+
+  // Inline math $...$
+  text = text.replace(/\$([^\$\n]+?)\$/g, (_, math) => {
+    const idx = blocks.length;
+    try {
+      blocks.push(katex.renderToString(math.trim(), { displayMode: false, throwOnError: false }));
+    } catch {
+      blocks.push(`<span>$${math}$</span>`);
+    }
+    return `KATEX_${idx}_END`;
+  });
+
+  return { text, blocks };
+}
+
+function restoreMath(html: string, blocks: string[]): string {
+  return html.replace(/KATEX_(\d+)_END/g, (_, i) => blocks[parseInt(i, 10)] ?? "");
+}
+
 function MarkdownBody({ content }: { content: string }) {
-  // Always produce the same raw HTML on server and client initial render
-  // to avoid hydration mismatches (React error #418).
-  // DOMPurify (browser-only) + table wrapping runs after mount via useEffect.
-  const raw = useMemo(() => marked(content, { async: false }) as string, [content]);
-  const [html, setHtml] = useState(raw);
+  // Extract math before marked so LaTeX syntax is never mangled by the Markdown parser.
+  const { text: mathSafe, blocks } = useMemo(() => extractMath(content), [content]);
+  const rawHtml = useMemo(() => marked(mathSafe, { async: false }) as string, [mathSafe]);
+
+  // Initial render matches SSR (tokens still in HTML); DOMPurify + math restore happens after mount.
+  const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
 
   useEffect(() => {
-    const clean = DOMPurify.sanitize(raw);
-    setHtml(
-      clean
-        .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
-        .replace(/<\/table>/g, "</table></div>")
-    );
-  }, [raw]);
+    // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
+    // so DOMPurify never strips KaTeX's generated HTML.
+    let clean = DOMPurify.sanitize(rawHtml);
+    clean = clean
+      .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
+      .replace(/<\/table>/g, "</table></div>");
+    setHtml(restoreMath(clean, blocks));
+  }, [rawHtml, blocks]);
 
   return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
