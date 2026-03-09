@@ -279,7 +279,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       setUnits(u); setTypes(t); setAllowedMarks(m);
       onFreeUnitResolved?.(u[0]?.id ?? null);
       // Auto-select first unit if this load was triggered by the default auto-selection.
-      if (autoSelectRef.current.pendingUnit && (u as Option[]).length > 0) {
+      // Guard: autoSyllabusId must match the syllabusId this effect closed over — prevents
+      // a stale response for the old syllabus (e.g. English auto-cascade) from hijacking the
+      // cascade when the user has already switched to a different subject (e.g. Mathematics).
+      if (
+        autoSelectRef.current.pendingUnit &&
+        autoSelectRef.current.autoSyllabusId === syllabusId &&
+        (u as Option[]).length > 0
+      ) {
         autoSelectRef.current.pendingUnit    = false;
         autoSelectRef.current.pendingChapter = true;
         const firstUnit = (u as Option[])[0]!;
@@ -465,7 +472,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     const found = candidates[0] ?? null;
     setSyllabusId(found?.id ?? null);
     setHasExamTracks(found?.has_exam_tracks ?? false);
-    if (found) autoSelectRef.current.pendingUnit = true;
+    setInternalUnitId(null); // Immediately abort any in-progress chapter cascade for the old syllabus
+    if (found) {
+      autoSelectRef.current.pendingUnit       = true;
+      autoSelectRef.current.pendingChapter    = false; // Reset — new cascade starting
+      autoSelectRef.current.autoSyllabusId    = found.id;
+      autoSelectRef.current.autoSyllabusTitle = found.title;
+      autoSelectRef.current.autoUnitId        = null;
+    }
     onChange({
       syllabusId:    found?.id    ?? null,
       syllabusTitle: found?.title ?? null,
