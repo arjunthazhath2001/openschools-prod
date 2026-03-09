@@ -434,9 +434,8 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           }}
         >
           {/* Mobile/tablet only: logo absolutely centered, no overlap with left/right groups */}
-          <Link href="/" className="lg:hidden absolute left-1/2 -translate-x-1/2 flex items-center gap-1.5">
+          <Link href="/" className="lg:hidden absolute left-1/2 -translate-x-1/2">
             <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
-            <span className="text-sm font-bold text-[var(--foreground)]">OpenSchools</span>
           </Link>
 
           <div className="flex items-center gap-3">
