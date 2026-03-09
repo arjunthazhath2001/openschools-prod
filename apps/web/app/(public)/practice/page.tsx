@@ -433,11 +433,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             paddingTop: "max(0.75rem, env(safe-area-inset-top, 0.75rem))",
           }}
         >
-          {/* Mobile/tablet only: logo absolutely centered, no overlap with left/right groups */}
-          <Link href="/" className="lg:hidden absolute left-1/2 -translate-x-1/2">
-            <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
-          </Link>
-
           <div className="flex items-center gap-3">
             {/* Hamburger — mobile/tablet only */}
             <button
@@ -446,6 +441,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             >
               <Menu size={18} />
             </button>
+
+            {/* Logo — mobile/tablet only, sits inline next to hamburger (no overlap) */}
+            <Link href="/" className="lg:hidden">
+              <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
+            </Link>
 
             {/* Online count pill — desktop only (sidebar already shows branding on desktop) */}
             <div
