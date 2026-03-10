@@ -216,9 +216,14 @@ async function _doGenerate(params: GenerateParams) {
       const sm = new Supermemory({ apiKey: supermemoryKey });
       const baseOpts = { containerTag: syllabus.container_slug, searchMode: "hybrid" };
 
-      const subtopicNames = subtopics.map((s) => s.name).join(" ");
-      const typeNames     = questionTypes?.map((t) => t.name).join(" ") ?? "";
-      const markValues    = marks.map((m) => `${m.value} marks`).join(" ");
+      // When an exam track is selected, append the track keyword to every query so
+      // Supermemory's semantic search surfaces the right PYQ set (basic/standard)
+      // while still returning shared textbook content (same for both tracks).
+      const trackKeyword = params.exam_track ? ` ${params.exam_track.toLowerCase()}` : "";
+
+      const subtopicNames = subtopics.map((s: any) => s.name).join(" ");
+      const typeNames     = questionTypes?.map((t: any) => t.name).join(" ") ?? "";
+      const markValues    = marks.map((m: any) => `${m.value} marks`).join(" ");
 
       // Fire one query per subtopic + one per mark value — all in parallel.
       // Supermemory queries cost zero tokens so there is no reason to batch/limit.
@@ -226,17 +231,17 @@ async function _doGenerate(params: GenerateParams) {
       //   kind of PYQ / textbook example relevant to that specific subtopic.
       // Each mark query: all subtopics + all types → surfaces examples of exactly
       //   that mark allocation across the chapter.
-      const subtopicQueries = subtopics.map((s) =>
+      const subtopicQueries = subtopics.map((s: any) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${s.name} ${typeNames} ${markValues}`,
+          q:     `${chapter.name} ${s.name} ${typeNames} ${markValues}${trackKeyword}`,
           limit: 6,
         })
       );
-      const markQueries = marks.map((m) =>
+      const markQueries = marks.map((m: any) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames} ${m.value} marks ${typeNames}`,
+          q:     `${chapter.name} ${subtopicNames} ${m.value} marks ${typeNames}${trackKeyword}`,
           limit: 6,
         })
       );
