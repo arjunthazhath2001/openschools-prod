@@ -636,6 +636,8 @@ export default function SyllabiPage() {
       setQTypes([]); setTypesLoaded(false); setShowAddType(false);
       return;
     }
+    // Reset types state whenever a (different) syllabus is selected
+    setQTypes([]); setTypesLoaded(false); setShowAddType(false);
     setLoadingUnits(true);
     fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
