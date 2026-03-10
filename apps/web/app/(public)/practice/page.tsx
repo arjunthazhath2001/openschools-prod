@@ -710,7 +710,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                   <X size={14} />
                 </button>
               </div>
-              <div className="overflow-y-auto" style={{ maxHeight: "calc(72vh - 48px)" }}>
+              <div className="overflow-y-auto px-4 py-4" style={{ maxHeight: "calc(72vh - 48px)" }}>
                 <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
               </div>
             </motion.div>
