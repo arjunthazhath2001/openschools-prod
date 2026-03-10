@@ -58,6 +58,12 @@ enum JobStatus {
   FAILED
 }
 
+enum ExamProbability {
+  LOW
+  MEDIUM
+  HIGH
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // LOOKUP — DIFFICULTY LEVELS
 // ─────────────────────────────────────────────────────────────────────────────
@@ -525,6 +531,7 @@ model Question {
   quiz_expected_answer String         @db.Text
   evaluation_type      EvaluationType
   exam_track           ExamTrack?
+  exam_probability     ExamProbability?
   is_approved          Boolean        @default(false)
   is_active            Boolean        @default(true)
 

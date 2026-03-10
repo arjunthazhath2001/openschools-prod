@@ -28,6 +28,7 @@ interface GeneratedQuestion {
   question_type_name:   string | null;
   question_diagram_svg: string | null;
   answer_diagram_svg:   string | null;
+  exam_probability:     "LOW" | "MEDIUM" | "HIGH" | null;
 }
 
 // ─── Prompt builder ───────────────────────────────────────────────────────────
@@ -45,18 +46,19 @@ interface PromptBlocks {
 }
 
 function buildSystemPrompt(args: {
-  syllabusTitle:  string;
-  chapterName:    string;
-  subtopics:      { id: number; name: string }[];
-  marks:          { id: number; value: number }[];
-  types:          { id: number; name: string }[] | null;
-  difficultyLevel: string;
-  modeName:        string;
-  count:           number;
-  kvBlock:         string;
-  guidelines:      string;
-  context:         string;
-  templates:       string;
+  syllabusTitle:       string;
+  chapterName:         string;
+  subtopics:           { id: number; name: string }[];
+  marks:               { id: number; value: number }[];
+  types:               { id: number; name: string }[] | null;
+  difficultyLevel:     string;
+  modeName:            string;
+  count:               number;
+  kvBlock:             string;
+  guidelines:          string;
+  context:             string;
+  templates:           string;
+  showExamProbability: boolean;
 }): PromptBlocks {
   // ── Static block (cached per syllabus session) ────────────────────────────
   const staticBlock = `You are an expert question generator for academic content.
@@ -90,7 +92,8 @@ Each object must have exactly these fields:
 - "mark_value": the mark value (number) this question is designed for (must be one of the mark values listed in the dynamic block)
 - "question_type_name": the question type name (must exactly match one of the type names listed in QUESTION TYPES in the dynamic block; null only if QUESTION TYPES is unconstrained)
 - "question_diagram_svg": an SVG string if the question itself contains or references a diagram (e.g., "Based on the diagram below…"). Set to null if not needed.
-- "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.
+- "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.${args.showExamProbability ? `
+- "exam_probability": based on historical board/competitive exam patterns for this syllabus, how likely is this specific question's topic and format to appear in the actual exam — must be exactly "LOW", "MEDIUM", or "HIGH". Use PYQ frequency, official weightage, and recurring question patterns from the reference material to judge this.` : ""}
 
 SVG DIAGRAM RULES (apply whenever generating an SVG field):
 1. Use viewBox="0 0 480 320" — do NOT set fixed width/height attributes (use width="100%" instead).
@@ -143,7 +146,11 @@ async function _doGenerate(params: GenerateParams) {
       await Promise.all([
         prisma.syllabus.findUnique({
           where: { id: params.syllabus_id },
-          select: { id: true, container_slug: true, title: true, supermemory_api_key: true },
+          select: {
+            id: true, container_slug: true, title: true, supermemory_api_key: true,
+            competitive_exam_id: true,
+            grade: { select: { name: true } },
+          },
         }),
         prisma.chapter.findUnique({
           where: { id: params.chapter_id },
@@ -275,6 +282,12 @@ async function _doGenerate(params: GenerateParams) {
     const guidelines = syllabusPrompt?.prompt_rules
       ?? "Follow standard academic question-writing guidelines.";
 
+    const gradeName = syllabus.grade?.name ?? "";
+    const showExamProbability =
+      gradeName === "Class 10" ||
+      gradeName === "Class 12" ||
+      syllabus.competitive_exam_id !== null;
+
     const { staticBlock, dynamicBlock } = buildSystemPrompt({
       syllabusTitle:  syllabus.title,
       chapterName:    chapter.name,
@@ -288,6 +301,7 @@ async function _doGenerate(params: GenerateParams) {
       guidelines,
       context,
       templates,
+      showExamProbability,
     });
 
     // ── 4. Call Claude (with prompt caching on the static syllabus block) ───
@@ -385,6 +399,9 @@ async function _doGenerate(params: GenerateParams) {
             quiz_expected_answer: q.quiz_expected_answer ?? q.answer_text ?? "",
             evaluation_type:      q.evaluation_type === "NUMERIC" ? "NUMERIC" : "TEXT",
             exam_track:           params.exam_track ?? null,
+            exam_probability:     showExamProbability && (q.exam_probability === "LOW" || q.exam_probability === "MEDIUM" || q.exam_probability === "HIGH")
+                                    ? q.exam_probability
+                                    : null,
             question_image_url:   q.question_diagram_svg ?? null,
             answer_image_url:     q.answer_diagram_svg ?? null,
             is_approved:          false,

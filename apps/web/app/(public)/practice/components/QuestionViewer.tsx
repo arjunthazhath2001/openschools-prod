@@ -22,6 +22,7 @@ export type Question = {
   mark:             { value: number } | null;
   difficulty_level: { level: string } | null;
   question_type:    { name: string } | null;
+  exam_probability: "LOW" | "MEDIUM" | "HIGH" | null;
 };
 
 type Props = {
@@ -123,6 +124,24 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
               style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.difficulty_level.level}
+            </span>
+          )}
+          {question.exam_probability === "HIGH" && (
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+              style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.35)", color: "#10b981" }}>
+              High Probability
+            </span>
+          )}
+          {question.exam_probability === "MEDIUM" && (
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+              style={{ background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.35)", color: "#f59e0b" }}>
+              Medium Probability
+            </span>
+          )}
+          {question.exam_probability === "LOW" && (
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
+              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
+              Low Probability
             </span>
           )}
         </div>
