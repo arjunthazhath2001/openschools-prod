@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
-import { X, Tv2 } from "lucide-react";
+import { X } from "lucide-react";
+
+const YT_LOGO = "https://res.cloudinary.com/dnque9ctb/image/upload/v1773171467/YouTube_full-color_icon__2017.svg_daffmc.webp";
 import { motion, AnimatePresence } from "framer-motion";
 import TogglePill from "./TogglePill";
 import "github-markdown-css/github-markdown.css";
@@ -140,10 +142,10 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
           <button
             onClick={onVideoClick}
             className="flex md:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition-smooth"
-            style={{ background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.35)", color: "#818cf8" }}
+            style={{ background: "rgba(255,0,0,0.08)", border: "1px solid rgba(255,0,0,0.25)" }}
           >
-            <Tv2 size={13} />
-            <span className="text-[11px] font-semibold">Watch</span>
+            <img src={YT_LOGO} alt="YouTube" className="w-4 h-4 object-contain shrink-0" />
+            <span className="text-[11px] font-semibold" style={{ color: "#ff0000" }}>Watch</span>
           </button>
         )}
       </div>

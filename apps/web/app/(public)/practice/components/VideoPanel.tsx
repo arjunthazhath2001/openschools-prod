@@ -1,6 +1,8 @@
 "use client";
 
-import { Play, Tv2 } from "lucide-react";
+import { Play } from "lucide-react";
+
+const YT_LOGO = "https://res.cloudinary.com/dnque9ctb/image/upload/v1773171467/YouTube_full-color_icon__2017.svg_daffmc.webp";
 
 const LANGS = [
   { label: "Tamil",     native: "தமிழ்",   color: "#f97316" },
@@ -23,12 +25,7 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
           borderBottom: "1px solid rgba(99,102,241,0.2)",
         }}
       >
-        <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-          style={{ background: "rgba(99,102,241,0.25)", border: "1px solid rgba(99,102,241,0.4)" }}
-        >
-          <Tv2 size={13} className="text-indigo-400" />
-        </div>
+        <img src={YT_LOGO} alt="YouTube" className="w-7 h-7 object-contain shrink-0" />
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-[var(--foreground)]">Watch Explanations</p>
           <p className="text-[10px] text-indigo-400 font-medium">Question #{questionNumber}</p>
