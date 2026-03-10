@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 
 // Fires before paint on client, falls back to useEffect on server (SSR no-op).
 const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search, PlayCircle } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -582,6 +582,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                       totalCount={questions.length}
                       view={view}
                       onToggle={() => setView((v) => v === "question" ? "answer" : "question")}
+                      onVideoClick={() => setMobileShowVideos(true)}
                       onPrev={handlePrev}
                       onNext={handleNext}
                       hasPrev={index > 0}
@@ -649,11 +650,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <MessageCircle size={16} />
           </button>
-          <button onClick={() => setMobileShowVideos(true)}
-            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
-            style={{ background: "rgba(99,102,241,0.15)", color: "#818cf8", border: "1px solid rgba(99,102,241,0.35)" }}>
-            <PlayCircle size={16} />
-          </button>
           <button onClick={() => setView("question")}
             className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
             style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}>
@@ -693,7 +689,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         {mobileShowComments && current && (
           <motion.div
             key="mobile-comments"
-            className="fixed inset-0 z-50 flex flex-col justify-end md:hidden"
+            className="fixed inset-0 z-[70] flex flex-col justify-end md:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -727,7 +723,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         {mobileShowVideos && current && (
           <motion.div
             key="mobile-videos"
-            className="fixed inset-0 z-50 flex flex-col justify-end md:hidden"
+            className="fixed inset-0 z-[70] flex flex-col justify-end md:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

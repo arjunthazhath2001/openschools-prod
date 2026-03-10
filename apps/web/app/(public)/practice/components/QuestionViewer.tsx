@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
-import { X } from "lucide-react";
+import { X, Tv2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import TogglePill from "./TogglePill";
 import "github-markdown-css/github-markdown.css";
@@ -31,6 +31,7 @@ type Props = {
   isSeen:         boolean;
   view:           "question" | "answer";
   onToggle:       () => void;
+  onVideoClick?:  () => void;
   onPrev:         () => void;
   onNext:         () => void;
   hasPrev:        boolean;
@@ -95,7 +96,7 @@ function MarkdownBody({ content }: { content: string }) {
   return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
-export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
+export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
   const content = view === "question" ? question.question_text : question.answer_text;
 
   return (
@@ -133,8 +134,18 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
           <TogglePill active={view} onChange={(tab) => tab !== view && onToggle()} />
         </div>
 
-        {/* Right: nav — hidden on mobile (dock handles it) */}
+        {/* Right: nav (desktop) / video button (mobile) */}
         <div className="hidden md:flex items-center">{nav}</div>
+        {onVideoClick && (
+          <button
+            onClick={onVideoClick}
+            className="flex md:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition-smooth"
+            style={{ background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.35)", color: "#818cf8" }}
+          >
+            <Tv2 size={13} />
+            <span className="text-[11px] font-semibold">Watch</span>
+          </button>
+        )}
       </div>
 
       {/* Breadcrumb + probability + seen badge */}
