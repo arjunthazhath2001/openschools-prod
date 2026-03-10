@@ -17,6 +17,12 @@ export const questionsRepository = {
   createType:     (syllabus_id: number, name: string) => prisma.questionType.create({ data: { syllabus_id, name }, include: { syllabus: { select: { title: true, container_slug: true } } } }),
   updateType:     (id: number, data: any) => prisma.questionType.update({ where: { id }, data }),
   findTypeByName: (syllabus_id: number, name: string) => prisma.questionType.findFirst({ where: { syllabus_id, name } }),
+  getTypesBySyllabusIds: (syllabusIds: number[]) =>
+    prisma.questionType.findMany({ where: { syllabus_id: { in: syllabusIds } } }),
+  deactivateTypes:  (ids: number[]) =>
+    prisma.questionType.updateMany({ where: { id: { in: ids } }, data: { is_active: false } }),
+  activateType:     (id: number) =>
+    prisma.questionType.update({ where: { id }, data: { is_active: true } }),
 
   // ─── Generation Batches ───────────────────────────────────────────────────
   getBatches: (where: Record<string, unknown>) =>

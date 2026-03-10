@@ -479,12 +479,12 @@ export default function SyllabiPage() {
   const [addingType,      setAddingType]      = useState(false);
   const typeUploadRef                          = useRef<HTMLInputElement>(null);
   const [uploadingTypes,  setUploadingTypes]  = useState(false);
-  const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; skipped: number } | null>(null);
+  const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; reactivated: number; deactivated: number } | null>(null);
 
   // Global question types bulk upload (multi-syllabus)
   const globalTypeUploadRef                              = useRef<HTMLInputElement>(null);
   const [uploadingGlobalTypes,  setUploadingGlobalTypes] = useState(false);
-  const [globalTypeUploadRes,   setGlobalTypeUploadRes]  = useState<{ inserted: number; skipped: number } | null>(null);
+  const [globalTypeUploadRes,   setGlobalTypeUploadRes]  = useState<{ inserted: number; reactivated: number; deactivated: number } | null>(null);
 
   // Syllabi bulk upload
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
@@ -968,7 +968,7 @@ export default function SyllabiPage() {
         <div className="flex items-center gap-3">
           {globalTypeUploadRes && (
             <span className="text-xs text-green-400">
-              Types: +{globalTypeUploadRes.inserted} added, {globalTypeUploadRes.skipped} skipped
+              Types: +{globalTypeUploadRes.inserted} added, {globalTypeUploadRes.reactivated} reactivated, {globalTypeUploadRes.deactivated} deactivated
             </span>
           )}
           <input ref={globalTypeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleGlobalTypesBulkUpload} />
@@ -1471,7 +1471,7 @@ export default function SyllabiPage() {
                   <p className="text-xs text-gray-500">{qTypes.length} type{qTypes.length !== 1 ? "s" : ""}</p>
                   <div className="flex items-center gap-2">
                     {typeUploadRes && (
-                      <span className="text-xs text-green-400">+{typeUploadRes.inserted} added, {typeUploadRes.skipped} already existed</span>
+                      <span className="text-xs text-green-400">+{typeUploadRes.inserted} added, {typeUploadRes.reactivated} reactivated, {typeUploadRes.deactivated} deactivated</span>
                     )}
                     <input ref={typeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleTypesBulkUpload} />
                     <button onClick={() => { setTypeUploadRes(null); typeUploadRef.current?.click(); }} disabled={uploadingTypes}
