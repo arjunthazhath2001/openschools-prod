@@ -720,6 +720,49 @@ pnpm --filter @repo/database exec prisma migrate dev    # Create a new migration
 7. Questions land in the **"Pending" queue** for admin review
 8. Admin approves → question is live for students instantly
 
+### Question Generator — Prompt Structure
+
+Two blocks are sent as the Claude `system` prompt:
+
+1. **Static block** — syllabus title, per-syllabus config (from `syllabusConfig` table), syllabus writing guidelines (from `syllabusPrompt` table), output format rules, and SVG diagram rules. This is the same for every call within the same syllabus session.
+
+2. **Dynamic block** — chapter, subtopics, question types, difficulty, marks, mode, Supermemory template chunks, and Supermemory reference material (textbook theory + PYQs). Changes on every call.
+
+**Claude's output schema (per question):**
+
+| Field | Description |
+|---|---|
+| `question_text` | Full exam question |
+| `answer_text` | Detailed answer / step-by-step solution |
+| `quiz_question` | Shorter version for the interactive quiz UI |
+| `quiz_expected_answer` | Brief answer for automated evaluation |
+| `evaluation_type` | `"TEXT"` or `"NUMERIC"` |
+| `subtopic_name` | Must match one of the selected subtopics exactly |
+| `mark_value` | Must match one of the selected mark values |
+| `question_type_name` | Must match one of the selected question types (or null) |
+| `question_diagram_svg` | SVG string if the question contains a diagram, else null |
+| `answer_diagram_svg` | SVG string for answer diagram (e.g. "Draw a diagram" questions), else null |
+
+### Question Generator — Prompt Caching
+
+**Currently disabled.**
+
+Anthropic supports caching the static block across repeated calls to the same syllabus (cache creation costs +25% on cached tokens; cache reads cost only 10%). This is worth enabling when generating questions at scale for the same syllabus in a single session.
+
+**Why it is off now:** During the initial content-seeding phase, we generate ~10 questions per syllabus and then immediately move to the next. Each call targets a different syllabus, so the cached static block is never reused — paying the cache-creation surcharge with zero cache hits is wasteful.
+
+**To re-enable** (when bulk-generating for the same syllabus): in `apps/api/src/modules/question-generator/question-generator.service.ts`, replace:
+
+```ts
+{ type: "text", text: staticBlock },
+```
+
+with:
+
+```ts
+{ type: "text", text: staticBlock, cache_control: { type: "ephemeral", ttl: "1h" } },
+```
+
 ### Subscription / Paywall
 
 **Guest users:** First 5 questions are free. On the 6th, an auth gate modal appears — they must sign up.
@@ -973,4 +1016,4 @@ All endpoints accept `.xlsx`, `.xls`, or `.csv`. Column names are **case-insensi
 
 ---
 
-*Last updated: 2026-03-06*
+*Last updated: 2026-03-10*

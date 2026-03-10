@@ -302,20 +302,12 @@ async function _doGenerate(params: GenerateParams) {
         model:      "claude-opus-4-6",
         max_tokens: 32000,
         system: [
-          // Block 1: syllabus config + guidelines + output format — same for every
-          // subtopic call in a session → cached for 1 hour.
-          // Cache read cost = 10% of normal input token price.
-          {
-            type:          "text",
-            text:          staticBlock,
-            cache_control: { type: "ephemeral", ttl: "1h" },
-          },
-          // Block 2: subtopic + mark + difficulty + SuperMemory chunks — changes
-          // every call → never cached.
-          {
-            type: "text",
-            text: dynamicBlock,
-          },
+          // Prompt caching disabled — generating one-off questions per syllabus,
+          // so the cache is never reused. Re-enable (add cache_control below) when
+          // generating at scale for the same syllabus in a session.
+          // { type: "text", text: staticBlock, cache_control: { type: "ephemeral", ttl: "1h" } },
+          { type: "text", text: staticBlock },
+          { type: "text", text: dynamicBlock },
         ],
         messages: [{ role: "user", content: `Generate EXACTLY ${params.count} unique, high-quality exam questions as a JSON array. The array must contain exactly ${params.count} elements — no more, no fewer.` }],
       },
