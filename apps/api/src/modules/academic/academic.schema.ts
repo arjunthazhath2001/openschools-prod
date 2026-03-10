@@ -35,6 +35,7 @@ export const createSyllabusSchema = z.object({
 });
 export const updateSyllabusSchema  = z.object({
   is_active:        z.boolean().optional(),
+  has_exam_tracks:  z.boolean().optional(),
   title:            z.string().optional(),
   meta_title:       z.string().optional(),
   meta_description: z.string().optional(),
