@@ -75,11 +75,6 @@ type EvalType     = "NUMERIC" | "TEXT";
 
 interface ModeRef { id: number; name: QuestionMode; is_active: boolean; }
 
-interface QuestionType {
-  id: number; syllabus_id: number; name: string; is_active: boolean;
-  syllabus: { title: string; container_slug: string };
-}
-
 interface Syllabus { id: number; title: string; container_slug: string; }
 
 interface Batch {
@@ -113,7 +108,7 @@ interface Question {
   question_type:    { name: string } | null;
 }
 
-type Tab = "modes" | "types" | "batches" | "questions";
+type Tab = "modes" | "batches" | "questions";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -155,43 +150,6 @@ function ModeRow({ m, onToggle, toggling, onEditStart }: ModeRowProps) {
               m.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
             }`}>
             {toggling ? "..." : m.is_active ? "Off" : "On"}
-          </button>
-        </div>
-      </td>
-    </tr>
-  );
-}
-
-// ─── TypeRow ──────────────────────────────────────────────────────────────────
-
-interface TypeRowProps {
-  t: QuestionType;
-  onToggle:   (id: number, current: boolean) => void;
-  toggling:   boolean;
-  onEditStart:(id: number, name: string) => void;
-}
-
-function TypeRow({ t, onToggle, toggling, onEditStart }: TypeRowProps) {
-  return (
-    <tr className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors">
-      <td className="px-4 py-3 text-xs text-gray-500 font-mono">{t.id}</td>
-      <td className="px-4 py-3">
-        <div className="text-xs text-gray-300 truncate max-w-[200px]">{t.syllabus.title}</div>
-        <div className="text-xs text-gray-600 font-mono truncate max-w-[200px]">{t.syllabus.container_slug}</div>
-      </td>
-      <td className="px-4 py-3 text-xs text-gray-200">{t.name}</td>
-      <td className="px-4 py-3"><StatusDot active={t.is_active} /></td>
-      <td className="px-4 py-3">
-        <div className="flex items-center gap-2">
-          <button onClick={() => onEditStart(t.id, t.name)}
-            className="text-xs px-2 py-0.5 text-gray-500 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
-            Edit
-          </button>
-          <button onClick={() => onToggle(t.id, t.is_active)} disabled={toggling}
-            className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 ${
-              t.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
-            }`}>
-            {toggling ? "..." : t.is_active ? "Off" : "On"}
           </button>
         </div>
       </td>
@@ -358,23 +316,7 @@ export default function QuestionsPage() {
   const [newModeName,    setNewModeName]    = useState<QuestionMode>("PRACTICE");
   const [addingMode,     setAddingMode]     = useState(false);
 
-  // ─── Question Types ───────────────────────────────────────────────────────
-  const [types,          setTypes]          = useState<QuestionType[]>([]);
   const [syllabi,        setSyllabi]        = useState<Syllabus[]>([]);
-  const [loadingTypes,   setLoadingTypes]   = useState(false);
-  const [typesLoaded,    setTypesLoaded]    = useState(false);
-  const [togglingTypeId, setTogglingTypeId] = useState<number | null>(null);
-  const [editingTypeId,  setEditingTypeId]  = useState<number | null>(null);
-  const [editTypeVal,    setEditTypeVal]    = useState("");
-  const [savingType,     setSavingType]     = useState(false);
-  const [typeFilterSyl,  setTypeFilterSyl]  = useState("");
-  const [showAddType,    setShowAddType]    = useState(false);
-  const [newTypeSylId,   setNewTypeSylId]   = useState("");
-  const [newTypeName,    setNewTypeName]    = useState("");
-  const [addingType,     setAddingType]     = useState(false);
-  const typeUploadRef                        = useRef<HTMLInputElement>(null);
-  const [uploadingTypes, setUploadingTypes] = useState(false);
-  const [typeUploadRes,  setTypeUploadRes]  = useState<any | null>(null);
 
   // ─── Batches ──────────────────────────────────────────────────────────────
   const [batches,           setBatches]          = useState<Batch[]>([]);
@@ -405,32 +347,12 @@ export default function QuestionsPage() {
       .then((r) => r.json()).then(setModes).catch(() => setError("Failed to load modes")).finally(() => setLoadingModes(false));
   }, []);
 
-  // ─── Load syllabi (shared by types + questions tabs) ─────────────────────
+  // ─── Load syllabi (for questions filter) ─────────────────────────────────
   useEffect(() => {
     if (syllabi.length > 0) return;
-    if (tab !== "types" && tab !== "questions") return;
+    if (tab !== "questions") return;
     fetch(`${API}/academic/syllabi`).then((r) => r.json()).then(setSyllabi).catch(() => {});
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ─── Load types when tab opens ────────────────────────────────────────────
-  useEffect(() => {
-    if (tab !== "types" || typesLoaded) return;
-    setTypesLoaded(true);
-    setLoadingTypes(true);
-    fetch(`${API}/questions/types`)
-      .then((r) => r.json()).then(setTypes)
-      .catch(() => setError("Failed to load types"))
-      .finally(() => setLoadingTypes(false));
-  }, [tab]);
-
-  // ─── Reload types on syllabus filter change ──────────────────────────────
-  useEffect(() => {
-    if (!typesLoaded) return;
-    setLoadingTypes(true);
-    const qs = typeFilterSyl ? `?syllabus_id=${typeFilterSyl}` : "";
-    fetch(`${API}/questions/types${qs}`)
-      .then((r) => r.json()).then(setTypes).catch(() => setError("Failed to load types")).finally(() => setLoadingTypes(false));
-  }, [typeFilterSyl]);
 
   // ─── Load batches when tab opens ─────────────────────────────────────────
   useEffect(() => {
@@ -511,49 +433,6 @@ export default function QuestionsPage() {
     finally { setAddingMode(false); }
   }
 
-  // ─── Type actions ─────────────────────────────────────────────────────────
-  async function toggleType(id: number, current: boolean) {
-    setTogglingTypeId(id);
-    const res = await fetch(`${API}/questions/types/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
-    if (res.ok) setTypes((p) => p.map((t) => t.id === id ? { ...t, is_active: !current } : t));
-    setTogglingTypeId(null);
-  }
-
-  async function saveTypeEdit(id: number) {
-    const trimmed = editTypeVal.trim(); if (!trimmed) return;
-    setSavingType(true);
-    const res = await fetch(`${API}/questions/types/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: trimmed }) });
-    if (res.ok) { setTypes((p) => p.map((t) => t.id === id ? { ...t, name: trimmed } : t)); setEditingTypeId(null); }
-    setSavingType(false);
-  }
-
-  async function addType(e: React.FormEvent) {
-    e.preventDefault(); if (!newTypeSylId || !newTypeName.trim()) return;
-    setAddingType(true); setError(null);
-    try {
-      const res = await fetch(`${API}/questions/types`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: Number(newTypeSylId), name: newTypeName.trim() }) });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as any).message ?? `Server error: ${res.status}`); }
-      const created = await res.json(); setTypes((p) => [...p, created]); setNewTypeName(""); setShowAddType(false);
-    } catch (e: any) { setError(e.message ?? "Failed"); }
-    finally { setAddingType(false); }
-  }
-
-  async function handleTypesBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; if (!file) return;
-    setUploadingTypes(true); setError(null); setTypeUploadRes(null);
-    try {
-      const form = new FormData(); form.append("file", file);
-      const res = await fetch(`${API}/questions/types/bulk-upload`, { method: "POST", body: form });
-      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error((b as any).message ?? `Server error: ${res.status}`); }
-      const data = await res.json(); setTypeUploadRes(data.stats);
-      // Refresh types
-      const qs = typeFilterSyl ? `?syllabus_id=${typeFilterSyl}` : "";
-      const refreshed = await fetch(`${API}/questions/types${qs}`).then((r) => r.json());
-      setTypes(refreshed);
-    } catch (e: any) { setError(e.message ?? "Upload failed"); }
-    finally { setUploadingTypes(false); e.target.value = ""; }
-  }
-
   // ─── Batch actions ────────────────────────────────────────────────────────
   async function toggleBatch(id: number, current: boolean) {
     setTogglingBatchId(id);
@@ -591,7 +470,7 @@ export default function QuestionsPage() {
       <div className="flex-shrink-0 flex items-end justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Question System</h1>
-          <p className="text-sm text-gray-500 mt-1">Manage question modes, types, generation batches, and questions</p>
+          <p className="text-sm text-gray-500 mt-1">Manage question modes, generation batches, and questions</p>
         </div>
       </div>
 
@@ -606,7 +485,6 @@ export default function QuestionsPage() {
       <div className="flex border-b border-gray-800 flex-shrink-0">
         {([
           ["modes",     "Question Modes"],
-          ["types",     "Question Types"],
           ["batches",   "Generation Batches"],
           ["questions", "Questions"],
         ] as [Tab, string][]).map(([t, label]) => (
@@ -683,103 +561,6 @@ export default function QuestionsPage() {
                     ) : (
                       <ModeRow key={m.id} m={m} onToggle={toggleMode} toggling={togglingModeId === m.id}
                         onEditStart={(id, name) => { setEditingModeId(id); setEditModeVal(name); }} />
-                    )
-                  )}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ─── Question Types Tab ─── */}
-      {tab === "types" && (
-        <div className="flex flex-col flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <select value={typeFilterSyl} onChange={(e) => setTypeFilterSyl(e.target.value)} className={selectCls}>
-                <option value="">All syllabi</option>
-                {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
-              </select>
-              <p className="text-xs text-gray-500">{types.length} type{types.length !== 1 ? "s" : ""}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              {typeUploadRes && (
-                <span className="text-xs text-green-400">
-                  +{typeUploadRes.inserted} added, {typeUploadRes.skipped} already existed
-                  {typeUploadRes.skippedRows > 0 && <span className="text-yellow-500 ml-1">({typeUploadRes.skippedRows} rows skipped)</span>}
-                </span>
-              )}
-              <input ref={typeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleTypesBulkUpload} />
-              <button onClick={() => { setTypeUploadRes(null); typeUploadRef.current?.click(); }} disabled={uploadingTypes}
-                className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-md transition-colors">
-                {uploadingTypes ? "Uploading..." : "Upload Excel"}
-              </button>
-              <button onClick={() => setShowAddType((p) => !p)}
-                className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors">
-                {showAddType ? "Cancel" : "+ Add Type"}
-              </button>
-            </div>
-          </div>
-
-          {showAddType && (
-            <form onSubmit={addType} className="flex items-end gap-3 px-4 py-3 border-b border-gray-800 flex-shrink-0">
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Syllabus</label>
-                <select value={newTypeSylId} onChange={(e) => setNewTypeSylId(e.target.value)} className={`${selectCls} w-64`} required>
-                  <option value="">Select syllabus</option>
-                  {syllabi.map((s) => <option key={s.id} value={s.id}>{s.title || s.container_slug}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs text-gray-500 mb-1">Type name</label>
-                <input value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} placeholder="e.g. Numerical" className={`${inputCls} w-40`} required />
-              </div>
-              <button type="submit" disabled={addingType || !newTypeSylId || !newTypeName.trim()}
-                className="text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
-                {addingType ? "Adding..." : "Add"}
-              </button>
-            </form>
-          )}
-
-          <div className="flex-1 overflow-y-auto">
-            {loadingTypes ? <p className="text-xs text-gray-600 p-4">Loading...</p> : types.length === 0 ? (
-              <p className="text-xs text-gray-600 p-4">No types yet. Add one or upload an Excel sheet with columns <span className="font-mono">syllabus_id | name</span>.</p>
-            ) : (
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-gray-800 bg-gray-800/30">
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">ID</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Syllabus</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Type Name</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Status</th>
-                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {types.map((t) =>
-                    editingTypeId === t.id ? (
-                      <tr key={t.id} className="border-b border-gray-800">
-                        <td className="px-4 py-3 text-xs text-gray-500 font-mono">{t.id}</td>
-                        <td className="px-4 py-3 text-xs text-gray-500">{t.syllabus.title || t.syllabus.container_slug}</td>
-                        <td className="px-4 py-3" colSpan={2}>
-                          <input value={editTypeVal} onChange={(e) => setEditTypeVal(e.target.value)}
-                            onKeyDown={(e) => { if (e.key === "Enter") saveTypeEdit(t.id); if (e.key === "Escape") setEditingTypeId(null); }}
-                            className={`${inputCls} w-40`} autoFocus />
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <button onClick={() => saveTypeEdit(t.id)} disabled={savingType || !editTypeVal.trim()}
-                              className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
-                              {savingType ? "..." : "Save"}
-                            </button>
-                            <button onClick={() => setEditingTypeId(null)} className="text-xs px-1 py-1 text-gray-500 hover:text-gray-300 transition-colors">✕</button>
-                          </div>
-                        </td>
-                      </tr>
-                    ) : (
-                      <TypeRow key={t.id} t={t} onToggle={toggleType} toggling={togglingTypeId === t.id}
-                        onEditStart={(id, name) => { setEditingTypeId(id); setEditTypeVal(name); }} />
                     )
                   )}
                 </tbody>

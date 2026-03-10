@@ -38,13 +38,14 @@ interface Syllabus {
 }
 
 interface AllowedMark    { id: number; syllabus_id: number; mark_id: number; is_active: boolean; mark: { value: number }; }
+interface QuestionType   { id: number; name: string; is_active: boolean; }
 interface Unit           { id: number; syllabus_id: number; name: string; is_active: boolean; }
 interface Chapter        { id: number; unit_id: number; name: string; is_active: boolean; }
 interface Subtopic       { id: number; chapter_id: number; name: string; is_active: boolean; }
 interface SyllabusPrompt { id: number; syllabus_id: number; prompt_rules: string; is_active: boolean; }
 interface SyllabusConfig { id: number; syllabus_id: number; key: string; value: string; }
 
-type RightTab = "content" | "marks" | "prompt";
+type RightTab = "content" | "marks" | "prompt" | "types";
 
 // ─── StatusDot ────────────────────────────────────────────────────────────────
 
@@ -465,6 +466,21 @@ export default function SyllabiPage() {
   const [newCfgValue,      setNewCfgValue]      = useState("");
   const [addingConfig,     setAddingConfig]     = useState(false);
 
+  // ─── Question Types ──────────────────────────────────────────────────────
+  const [qTypes,          setQTypes]          = useState<QuestionType[]>([]);
+  const [loadingTypes,    setLoadingTypes]    = useState(false);
+  const [typesLoaded,     setTypesLoaded]     = useState(false);
+  const [togglingTypeId,  setTogglingTypeId]  = useState<number | null>(null);
+  const [editingTypeId,   setEditingTypeId]   = useState<number | null>(null);
+  const [editTypeVal,     setEditTypeVal]     = useState("");
+  const [savingType,      setSavingType]      = useState(false);
+  const [showAddType,     setShowAddType]     = useState(false);
+  const [newTypeName,     setNewTypeName]     = useState("");
+  const [addingType,      setAddingType]      = useState(false);
+  const typeUploadRef                          = useRef<HTMLInputElement>(null);
+  const [uploadingTypes,  setUploadingTypes]  = useState(false);
+  const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; skipped: number } | null>(null);
+
   // Syllabi bulk upload
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
   const [uploadingSyllabi,  setUploadingSyllabi]  = useState(false);
@@ -560,11 +576,64 @@ export default function SyllabiPage() {
     setFormSpec("");
   }, [formProgram, specializations]);
 
+  // Load question types when types tab opens
+  useEffect(() => {
+    if (rightTab !== "types" || !selectedSyl || typesLoaded) return;
+    setTypesLoaded(true);
+    setLoadingTypes(true);
+    fetch(`${API}/questions/types?syllabus_id=${selectedSyl.id}`)
+      .then((r) => r.json()).then(setQTypes)
+      .catch(() => {})
+      .finally(() => setLoadingTypes(false));
+  }, [rightTab, selectedSyl, typesLoaded]);
+
+  // ─── Question Type actions ──────────────────────────────────────────────
+  async function toggleType(id: number, current: boolean) {
+    setTogglingTypeId(id);
+    const res = await fetch(`${API}/questions/types/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
+    if (res.ok) setQTypes((p) => p.map((t) => t.id === id ? { ...t, is_active: !current } : t));
+    setTogglingTypeId(null);
+  }
+
+  async function saveTypeEdit(id: number) {
+    const trimmed = editTypeVal.trim(); if (!trimmed) return;
+    setSavingType(true);
+    const res = await fetch(`${API}/questions/types/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: trimmed }) });
+    if (res.ok) { setQTypes((p) => p.map((t) => t.id === id ? { ...t, name: trimmed } : t)); setEditingTypeId(null); }
+    setSavingType(false);
+  }
+
+  async function addType(e: React.FormEvent) {
+    e.preventDefault(); if (!newTypeName.trim() || !selectedSyl) return;
+    setAddingType(true);
+    try {
+      const res = await fetch(`${API}/questions/types`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ syllabus_id: selectedSyl.id, name: newTypeName.trim() }) });
+      if (!res.ok) throw new Error();
+      const created = await res.json(); setQTypes((p) => [...p, created]); setNewTypeName(""); setShowAddType(false);
+    } catch { setError("Failed to add type"); }
+    finally { setAddingType(false); }
+  }
+
+  async function handleTypesBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file || !selectedSyl) return;
+    setUploadingTypes(true); setTypeUploadRes(null);
+    try {
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${API}/questions/types/bulk-upload`, { method: "POST", body: form });
+      if (!res.ok) throw new Error();
+      const data = await res.json(); setTypeUploadRes(data.stats);
+      const refreshed = await fetch(`${API}/questions/types?syllabus_id=${selectedSyl.id}`).then((r) => r.json());
+      setQTypes(refreshed);
+    } catch { setError("Upload failed"); }
+    finally { setUploadingTypes(false); e.target.value = ""; }
+  }
+
   // Load units + marks + prompt + config when syllabus selected
   useEffect(() => {
     if (!selectedSyl) {
       setUnits([]); setAllowedMarks([]); setContentCounts(null);
       setSyllabusPrompt(null); setPromptRules(""); setSyllabusConfig([]);
+      setQTypes([]); setTypesLoaded(false); setShowAddType(false);
       return;
     }
     setLoadingUnits(true);
@@ -1132,12 +1201,12 @@ export default function SyllabiPage() {
 
             {/* Tabs */}
             <div className="flex border-b border-gray-800 flex-shrink-0">
-              {(["content", "marks", "prompt"] as RightTab[]).map((t) => (
+              {(["content", "marks", "prompt", "types"] as RightTab[]).map((t) => (
                 <button key={t} onClick={() => setRightTab(t)}
                   className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors capitalize ${
                     rightTab === t ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"
                   }`}>
-                  {t === "content" ? "Content Tree" : t === "marks" ? "Allowed Marks" : "Prompt"}
+                  {t === "content" ? "Content Tree" : t === "marks" ? "Allowed Marks" : t === "prompt" ? "Prompt" : "Question Types"}
                 </button>
               ))}
             </div>
@@ -1359,6 +1428,101 @@ export default function SyllabiPage() {
                     </form>
                   );
                 })()}
+              </div>
+            )}
+            {/* Question Types tab */}
+            {rightTab === "types" && (
+              <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
+                  <p className="text-xs text-gray-500">{qTypes.length} type{qTypes.length !== 1 ? "s" : ""}</p>
+                  <div className="flex items-center gap-2">
+                    {typeUploadRes && (
+                      <span className="text-xs text-green-400">+{typeUploadRes.inserted} added, {typeUploadRes.skipped} already existed</span>
+                    )}
+                    <input ref={typeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleTypesBulkUpload} />
+                    <button onClick={() => { setTypeUploadRes(null); typeUploadRef.current?.click(); }} disabled={uploadingTypes}
+                      className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-200 rounded-md transition-colors">
+                      {uploadingTypes ? "Uploading..." : "Upload Excel"}
+                    </button>
+                    <button onClick={() => setShowAddType((p) => !p)}
+                      className="text-xs px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-md transition-colors">
+                      {showAddType ? "Cancel" : "+ Add Type"}
+                    </button>
+                  </div>
+                </div>
+
+                {showAddType && (
+                  <form onSubmit={addType} className="flex items-end gap-3 px-4 py-3 border-b border-gray-800 flex-shrink-0">
+                    <div>
+                      <label className="block text-xs text-gray-500 mb-1">Type name</label>
+                      <input value={newTypeName} onChange={(e) => setNewTypeName(e.target.value)} placeholder="e.g. Numerical" className={`${inputCls} w-44`} required />
+                    </div>
+                    <button type="submit" disabled={addingType || !newTypeName.trim()}
+                      className="text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
+                      {addingType ? "Adding..." : "Add"}
+                    </button>
+                  </form>
+                )}
+
+                <div className="flex-1 overflow-y-auto">
+                  {loadingTypes ? <p className="text-xs text-gray-600 p-4">Loading...</p> : qTypes.length === 0 ? (
+                    <p className="text-xs text-gray-600 p-4">No question types yet. Add one above or upload an Excel file with a <span className="font-mono">name</span> column.</p>
+                  ) : (
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-gray-800 bg-gray-800/30">
+                          <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">ID</th>
+                          <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Type Name</th>
+                          <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Status</th>
+                          <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {qTypes.map((t) =>
+                          editingTypeId === t.id ? (
+                            <tr key={t.id} className="border-b border-gray-800">
+                              <td className="px-4 py-3 text-xs text-gray-500 font-mono">{t.id}</td>
+                              <td className="px-4 py-3" colSpan={2}>
+                                <input value={editTypeVal} onChange={(e) => setEditTypeVal(e.target.value)}
+                                  onKeyDown={(e) => { if (e.key === "Enter") saveTypeEdit(t.id); if (e.key === "Escape") setEditingTypeId(null); }}
+                                  className={`${inputCls} w-40`} autoFocus />
+                              </td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <button onClick={() => saveTypeEdit(t.id)} disabled={savingType || !editTypeVal.trim()}
+                                    className="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded transition-colors">
+                                    {savingType ? "..." : "Save"}
+                                  </button>
+                                  <button onClick={() => setEditingTypeId(null)} className="text-xs px-1 py-1 text-gray-500 hover:text-gray-300 transition-colors">✕</button>
+                                </div>
+                              </td>
+                            </tr>
+                          ) : (
+                            <tr key={t.id} className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors">
+                              <td className="px-4 py-3 text-xs text-gray-500 font-mono">{t.id}</td>
+                              <td className="px-4 py-3 text-xs text-gray-200">{t.name}</td>
+                              <td className="px-4 py-3"><span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${t.is_active ? "bg-green-500" : "bg-gray-600"}`} /></td>
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-2">
+                                  <button onClick={() => { setEditingTypeId(t.id); setEditTypeVal(t.name); }}
+                                    className="text-xs px-2 py-0.5 text-gray-500 hover:text-gray-300 border border-transparent hover:border-gray-700 rounded transition-colors">
+                                    Edit
+                                  </button>
+                                  <button onClick={() => toggleType(t.id, t.is_active)} disabled={togglingTypeId === t.id}
+                                    className={`text-xs px-1.5 py-0.5 rounded border transition-colors disabled:opacity-40 ${
+                                      t.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
+                                    }`}>
+                                    {togglingTypeId === t.id ? "..." : t.is_active ? "Off" : "On"}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        )}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               </div>
             )}
           </div>
