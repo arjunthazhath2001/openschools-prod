@@ -629,10 +629,10 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           className="fixed left-1/2 -translate-x-1/2 z-[60] flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
           style={{
             bottom:        "calc(env(safe-area-inset-bottom, 0px) + 20px)",
-            background:    "rgba(8, 16, 40, 0.97)",
-            border:        "1px solid rgba(59, 130, 246, 0.35)",
+            background:    "var(--sidebar-bg)",
+            border:        "1px solid var(--card-border)",
             backdropFilter:"blur(24px)",
-            boxShadow:     "0 8px 32px rgba(0,0,0,0.7), 0 0 0 1px rgba(59,130,246,0.1), inset 0 1px 0 rgba(255,255,255,0.08)",
+            boxShadow:     "0 8px 32px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.08)",
           }}
         >
           <button onClick={handlePrev} disabled={index === 0}
