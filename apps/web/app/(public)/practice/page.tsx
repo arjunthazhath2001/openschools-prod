@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 
 // Fires before paint on client, falls back to useEffect on server (SSR no-op).
 const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
+import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search, PlayCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -213,6 +213,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
   const [mobileShowComments, setMobileShowComments] = useState(false);
+  const [mobileShowVideos,   setMobileShowVideos]   = useState(false);
 
   // Fetch like status whenever question changes; close open overlays
   useEffect(() => {
@@ -648,6 +649,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <MessageCircle size={16} />
           </button>
+          <button onClick={() => setMobileShowVideos(true)}
+            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            style={{ background: "rgba(99,102,241,0.15)", color: "#818cf8", border: "1px solid rgba(99,102,241,0.35)" }}>
+            <PlayCircle size={16} />
+          </button>
           <button onClick={() => setView("question")}
             className="w-10 h-10 flex items-center justify-center rounded-xl text-sm font-bold transition-smooth cursor-pointer"
             style={{ background: view === "question" ? "#2563EB" : "var(--card-bg)", color: view === "question" ? "#fff" : "var(--muted)" }}>
@@ -710,6 +716,40 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               </div>
               <div className="overflow-y-auto" style={{ maxHeight: "calc(72vh - 48px)" }}>
                 <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mobile video explanations bottom sheet */}
+      <AnimatePresence>
+        {mobileShowVideos && current && (
+          <motion.div
+            key="mobile-videos"
+            className="fixed inset-0 z-50 flex flex-col justify-end md:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setMobileShowVideos(false)}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              className="rounded-t-2xl overflow-hidden"
+              style={{ background: "var(--dropdown-bg)", border: "1px solid var(--card-border)" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--card-border)" }}>
+                <span className="text-sm font-semibold">Watch Explanations</span>
+                <button onClick={() => setMobileShowVideos(false)} className="p-1 rounded-lg glass cursor-pointer">
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="p-4">
+                <VideoPanel questionNumber={current.id} />
               </div>
             </motion.div>
           </motion.div>
