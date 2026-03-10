@@ -471,6 +471,7 @@ export default function SyllabiPage() {
   const [loadingTypes,    setLoadingTypes]    = useState(false);
   const [typesLoaded,     setTypesLoaded]     = useState(false);
   const [togglingTypeId,  setTogglingTypeId]  = useState<number | null>(null);
+  const [deletingTypeId,  setDeletingTypeId]  = useState<number | null>(null);
   const [editingTypeId,   setEditingTypeId]   = useState<number | null>(null);
   const [editTypeVal,     setEditTypeVal]     = useState("");
   const [savingType,      setSavingType]      = useState(false);
@@ -479,12 +480,12 @@ export default function SyllabiPage() {
   const [addingType,      setAddingType]      = useState(false);
   const typeUploadRef                          = useRef<HTMLInputElement>(null);
   const [uploadingTypes,  setUploadingTypes]  = useState(false);
-  const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; reactivated: number; deactivated: number } | null>(null);
+  const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; skipped: number } | null>(null);
 
   // Global question types bulk upload (multi-syllabus)
   const globalTypeUploadRef                              = useRef<HTMLInputElement>(null);
   const [uploadingGlobalTypes,  setUploadingGlobalTypes] = useState(false);
-  const [globalTypeUploadRes,   setGlobalTypeUploadRes]  = useState<{ inserted: number; reactivated: number; deactivated: number } | null>(null);
+  const [globalTypeUploadRes,   setGlobalTypeUploadRes]  = useState<{ inserted: number; skipped: number } | null>(null);
 
   // Syllabi bulk upload
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
@@ -598,6 +599,15 @@ export default function SyllabiPage() {
     const res = await fetch(`${API}/questions/types/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
     if (res.ok) setQTypes((p) => p.map((t) => t.id === id ? { ...t, is_active: !current } : t));
     setTogglingTypeId(null);
+  }
+
+  async function deleteType(id: number, name: string) {
+    if (!confirm(`Delete question type "${name}"? Any questions using this type will have their type cleared.`)) return;
+    setDeletingTypeId(id);
+    const res = await fetch(`${API}/questions/types/${id}`, { method: "DELETE" });
+    if (res.ok) setQTypes((p) => p.filter((t) => t.id !== id));
+    else setError("Failed to delete type");
+    setDeletingTypeId(null);
   }
 
   async function saveTypeEdit(id: number) {
@@ -968,7 +978,7 @@ export default function SyllabiPage() {
         <div className="flex items-center gap-3">
           {globalTypeUploadRes && (
             <span className="text-xs text-green-400">
-              Types: +{globalTypeUploadRes.inserted} added, {globalTypeUploadRes.reactivated} reactivated, {globalTypeUploadRes.deactivated} deactivated
+              Types: +{globalTypeUploadRes.inserted} added, {globalTypeUploadRes.skipped} skipped
             </span>
           )}
           <input ref={globalTypeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleGlobalTypesBulkUpload} />
@@ -1471,7 +1481,7 @@ export default function SyllabiPage() {
                   <p className="text-xs text-gray-500">{qTypes.length} type{qTypes.length !== 1 ? "s" : ""}</p>
                   <div className="flex items-center gap-2">
                     {typeUploadRes && (
-                      <span className="text-xs text-green-400">+{typeUploadRes.inserted} added, {typeUploadRes.reactivated} reactivated, {typeUploadRes.deactivated} deactivated</span>
+                      <span className="text-xs text-green-400">+{typeUploadRes.inserted} added, {typeUploadRes.skipped} already existed</span>
                     )}
                     <input ref={typeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleTypesBulkUpload} />
                     <button onClick={() => { setTypeUploadRes(null); typeUploadRef.current?.click(); }} disabled={uploadingTypes}
@@ -1547,6 +1557,10 @@ export default function SyllabiPage() {
                                       t.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
                                     }`}>
                                     {togglingTypeId === t.id ? "..." : t.is_active ? "Off" : "On"}
+                                  </button>
+                                  <button onClick={() => deleteType(t.id, t.name)} disabled={deletingTypeId === t.id}
+                                    className="text-xs px-1.5 py-0.5 rounded border border-red-900 text-red-500 hover:bg-red-950 transition-colors disabled:opacity-40">
+                                    {deletingTypeId === t.id ? "..." : "Del"}
                                   </button>
                                 </div>
                               </td>

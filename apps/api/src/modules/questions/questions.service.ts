@@ -25,50 +25,22 @@ export const questionsService = {
   updateType: (id: number, data: any) => questionsRepository.updateType(id, data),
 
   bulkUploadTypes: async (rows: Array<{ syllabus_id: number; name: string }>) => {
-    const stats = { inserted: 0, reactivated: 0, deactivated: 0, skippedRows: 0 };
-
-    // Filter out invalid rows
-    const validRows = rows.filter((r) => r.syllabus_id && r.name?.trim());
-    stats.skippedRows = rows.length - validRows.length;
-
-    // Group incoming names by syllabus_id
-    const incoming = new Map<number, Set<string>>();
-    for (const r of validRows) {
-      const name = r.name.trim();
-      if (!incoming.has(r.syllabus_id)) incoming.set(r.syllabus_id, new Set());
-      incoming.get(r.syllabus_id)!.add(name);
+    const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
+    for (const row of rows) {
+      if (!row.syllabus_id || !row.name?.trim()) { stats.skippedRows++; continue; }
+      const existing = await questionsRepository.findTypeByName(row.syllabus_id, row.name.trim());
+      if (existing) { stats.skipped++; continue; }
+      await questionsRepository.createType(row.syllabus_id, row.name.trim());
+      stats.inserted++;
     }
-
-    const syllabusIds = [...incoming.keys()];
-    const existing   = await questionsRepository.getTypesBySyllabusIds(syllabusIds);
-
-    // Build lookup: syllabus_id → name → existing record
-    const lookup = new Map<string, typeof existing[0]>();
-    for (const t of existing) lookup.set(`${t.syllabus_id}::${t.name}`, t);
-
-    // Deactivate types whose names are NOT in the new list for their syllabus
-    const toDeactivate = existing.filter((t) => !incoming.get(t.syllabus_id)?.has(t.name));
-    if (toDeactivate.length) {
-      await questionsRepository.deactivateTypes(toDeactivate.map((t) => t.id));
-      stats.deactivated = toDeactivate.length;
-    }
-
-    // Insert new or reactivate existing for each incoming row
-    for (const r of validRows) {
-      const name = r.name.trim();
-      const key  = `${r.syllabus_id}::${name}`;
-      const rec  = lookup.get(key);
-      if (!rec) {
-        await questionsRepository.createType(r.syllabus_id, name);
-        stats.inserted++;
-      } else if (!rec.is_active) {
-        await questionsRepository.activateType(rec.id);
-        stats.reactivated++;
-      }
-      // already active with correct name → no-op
-    }
-
     return stats;
+  },
+
+  deleteType: async (id: number) => {
+    // Nullify FK references before deleting so no constraint error
+    await questionsRepository.nullifyTypeOnQuestions(id);
+    await questionsRepository.nullifyTypeOnBatches(id);
+    return questionsRepository.deleteType(id);
   },
 
   // ─── Generation Batches ───────────────────────────────────────────────────

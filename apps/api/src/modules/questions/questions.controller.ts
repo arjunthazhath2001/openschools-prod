@@ -71,6 +71,14 @@ export const questionsController = {
     res.json(result);
   },
 
+  async deleteType(req: Request, res: Response) {
+    try {
+      const { id } = typeIdParamSchema.parse(req.params);
+      await questionsService.deleteType(id);
+      res.json({ message: "Deleted" });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Delete failed" }); }
+  },
+
   async bulkUploadTypes(req: Request, res: Response) {
     try {
       const rows   = parseXlsx(req);

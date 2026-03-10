@@ -15,6 +15,7 @@ router.post("/types/bulk-upload", upload.single("file"), questionsController.bul
 router.get("/types",              questionsController.getTypes);
 router.post("/types",             questionsController.createType);
 router.patch("/types/:id",        questionsController.updateType);
+router.delete("/types/:id",       questionsController.deleteType);
 
 // ─── Generation Batches ───────────────────────────────────────────────────────
 router.get("/batches",        questionsController.getBatches);

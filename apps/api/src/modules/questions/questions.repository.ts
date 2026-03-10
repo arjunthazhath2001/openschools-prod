@@ -23,6 +23,11 @@ export const questionsRepository = {
     prisma.questionType.updateMany({ where: { id: { in: ids } }, data: { is_active: false } }),
   activateType:     (id: number) =>
     prisma.questionType.update({ where: { id }, data: { is_active: true } }),
+  nullifyTypeOnQuestions: (typeId: number) =>
+    prisma.question.updateMany({ where: { question_type_id: typeId }, data: { question_type_id: null } }),
+  nullifyTypeOnBatches:   (typeId: number) =>
+    prisma.generationBatch.updateMany({ where: { question_type_id: typeId }, data: { question_type_id: null } }),
+  deleteType: (id: number) => prisma.questionType.delete({ where: { id } }),
 
   // ─── Generation Batches ───────────────────────────────────────────────────
   getBatches: (where: Record<string, unknown>) =>
