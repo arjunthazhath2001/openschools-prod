@@ -22,7 +22,15 @@ export const questionsService = {
     return questionsRepository.createType(syllabus_id, trimmed);
   },
 
-  updateType: (id: number, data: any) => questionsRepository.updateType(id, data),
+  updateType: async (id: number, data: any) => {
+    const result = await questionsRepository.updateType(id, data);
+    // Cascade: deactivating a type deactivates all its questions
+    if (data.is_active === false) {
+      await questionsRepository.nullifyTypeOnBatches(id);
+      await questionsRepository.deactivateQuestionsByType(id);
+    }
+    return result;
+  },
 
   bulkUploadTypes: async (rows: Array<{ syllabus_id: number; name: string }>) => {
     const stats = { inserted: 0, skipped: 0, skippedRows: 0 };
