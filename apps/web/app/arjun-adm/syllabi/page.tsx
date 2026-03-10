@@ -481,6 +481,11 @@ export default function SyllabiPage() {
   const [uploadingTypes,  setUploadingTypes]  = useState(false);
   const [typeUploadRes,   setTypeUploadRes]   = useState<{ inserted: number; skipped: number } | null>(null);
 
+  // Global question types bulk upload (multi-syllabus)
+  const globalTypeUploadRef                              = useRef<HTMLInputElement>(null);
+  const [uploadingGlobalTypes,  setUploadingGlobalTypes] = useState(false);
+  const [globalTypeUploadRes,   setGlobalTypeUploadRes]  = useState<{ inserted: number; skipped: number } | null>(null);
+
   // Syllabi bulk upload
   const syllabiInputRef                        = useRef<HTMLInputElement>(null);
   const [uploadingSyllabi,  setUploadingSyllabi]  = useState(false);
@@ -626,6 +631,23 @@ export default function SyllabiPage() {
       setQTypes(refreshed);
     } catch { setError("Upload failed"); }
     finally { setUploadingTypes(false); e.target.value = ""; }
+  }
+
+  async function handleGlobalTypesBulkUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]; if (!file) return;
+    setUploadingGlobalTypes(true); setGlobalTypeUploadRes(null);
+    try {
+      const form = new FormData(); form.append("file", file);
+      const res = await fetch(`${API}/questions/types/bulk-upload`, { method: "POST", body: form });
+      if (!res.ok) throw new Error();
+      const data = await res.json(); setGlobalTypeUploadRes(data.stats);
+      // Refresh types for currently selected syllabus if any
+      if (selectedSyl) {
+        const refreshed = await fetch(`${API}/questions/types?syllabus_id=${selectedSyl.id}`).then((r) => r.json());
+        setQTypes(refreshed);
+      }
+    } catch { setError("Global types upload failed"); }
+    finally { setUploadingGlobalTypes(false); e.target.value = ""; }
   }
 
   // Load units + marks + prompt + config when syllabus selected
@@ -944,6 +966,16 @@ export default function SyllabiPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {globalTypeUploadRes && (
+            <span className="text-xs text-green-400">
+              Types: +{globalTypeUploadRes.inserted} added, {globalTypeUploadRes.skipped} skipped
+            </span>
+          )}
+          <input ref={globalTypeUploadRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleGlobalTypesBulkUpload} />
+          <button onClick={() => { setGlobalTypeUploadRes(null); globalTypeUploadRef.current?.click(); }} disabled={uploadingGlobalTypes}
+            className="text-xs px-2.5 py-1.5 bg-gray-900 hover:bg-gray-800 disabled:opacity-50 border border-gray-700 text-gray-400 hover:text-gray-200 rounded-md transition-colors">
+            {uploadingGlobalTypes ? "Uploading..." : "Upload Question Types"}
+          </button>
           {syllabusUploadResult && (
             <span className="text-xs text-green-400">
               +{syllabusUploadResult.inserted} added, {syllabusUploadResult.skipped} already existed
