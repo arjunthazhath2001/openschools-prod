@@ -611,7 +611,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               </div>
 
               <aside className="hidden xl:flex xl:flex-col w-80 shrink-0 gap-4 pt-2 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto">
-                <VideoPanel questionNumber={index + 1} />
+                <VideoPanel questionNumber={current.id} />
                 <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
             </div>

@@ -126,6 +126,26 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
               {question.difficulty_level.level}
             </span>
           )}
+        </div>
+
+        {/* Center: Q/A toggle pill — hidden on mobile (dock handles it) */}
+        <div className="hidden md:block">
+          <TogglePill active={view} onChange={(tab) => tab !== view && onToggle()} />
+        </div>
+
+        {/* Right: nav — hidden on mobile (dock handles it) */}
+        <div className="hidden md:flex items-center">{nav}</div>
+      </div>
+
+      {/* Breadcrumb + probability + seen badge */}
+      <div className="flex items-center justify-between gap-2">
+        {question.chapter ? (
+          <p className="text-[11px] text-[var(--muted)]">
+            {question.chapter.name}
+            {question.subtopic ? ` → ${question.subtopic.name}` : ""}
+          </p>
+        ) : <span />}
+        <div className="flex items-center gap-1.5 shrink-0">
           {question.exam_probability === "HIGH" && (
             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
               style={{ background: "rgba(16,185,129,0.12)", border: "1px solid rgba(16,185,129,0.35)", color: "#10b981" }}>
@@ -144,31 +164,13 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
               Low Probability
             </span>
           )}
+          {isSeen && (
+            <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md"
+              style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
+              Seen
+            </span>
+          )}
         </div>
-
-        {/* Center: Q/A toggle pill — hidden on mobile (dock handles it) */}
-        <div className="hidden md:block">
-          <TogglePill active={view} onChange={(tab) => tab !== view && onToggle()} />
-        </div>
-
-        {/* Right: nav — hidden on mobile (dock handles it) */}
-        <div className="hidden md:flex items-center">{nav}</div>
-      </div>
-
-      {/* Breadcrumb + seen badge */}
-      <div className="flex items-center justify-between gap-2">
-        {question.chapter ? (
-          <p className="text-[11px] text-[var(--muted)]">
-            {question.chapter.name}
-            {question.subtopic ? ` → ${question.subtopic.name}` : ""}
-          </p>
-        ) : <span />}
-        {isSeen && (
-          <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md shrink-0"
-            style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
-            Seen
-          </span>
-        )}
       </div>
 
       {/* Content card */}
