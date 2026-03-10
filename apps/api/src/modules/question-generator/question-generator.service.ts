@@ -95,6 +95,9 @@ Each object must have exactly these fields:
 - "answer_diagram_svg": an SVG string illustrating the answer (e.g., for "Draw a well-labelled diagram" questions, draw the correct diagram here). Set to null if not needed.${args.showExamProbability ? `
 - "exam_probability": how likely is this specific question's topic and format to appear in the actual board/competitive exam — must be exactly "LOW", "MEDIUM", or "HIGH". Base this SOLELY on the reference material (PYQs and textbook passages) provided in the dynamic block. Rules: "HIGH" only if you can clearly see this subtopic/question pattern repeating across multiple years or appearing frequently in the PYQs provided; "MEDIUM" if the subtopic appears in the reference material but not with strong year-on-year repetition; "LOW" if the subtopic or question format is barely present or absent from the provided reference material. Do NOT guess — if PYQ evidence is thin, default to "LOW".` : ""}
 
+MCQ ANSWER DISTRIBUTION RULE (CRITICAL):
+When generating multiple-choice questions, the correct answer MUST be distributed unpredictably across all options (A, B, C, D). Do NOT make the same option the correct answer for consecutive questions. Across a batch, correct answers must be spread roughly evenly — no single option should dominate. Actively vary which option is correct for each question.
+
 SVG DIAGRAM RULES (apply whenever generating an SVG field):
 1. Use viewBox="0 0 480 320" — do NOT set fixed width/height attributes (use width="100%" instead).
 2. Background: transparent (no rect fill on the root <svg>).
