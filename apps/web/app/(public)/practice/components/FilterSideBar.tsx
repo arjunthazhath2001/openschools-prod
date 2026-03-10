@@ -581,7 +581,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       </div>
 
       {/* Filters */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
+      <div className={`flex-1 overflow-y-auto px-4 py-3 space-y-2 ${isMobile ? "pb-28" : ""}`}>
 
         {/* ── CURRICULUM ── */}
         <SectionLabel>Curriculum</SectionLabel>
