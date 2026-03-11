@@ -285,7 +285,7 @@ export default function HostPanel() {
                 <button
                   onClick={handleAddContestant}
                   disabled={addingContestant || !ctName || !ctUsername || !ctPassword}
-                  className="w-full py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors disabled:opacity-50"
+                  className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm font-bold transition-colors disabled:opacity-50"
                 >
                   {addingContestant ? "Adding…" : "Add Contestant"}
                 </button>
@@ -342,7 +342,7 @@ export default function HostPanel() {
               <button
                 onClick={handleGenerate}
                 disabled={generating}
-                className="w-full py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors disabled:opacity-50"
+                className="w-full py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-sm font-bold transition-colors disabled:opacity-50"
               >
                 {generating ? "Generating…" : "Generate Questions"}
               </button>
@@ -362,7 +362,7 @@ export default function HostPanel() {
                     key={q.id}
                     className={`rounded-xl p-4 transition-all duration-300 ${
                       q.status === "ACTIVE" || q.status === "BUZZED"
-                        ? "bg-[#6c47ff]/20 border border-[#6c47ff]/50"
+                        ? "bg-blue-900/30 border border-blue-600/50"
                         : q.status === "REVEALED"
                         ? "bg-zinc-800/50 border border-zinc-700/30 opacity-60"
                         : "bg-zinc-800 border border-zinc-700/50"
@@ -372,7 +372,7 @@ export default function HostPanel() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
                           <span className="text-zinc-500 text-xs">Q{q.order_index + 1}</span>
-                          <span className="text-[#6c47ff] text-xs">{GENRE_LABEL[q.genre]}</span>
+                          <span className="text-blue-400 text-xs">{GENRE_LABEL[q.genre]}</span>
                           <span className={`text-xs px-2 py-0.5 rounded-full ${
                             q.status === "ACTIVE" ? "bg-green-900 text-green-400" :
                             q.status === "BUZZED" ? "bg-red-900 text-red-400" :
@@ -394,7 +394,7 @@ export default function HostPanel() {
                           <>
                             <button
                               onClick={() => handleActivate(q.id)}
-                              className="px-3 py-1.5 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-xs font-bold transition-colors"
+                              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
                             >
                               Activate
                             </button>

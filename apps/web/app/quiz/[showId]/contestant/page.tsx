@@ -133,7 +133,7 @@ export default function ContestantPage() {
       <div className="min-h-screen bg-black flex items-center justify-center px-4">
         <div className="w-full max-w-sm">
           <div className="flex items-center gap-2 mb-8 justify-center">
-            <div className="w-8 h-8 rounded-lg bg-[#6c47ff] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
               <span className="text-white text-xs font-black">OS</span>
             </div>
             <span className="text-white font-bold tracking-wide">OpenSchools Quiz</span>
@@ -145,7 +145,7 @@ export default function ContestantPage() {
               <p className="text-red-400 text-sm text-center">{loginError}</p>
             )}
             <input
-              className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-[#6c47ff]"
+              className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-blue-600"
               placeholder="Username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -155,7 +155,7 @@ export default function ContestantPage() {
             />
             <input
               type="password"
-              className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-[#6c47ff]"
+              className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-blue-600"
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -164,7 +164,7 @@ export default function ContestantPage() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="py-3 rounded-xl bg-[#6c47ff] hover:bg-[#5a38e0] text-white font-bold transition-colors disabled:opacity-50"
+              className="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors disabled:opacity-50"
             >
               {loggingIn ? "Joining…" : "Join"}
             </button>
@@ -193,7 +193,7 @@ export default function ContestantPage() {
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-8 pb-4">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-[#6c47ff] flex items-center justify-center">
+          <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center">
             <span className="text-white text-xs font-black">OS</span>
           </div>
           <span className="text-white font-bold text-sm">OpenSchools</span>
