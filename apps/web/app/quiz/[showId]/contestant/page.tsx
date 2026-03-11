@@ -12,6 +12,7 @@ type QuizQuestion = {
   options: string[];
   genre: string;
   order_index: number;
+  image_url?: string | null;
 };
 type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 type ContestantSession = { id: number; name: string; side: "LEFT" | "RIGHT"; show_id: number; session_token: string };
@@ -219,8 +220,18 @@ export default function ContestantPage() {
         {question && (
           <>
             {/* Question */}
+            {question.image_url && (
+              <div className="rounded-2xl overflow-hidden mb-3 mt-4" style={{ height: 200 }}>
+                <img
+                  src={question.image_url}
+                  alt="Question image"
+                  className="w-full h-full object-cover object-top"
+                />
+              </div>
+            )}
+
             <div
-              className="rounded-2xl p-5 mb-5 mt-4"
+              className={`rounded-2xl p-5 mb-5 ${!question.image_url ? "mt-4" : ""}`}
               style={{ background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)", border: "1px solid #2a2a4a" }}
             >
               <p className="text-zinc-400 text-xs mb-2">Q{question.order_index + 1}</p>

@@ -5,8 +5,22 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+async function fetchWikipediaImage(subject: string): Promise<string | null> {
+  try {
+    const slug = subject.trim().replace(/ /g, "_");
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`,
+      { headers: { "User-Agent": "OpenSchools-Quiz/1.0 (arjun@openschools.space)" } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as { thumbnail?: { source: string } };
+    return data.thumbnail?.source ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const quizService = {
-  // ── Shows ─────────────────────────────────────────────────────────────────
   async createShow(title: string) {
     return prisma.quizShow.create({ data: { title } });
   },
@@ -19,9 +33,7 @@ export const quizService = {
           select: { id: true, name: true, username: true, side: true, score: true },
           orderBy: { side: "asc" },
         },
-        questions: {
-          orderBy: { order_index: "asc" },
-        },
+        questions: { orderBy: { order_index: "asc" } },
       },
     });
   },
@@ -37,13 +49,9 @@ export const quizService = {
   },
 
   async endShow(showId: number) {
-    return prisma.quizShow.update({
-      where: { id: showId },
-      data: { status: "FINISHED" },
-    });
+    return prisma.quizShow.update({ where: { id: showId }, data: { status: "FINISHED" } });
   },
 
-  // ── Contestants ───────────────────────────────────────────────────────────
   async createContestant(
     showId: number,
     name: string,
@@ -65,12 +73,8 @@ export const quizService = {
     if (!contestant) return null;
     const ok = await bcrypt.compare(password, contestant.password_hash);
     if (!ok) return null;
-
     const session_token = crypto.randomUUID();
-    await prisma.quizContestant.update({
-      where: { id: contestant.id },
-      data: { session_token },
-    });
+    await prisma.quizContestant.update({ where: { id: contestant.id }, data: { session_token } });
     return {
       id: contestant.id,
       name: contestant.name,
@@ -87,7 +91,6 @@ export const quizService = {
     });
   },
 
-  // ── Questions ─────────────────────────────────────────────────────────────
   async generateQuestions(
     showId: number,
     genre: string,
@@ -96,26 +99,36 @@ export const quizService = {
   ) {
     const topicLine = topicHint ? `Focus area: ${topicHint}.` : "";
     const genreLabel = genre.replace(/_/g, " ").toLowerCase();
-
     const easyCount = Math.max(1, count - 2);
-    const hardCount = Math.min(2, count);
 
     const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
 
-DIFFICULTY SPLIT — follow this exactly:
-- Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience (non-experts) should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. The wrong options must be tempting enough that people second-guess themselves.
-- Questions ${easyCount + 1} to ${count}: HARD. Obscure, niche, or specialist facts that most people would NOT know. Surprising or counterintuitive answers are ideal.
+DIFFICULTY SPLIT:
+- Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. Wrong options must tempt people to second-guess.
+- Questions ${easyCount + 1} to ${count}: MEDIUM-HARD. Challenging facts a well-read person might know but the average person would struggle with.
 
-STRICT RULES FOR ALL QUESTIONS:
-1. Question text: maximum 20 words. One clear factual question.
-2. Options: EXACTLY 4 options. Each option MUST be a SINGLE WORD — no phrases, no multi-word answers. (e.g. "Paris", "Newton", "1947", "Oxygen")
-3. Wrong options must be plausible — same category as the correct answer. No obviously wrong distractors.
-4. correct_index: 0-based index of the correct option in the array. Just pick whatever position feels natural — the server will randomise positions automatically, so don't worry about spreading them.
-5. Do NOT repeat questions or reuse the same word across options in one question.
-6. Return ONLY a valid JSON array. No markdown, no explanation, nothing outside the JSON.
+IMAGE QUESTION — mandatory:
+- Exactly ONE of questions 1 to ${easyCount} must be a visual identification question about a well-known person relevant to the topic.
+- For that question: set "question_text" to something like "Who is this world leader?" (max 6 words) and add "image_subject" with their full name (e.g. "Benjamin Netanyahu").
+- The correct option for the image question must be their surname (single word).
+- All other questions must NOT have "image_subject".
+
+RULES FOR ALL QUESTIONS:
+1. Question text: maximum 20 words.
+2. Options: EXACTLY 4, each a SINGLE WORD only (e.g. "Paris", "1947", "Messi"). No phrases.
+3. Wrong options must be plausible — same category as the correct answer.
+4. correct_index: 0-based index of the correct option.
+5. No repeated questions or duplicate words within one question's options.
+6. Return ONLY a valid JSON array — no markdown, no text outside the JSON.
 
 Output format:
 [
+  {
+    "question_text": "Who is this world leader?",
+    "image_subject": "Benjamin Netanyahu",
+    "options": ["Abbas", "Netanyahu", "Gantz", "Lapid"],
+    "correct_index": 1
+  },
   {
     "question_text": "Which planet is known as the Red Planet?",
     "options": ["Venus", "Mars", "Jupiter", "Saturn"],
@@ -132,27 +145,39 @@ Output format:
     const raw = (message.content[0] as { type: string; text: string }).text.trim();
     const jsonStart = raw.indexOf("[");
     const jsonEnd = raw.lastIndexOf("]") + 1;
-    const parsed: { question_text: string; options: string[]; correct_index: number }[] =
-      JSON.parse(raw.slice(jsonStart, jsonEnd));
+    const parsed: {
+      question_text: string;
+      options: string[];
+      correct_index: number;
+      image_subject?: string;
+    }[] = JSON.parse(raw.slice(jsonStart, jsonEnd));
 
-    // Server-side shuffle: randomise correct answer position for every question
-    // so the answer is never predictably at the same index regardless of what Claude chose.
-    const shuffled = parsed.map((q) => {
+    // Fetch Wikipedia images in parallel for image questions
+    const withImages = await Promise.all(
+      parsed.map(async (q) => ({
+        ...q,
+        image_url: q.image_subject ? await fetchWikipediaImage(q.image_subject) : null,
+      }))
+    );
+
+    // Server-side shuffle: randomise correct answer position
+    const shuffled = withImages.map((q) => {
       const correctWord = q.options[q.correct_index]!;
-      // Build a new options array with the correct answer placed at a random position
       const newIndex = Math.floor(Math.random() * 4);
       const wrongs = q.options.filter((_, i) => i !== q.correct_index);
-      // Insert correct answer at newIndex, fill rest with wrongs
       const newOptions: string[] = [];
-      let wrongCursor = 0;
+      let w = 0;
       for (let i = 0; i < 4; i++) {
-        if (i === newIndex) newOptions.push(correctWord);
-        else newOptions.push(wrongs[wrongCursor++]!);
+        newOptions.push(i === newIndex ? correctWord : wrongs[w++]!);
       }
-      return { question_text: q.question_text, options: newOptions, correct_index: newIndex };
+      return {
+        question_text: q.question_text,
+        options: newOptions,
+        correct_index: newIndex,
+        image_url: q.image_url ?? null,
+      };
     });
 
-    // Find current max order_index
     const existing = await prisma.quizQuestion.findFirst({
       where: { show_id: showId },
       orderBy: { order_index: "desc" },
@@ -160,7 +185,7 @@ Output format:
     });
     let nextIndex = (existing?.order_index ?? -1) + 1;
 
-    const created = await prisma.$transaction(
+    return prisma.$transaction(
       shuffled.map((q) =>
         prisma.quizQuestion.create({
           data: {
@@ -170,29 +195,23 @@ Output format:
             question_text: q.question_text,
             options: q.options,
             correct_index: q.correct_index,
+            image_url: q.image_url,
           },
         })
       )
     );
-    return created;
   },
 
   async deleteQuestion(questionId: number) {
+    // Delete child buzzes first to satisfy FK constraint
+    await prisma.quizBuzz.deleteMany({ where: { question_id: questionId } });
     return prisma.quizQuestion.delete({ where: { id: questionId } });
   },
 
-  // ── Game flow ─────────────────────────────────────────────────────────────
   async activateQuestion(questionId: number) {
     const q = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
-    if (q.status !== "PENDING")
-      throw new Error(`Question is already ${q.status}`);
-
-    // Update show status to ACTIVE on first activation
-    await prisma.quizShow.update({
-      where: { id: q.show_id },
-      data: { status: "ACTIVE" },
-    });
-
+    if (q.status !== "PENDING") throw new Error(`Question is already ${q.status}`);
+    await prisma.quizShow.update({ where: { id: q.show_id }, data: { status: "ACTIVE" } });
     return prisma.quizQuestion.update({
       where: { id: questionId },
       data: { status: "ACTIVE", activated_at: new Date() },
@@ -200,41 +219,23 @@ Output format:
   },
 
   async recordBuzz(questionId: number, contestantId: number) {
-    const question = await prisma.quizQuestion.findUniqueOrThrow({
-      where: { id: questionId },
-    });
-    if (question.status !== "ACTIVE") return null; // buzzing is closed
+    const question = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
+    if (question.status !== "ACTIVE" || !question.activated_at) return null;
 
-    const activatedAt = question.activated_at;
-    if (!activatedAt) return null;
-
-    const now = new Date();
-    const deltaMs = now.getTime() - activatedAt.getTime();
-
-    // Check if already a winner for this question
+    const deltaMs = Date.now() - question.activated_at.getTime();
     const existing = await prisma.quizBuzz.findFirst({
       where: { question_id: questionId, is_winner: true },
     });
-
     const isWinner = !existing;
 
     const buzz = await prisma.quizBuzz.create({
-      data: {
-        question_id: questionId,
-        contestant_id: contestantId,
-        delta_ms: deltaMs,
-        is_winner: isWinner,
-      },
+      data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
       include: { contestant: { select: { name: true, side: true } } },
     });
 
     if (isWinner) {
-      await prisma.quizQuestion.update({
-        where: { id: questionId },
-        data: { status: "BUZZED" },
-      });
+      await prisma.quizQuestion.update({ where: { id: questionId }, data: { status: "BUZZED" } });
     }
-
     return buzz;
   },
 
@@ -244,21 +245,17 @@ Output format:
       data: { is_correct: isCorrect },
       include: { contestant: true },
     });
-
     if (isCorrect) {
       await prisma.quizContestant.update({
         where: { id: buzz.contestant_id },
         data: { score: { increment: 1 } },
       });
     }
-
-    // Return updated scores
     const contestants = await prisma.quizContestant.findMany({
       where: { show_id: buzz.contestant.show_id },
       select: { id: true, name: true, side: true, score: true },
       orderBy: { side: "asc" },
     });
-
     return { buzz, contestants };
   },
 

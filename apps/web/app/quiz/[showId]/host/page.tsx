@@ -14,6 +14,7 @@ type QuizQuestion = {
   genre: string;
   order_index: number;
   status: "PENDING" | "ACTIVE" | "BUZZED" | "REVEALED";
+  image_url?: string | null;
   correct_index: number;
 };
 type Show = { id: number; title: string; status: string; host_token: string; contestants: Contestant[]; questions: QuizQuestion[] };
@@ -381,7 +382,12 @@ export default function HostPanel() {
                             {q.status}
                           </span>
                         </div>
-                        <p className="text-white text-sm font-semibold">{q.question_text}</p>
+                        <div className="flex items-center gap-2">
+                          {q.image_url && (
+                            <img src={q.image_url} alt="" className="w-8 h-8 rounded-md object-cover flex-shrink-0" />
+                          )}
+                          <p className="text-white text-sm font-semibold">{q.question_text}</p>
+                        </div>
                       </div>
                       <div className="flex gap-2 flex-shrink-0">
                         {q.status === "PENDING" && (

@@ -1148,6 +1148,7 @@ model QuizQuestion {
   correct_index Int
   status        QuizQuestionStatus @default(PENDING)
   activated_at  DateTime?
+  image_url     String?            @db.Text
   created_at    DateTime           @default(now())
 
   show   QuizShow   @relation(fields: [show_id], references: [id])

@@ -13,6 +13,7 @@ type QuizQuestion = {
   options: string[];
   genre: string;
   order_index: number;
+  image_url?: string | null;
 };
 type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 
@@ -149,6 +150,17 @@ export default function StreamWidget() {
                   Q{question.order_index + 1}
                 </span>
               </div>
+
+              {/* Image (for image-based questions) */}
+              {question.image_url && (
+                <div className="rounded-2xl overflow-hidden mb-4" style={{ height: 180 }}>
+                  <img
+                    src={question.image_url}
+                    alt="Question image"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
+              )}
 
               {/* Question text */}
               <div
