@@ -40,7 +40,10 @@ function timeAgo(iso: string) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
-function Avatar({ name }: { name: string }) {
+function Avatar({ name, imageUrl }: { name: string; imageUrl?: string | null }) {
+  if (imageUrl) {
+    return <img src={imageUrl} alt={name} className="w-6 h-6 rounded-full object-cover shrink-0" />;
+  }
   const initials = name.trim().slice(0, 2).toUpperCase();
   const colors   = ["from-blue-700 to-sky-300", "from-blue-600 to-blue-300", "from-blue-800 to-sky-400", "from-blue-500 to-sky-200"];
   const color    = colors[name.charCodeAt(0) % colors.length];
@@ -255,8 +258,8 @@ function CommentForm({
 }
 
 /* ─── CommentNode ────────────────────────────────────────── */
-function CommentNode({ comment, questionId, onRefresh, onImageClick, username }: {
-  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; username?: string;
+function CommentNode({ comment, questionId, onRefresh, onImageClick, username, userImageUrl }: {
+  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; username?: string; userImageUrl?: string | null;
 }) {
   const [replying,    setReplying] = useState(false);
   const [showReplies, setShow]     = useState(true);
@@ -291,7 +294,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
   return (
     <div className="space-y-1.5">
       <div className="flex gap-2">
-        <Avatar name={name} />
+        <Avatar name={name} imageUrl={isOwner ? userImageUrl : null} />
         <div className="flex-1 min-w-0">
           <div className="glass rounded-xl px-2.5 py-2 space-y-0.5">
             <div className="flex items-center justify-between gap-2">
@@ -366,7 +369,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
                 className="overflow-hidden mt-1.5 ml-2 pl-2.5 border-l border-[var(--card-border)] space-y-2"
               >
                 {comment.replies!.map((r) => (
-                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} username={username} />
+                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} username={username} userImageUrl={userImageUrl} />
                 ))}
               </motion.div>
             )}
@@ -379,6 +382,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
 
 /* ─── CommentsPanel ──────────────────────────────────────── */
 export default function CommentsPanel({ questionId, username, onAuthRequired }: { questionId: number; username?: string; onAuthRequired?: () => void }) {
+  const { user } = useUser();
   const [comments,    setComments]    = useState<Comment[]>([]);
   const [count,       setCount]       = useState(0);
   const [loading,     setLoading]     = useState(false);
@@ -448,7 +452,7 @@ export default function CommentsPanel({ questionId, username, onAuthRequired }: 
         ) : (
           <div className="space-y-3">
             {comments.map((c) => (
-              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} username={username} />
+              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} username={username} userImageUrl={user?.imageUrl} />
             ))}
           </div>
         )}
