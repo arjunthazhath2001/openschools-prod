@@ -22,6 +22,61 @@ type QuizQuestion = {
 type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
+
+function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
+  try {
+    const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const t = ctx.currentTime;
+
+    if (type === "buzz") {
+      // Sharp sawtooth blast dropping in pitch
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, t); osc.frequency.exponentialRampToValueAtTime(60, t + 0.3);
+      g.gain.setValueAtTime(0.55, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      osc.start(t); osc.stop(t + 0.3);
+    }
+
+    if (type === "correct") {
+      // Ascending C-E-G-C arpeggio
+      [523, 659, 784, 1047].forEach((freq, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.connect(g); g.connect(ctx.destination);
+        osc.type = "sine"; osc.frequency.value = freq;
+        const s = t + i * 0.12;
+        g.gain.setValueAtTime(0.35, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.4);
+        osc.start(s); osc.stop(s + 0.4);
+      });
+    }
+
+    if (type === "wrong") {
+      // Descending wah-wah
+      [380, 300].forEach((freq, i) => {
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.connect(g); g.connect(ctx.destination);
+        osc.type = "sawtooth";
+        const s = t + i * 0.22;
+        osc.frequency.setValueAtTime(freq, s); osc.frequency.exponentialRampToValueAtTime(freq * 0.5, s + 0.2);
+        g.gain.setValueAtTime(0.3, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.22);
+        osc.start(s); osc.stop(s + 0.22);
+      });
+    }
+
+    if (type === "reveal") {
+      // Swoosh up + sparkle
+      const osc = ctx.createOscillator(); const g = ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(300, t); osc.frequency.exponentialRampToValueAtTime(1400, t + 0.18);
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+      osc.start(t); osc.stop(t + 0.22);
+    }
+
+    setTimeout(() => ctx.close(), 2000);
+  } catch { /* audio blocked */ }
+}
+
 const GENRE_LABEL: Record<string, string> = {
   CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
   SPORTS: "Sports", GEOGRAPHY: "Geography", GENERAL_KNOWLEDGE: "General Knowledge",
@@ -38,9 +93,19 @@ export default function StreamWidget() {
   const [displayId, setDisplayId] = useState<number | null>(null);
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null); // host's visual selection
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
+
+  // Refs for use inside socket handlers (avoid stale closures)
+  const displayIdRef = useRef<number | null>(null);
+  const questionsRef = useRef<QuizQuestion[]>([]);
+  const selectedIndexRef = useRef<number | null>(null);
+  const buzzWinnerRef = useRef<BuzzWinner | null>(null);
+  useEffect(() => { displayIdRef.current = displayId; }, [displayId]);
+  useEffect(() => { questionsRef.current = questions; }, [questions]);
+  useEffect(() => { selectedIndexRef.current = selectedIndex; }, [selectedIndex]);
+  useEffect(() => { buzzWinnerRef.current = buzzWinner; }, [buzzWinner]);
 
   useEffect(() => {
     fetch(`${API}/quiz/shows/${showId}`)
@@ -63,6 +128,11 @@ export default function StreamWidget() {
     socket.on("connect", () => socket.emit("join_show", { showId: Number(showId) }));
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
+      // If same question that had a buzz winner is resetting → wrong answer
+      const prevQ = questionsRef.current.find((p) => p.id === q.id);
+      if (prevQ?.status === "BUZZED" && buzzWinnerRef.current) {
+        playSound("wrong");
+      }
       setQuestions((prev) => {
         const existing = prev.find((p) => p.id === q.id);
         const merged = existing ? { ...existing, ...q, status: "ACTIVE" } : { ...q, status: "ACTIVE" };
@@ -78,9 +148,15 @@ export default function StreamWidget() {
       setImageExpanded(false);
     });
 
-    socket.on("buzz_winner", (data: BuzzWinner) => setBuzzWinner(data));
+    socket.on("buzz_winner", (data: BuzzWinner) => {
+      playSound("buzz");
+      setBuzzWinner(data);
+    });
 
     socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
+      // If host had selected the correct option → triumphant; otherwise swoosh reveal
+      const sel = selectedIndexRef.current;
+      playSound(sel !== null && sel === correct_index ? "correct" : "reveal");
       setRevealedIndex(correct_index);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
@@ -109,16 +185,32 @@ export default function StreamWidget() {
           setDisplayId(nextQ.id);
           setBuzzWinner(null);
           setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
+          setSelectedIndex(null);
         }
       } else if (e.key === "ArrowLeft" && prevQ) {
         setDisplayId(prevQ.id);
         setBuzzWinner(null);
         setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
+        setSelectedIndex(null);
       }
     }
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [prevQ, nextQ, showId]);
+
+  // A key → reveal answer
+  useEffect(() => {
+    function handleAKey(e: KeyboardEvent) {
+      if (e.key === "a" || e.key === "A") {
+        const q = questionsRef.current.find((q) => q.id === displayIdRef.current);
+        if (!q) return;
+        if (q.status !== "ACTIVE" && q.status !== "BUZZED") return;
+        fetch(`${API}/quiz/shows/${showId}/questions/${q.id}/reveal`, { method: "POST" });
+      }
+    }
+    window.addEventListener("keydown", handleAKey);
+    return () => window.removeEventListener("keydown", handleAKey);
+  }, [showId]);
 
   async function handlePrev() {
     if (!prevQ) return;
@@ -331,21 +423,6 @@ export default function StreamWidget() {
                   );
                 })}
               </div>
-
-              {/* Reveal answer button — only when question is live and not yet revealed */}
-              {canReveal && (
-                <button
-                  onClick={handleReveal}
-                  className="flex-shrink-0 w-full rounded-xl py-2 text-xs font-bold uppercase tracking-widest transition-all duration-150"
-                  style={{
-                    background: "rgba(34,197,94,0.15)",
-                    border: "1px solid rgba(34,197,94,0.4)",
-                    color: "#4ade80",
-                  }}
-                >
-                  Reveal Answer ✓
-                </button>
-              )}
 
               {/* Buzz indicator */}
               {buzzWinner && (
