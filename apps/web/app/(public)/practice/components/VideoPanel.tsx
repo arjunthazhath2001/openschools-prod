@@ -1,6 +1,7 @@
 "use client";
 
 import { Play } from "lucide-react";
+import { motion } from "framer-motion";
 
 const YT_LOGO = "https://res.cloudinary.com/dnque9ctb/image/upload/v1773171467/YouTube_full-color_icon__2017.svg_daffmc.webp";
 
@@ -13,9 +14,22 @@ const LANGS = [
 
 export default function VideoPanel({ questionNumber }: { questionNumber: number }) {
   return (
-    <div className="rounded-2xl overflow-hidden" style={{ background: "var(--card-solid)", border: "1px solid var(--card-border)" }}>
+    <div
+      className="rounded-2xl overflow-hidden"
+      style={{
+        background: "var(--card-solid)",
+        border: "1px solid rgba(255,255,255,0.18)",
+        boxShadow: "0 0 0 1px rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.15), 0 8px 32px rgba(0,0,0,0.35)",
+      }}
+    >
       {/* Header */}
-      <div className="px-4 py-3 flex items-center gap-2.5" style={{ borderBottom: "1px solid var(--card-border)" }}>
+      <div
+        className="px-4 py-3 flex items-center gap-2.5"
+        style={{
+          borderBottom: "1px solid rgba(255,255,255,0.08)",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.05) 0%, transparent 100%)",
+        }}
+      >
         <img src={YT_LOGO} alt="YouTube" className="w-7 h-7 object-contain shrink-0" />
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-[var(--foreground)]">Watch Explanations</p>
@@ -32,18 +46,17 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
       {/* Language buttons */}
       <div className="p-3 grid grid-cols-2 gap-2">
         {LANGS.map((lang) => (
-          <button
+          <motion.button
             key={lang.label}
-            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer text-left transition-all duration-200 hover:scale-[1.02]"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer text-left"
             style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
-            onMouseEnter={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = lang.color;
-              (e.currentTarget as HTMLButtonElement).style.background = `${lang.color}18`;
+            whileHover={{
+              scale: 1.04,
+              borderColor: lang.color,
+              backgroundColor: `${lang.color}18`,
+              transition: { duration: 0.25, ease: "easeOut" },
             }}
-            onMouseLeave={(e) => {
-              (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--card-border)";
-              (e.currentTarget as HTMLButtonElement).style.background = "var(--card-bg)";
-            }}
+            whileTap={{ scale: 0.97 }}
           >
             <div
               className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0"
@@ -55,7 +68,7 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
               <p className="text-[12px] font-semibold text-[var(--foreground)] truncate">{lang.native}</p>
               <p className="text-[9px] text-[var(--muted)] truncate">{lang.label}</p>
             </div>
-          </button>
+          </motion.button>
         ))}
       </div>
     </div>
