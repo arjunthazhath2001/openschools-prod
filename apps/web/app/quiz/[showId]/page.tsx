@@ -96,6 +96,30 @@ export default function StreamWidget() {
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Countdown timer
+  const TIMER_SECONDS = 10;
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function startTimer() {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    setTimeLeft(TIMER_SECONDS);
+    countdownRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev === null || prev <= 1) {
+          clearInterval(countdownRef.current!);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    setTimeLeft(null);
+  }
+
   // Refs for use inside socket handlers (avoid stale closures)
   const displayIdRef = useRef<number | null>(null);
   const questionsRef = useRef<QuizQuestion[]>([]);
@@ -156,6 +180,7 @@ export default function StreamWidget() {
       setRevealedIndex(null);
       setSelectedIndex(null);
       setImageExpanded(false);
+      startTimer();
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -167,6 +192,7 @@ export default function StreamWidget() {
       playSound("correct");
       setColorMode("correct");
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      stopTimer();
       setRevealedIndex(correct_index);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
@@ -181,6 +207,7 @@ export default function StreamWidget() {
     return () => {
       socket.disconnect();
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      if (countdownRef.current) clearInterval(countdownRef.current);
     };
   }, [showId]);
 
@@ -608,30 +635,46 @@ export default function StreamWidget() {
                 <span className="text-white font-black text-2xl leading-none">‹</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                {questions.map((q) => (
-                  <button
-                    key={q.id}
-                    onClick={() => {
-                      setDisplayId(q.id);
-                      setBuzzWinner(null);
-                      setRevealedIndex(q.status === "REVEALED" ? q.correct_index : null);
-                      setColorMode(q.status === "REVEALED" ? "correct" : "none");
-                      setSelectedIndex(null);
-                
-                    }}
-                    className="rounded-full transition-all duration-200"
-                    style={{
-                      width: q.id === displayId ? 22 : 8,
-                      height: 8,
-                      background:
-                        q.status === "ACTIVE" || q.status === "BUZZED" ? accent :
-                        q.status === "REVEALED" ? "#22c55e" :
-                        q.id === displayId ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)",
-                    }}
-                  />
-                ))}
-              </div>
+              {/* Circular countdown timer */}
+              {(() => {
+                const radius = 22;
+                const circ = 2 * Math.PI * radius;
+                const progress = timeLeft !== null ? timeLeft / TIMER_SECONDS : 0;
+                const offset = circ * (1 - progress);
+                const timerColor = timeLeft === null ? accentBg(0.4)
+                  : timeLeft > 5 ? "#22c55e"
+                  : timeLeft > 2 ? "#f59e0b"
+                  : "#ef4444";
+                return (
+                  <div style={{ position: "relative", width: 56, height: 56, flexShrink: 0 }}>
+                    <svg width="56" height="56" style={{ transform: "rotate(-90deg)" }}>
+                      {/* Track */}
+                      <circle cx="28" cy="28" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3.5" />
+                      {/* Progress arc */}
+                      <circle
+                        cx="28" cy="28" r={radius} fill="none"
+                        stroke={timerColor}
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeDasharray={circ}
+                        strokeDashoffset={offset}
+                        style={{ transition: "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
+                      />
+                    </svg>
+                    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <span style={{
+                        color: timeLeft !== null ? timerColor : "rgba(255,255,255,0.3)",
+                        fontSize: timeLeft !== null ? 18 : 13,
+                        fontWeight: 900,
+                        lineHeight: 1,
+                        transition: "color 0.3s ease",
+                      }}>
+                        {timeLeft !== null ? timeLeft : "—"}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <button
                 onClick={handleNext}
