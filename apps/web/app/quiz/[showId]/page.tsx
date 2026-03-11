@@ -29,7 +29,6 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     const t = ctx.currentTime;
 
     if (type === "buzz") {
-      // Sharp sawtooth blast dropping in pitch
       const osc = ctx.createOscillator(); const g = ctx.createGain();
       osc.connect(g); g.connect(ctx.destination);
       osc.type = "sawtooth";
@@ -39,7 +38,6 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "correct") {
-      // Ascending C-E-G-C arpeggio
       [523, 659, 784, 1047].forEach((freq, i) => {
         const osc = ctx.createOscillator(); const g = ctx.createGain();
         osc.connect(g); g.connect(ctx.destination);
@@ -51,7 +49,6 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "wrong") {
-      // Descending wah-wah
       [380, 300].forEach((freq, i) => {
         const osc = ctx.createOscillator(); const g = ctx.createGain();
         osc.connect(g); g.connect(ctx.destination);
@@ -64,7 +61,6 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "reveal") {
-      // Swoosh up + sparkle
       const osc = ctx.createOscillator(); const g = ctx.createGain();
       osc.connect(g); g.connect(ctx.destination);
       osc.type = "sine";
@@ -96,6 +92,9 @@ export default function StreamWidget() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
+  // "none" = default blue, "correct" = green, "wrong" = red
+  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
+  const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Refs for use inside socket handlers (avoid stale closures)
   const displayIdRef = useRef<number | null>(null);
@@ -118,7 +117,11 @@ export default function StreamWidget() {
         const active = qs.find((q) => q.status === "ACTIVE" || q.status === "BUZZED");
         const revealed = !active && [...qs].reverse().find((q) => q.status === "REVEALED");
         if (active) setDisplayId(active.id);
-        else if (revealed) { setDisplayId(revealed.id); setRevealedIndex(revealed.correct_index); }
+        else if (revealed) {
+          setDisplayId(revealed.id);
+          setRevealedIndex(revealed.correct_index);
+          setColorMode("correct");
+        }
       });
   }, [showId]);
 
@@ -128,10 +131,17 @@ export default function StreamWidget() {
     socket.on("connect", () => socket.emit("join_show", { showId: Number(showId) }));
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
-      // If same question that had a buzz winner is resetting → wrong answer
       const prevQ = questionsRef.current.find((p) => p.id === q.id);
-      if (prevQ?.status === "BUZZED" && buzzWinnerRef.current) {
+      const isWrongReset = prevQ?.status === "BUZZED" && buzzWinnerRef.current !== null;
+      if (isWrongReset) {
         playSound("wrong");
+        setColorMode("wrong");
+        // Clear any pending wrong timer, set new one to revert after 2s
+        if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+        wrongTimerRef.current = setTimeout(() => setColorMode("none"), 2000);
+      } else {
+        if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+        setColorMode("none");
       }
       setQuestions((prev) => {
         const existing = prev.find((p) => p.id === q.id);
@@ -154,9 +164,9 @@ export default function StreamWidget() {
     });
 
     socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
-      // If host had selected the correct option → triumphant; otherwise swoosh reveal
-      const sel = selectedIndexRef.current;
-      playSound(sel !== null && sel === correct_index ? "correct" : "reveal");
+      playSound("correct");
+      setColorMode("correct");
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
       setRevealedIndex(correct_index);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
@@ -168,7 +178,10 @@ export default function StreamWidget() {
       setShowEnded(true);
     });
 
-    return () => { socket.disconnect(); };
+    return () => {
+      socket.disconnect();
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+    };
   }, [showId]);
 
   const question = questions.find((q) => q.id === displayId) ?? null;
@@ -185,12 +198,14 @@ export default function StreamWidget() {
           setDisplayId(nextQ.id);
           setBuzzWinner(null);
           setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
+          setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
           setSelectedIndex(null);
         }
       } else if (e.key === "ArrowLeft" && prevQ) {
         setDisplayId(prevQ.id);
         setBuzzWinner(null);
         setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
+        setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
         setSelectedIndex(null);
       }
     }
@@ -217,6 +232,7 @@ export default function StreamWidget() {
     setDisplayId(prevQ.id);
     setBuzzWinner(null);
     setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
+    setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
     setSelectedIndex(null);
     setImageExpanded(false);
   }
@@ -229,6 +245,7 @@ export default function StreamWidget() {
       setDisplayId(nextQ.id);
       setBuzzWinner(null);
       setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
+      setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
       setSelectedIndex(null);
       setImageExpanded(false);
     }
@@ -237,13 +254,7 @@ export default function StreamWidget() {
   function handleOptionClick(i: number) {
     if (!question || revealedIndex !== null) return;
     if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
-    // Visual-only: toggle selection. Does NOT reveal the answer.
     setSelectedIndex((prev) => (prev === i ? null : i));
-  }
-
-  async function handleReveal() {
-    if (!question || revealedIndex !== null) return;
-    await fetch(`${API}/quiz/shows/${showId}/questions/${question.id}/reveal`, { method: "POST" });
   }
 
   const left = contestants.find((c) => c.side === "LEFT");
@@ -252,16 +263,13 @@ export default function StreamWidget() {
   const isLive = question && (question.status === "ACTIVE" || question.status === "BUZZED");
   const canSelect = !!(isLive && revealedIndex === null);
 
-  // Background overlay: red when option selected, green when correct revealed, red when wrong revealed
-  const overlayColor =
-    revealedIndex !== null && selectedIndex !== null && selectedIndex === revealedIndex
-      ? "rgba(34,197,94,0.25)"   // correct → green
-      : revealedIndex !== null && selectedIndex !== null && selectedIndex !== revealedIndex
-      ? "rgba(239,68,68,0.28)"   // wrong → red
-      : selectedIndex !== null
-      ? "rgba(239,68,68,0.22)"   // selected, not yet revealed → red
-      : "transparent";
-  const overlayVisible = overlayColor !== "transparent";
+  // Theme colors based on colorMode
+  const isCorrect = colorMode === "correct";
+  const isWrong = colorMode === "wrong";
+  const accent = isCorrect ? "#22c55e" : isWrong ? "#ef4444" : "#3b82f6";
+  const accentLight = isCorrect ? "#86efac" : isWrong ? "#fca5a5" : "#93c5fd";
+  const accentBg = (a: number) =>
+    isCorrect ? `rgba(34,197,94,${a})` : isWrong ? `rgba(239,68,68,${a})` : `rgba(59,130,246,${a})`;
 
   return (
     <>
@@ -273,6 +281,17 @@ export default function StreamWidget() {
         }
         .quiz-bg {
           background: linear-gradient(135deg, #030a1a, #071535, #0c2470, #071535, #030a1a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+          transition: background 0.6s ease;
+        }
+        .quiz-bg[data-mode="correct"] {
+          background: linear-gradient(135deg, #021a0a, #052e0d, #0a5c1e, #064e1b, #021a0a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+        }
+        .quiz-bg[data-mode="wrong"] {
+          background: linear-gradient(135deg, #1a0202, #2e0505, #7f1d1d, #4e0606, #1a0202);
           background-size: 400% 400%;
           animation: gradientFlow 14s ease infinite;
         }
@@ -305,32 +324,24 @@ export default function StreamWidget() {
       {/* Mobile portrait frame — 390px wide, height capped to viewport */}
       <div
         className="quiz-bg"
+        data-mode={colorMode}
         style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
       >
-        {/* Full-frame color overlay (red/green flash) */}
-        <div style={{
-          position: "absolute", inset: 0, pointerEvents: "none",
-          background: overlayColor,
-          opacity: overlayVisible ? 1 : 0,
-          transition: "opacity 0.4s ease, background 0.3s ease",
-          zIndex: 0,
-        }} />
-
-        {/* All content — above the overlay */}
-        <div className="flex flex-col" style={{ position: "relative", zIndex: 1, height: "100%" }}>
+        {/* All content */}
+        <div className="flex flex-col" style={{ height: "100%" }}>
 
         {/* Logo + genre */}
         <div className="flex flex-col items-center pt-6 pb-2 px-6 flex-shrink-0">
           <img src={LOGO} alt="OpenSchools" style={{ width: 44, height: 44, objectFit: "contain" }} />
           <span className="text-white font-bold text-sm tracking-wide mt-1">OpenSchools</span>
           {question && (
-            <span className="text-blue-300 text-xs font-semibold uppercase tracking-widest mt-0.5">
+            <span className="text-xs font-semibold uppercase tracking-widest mt-0.5" style={{ color: accentLight }}>
               {GENRE_LABEL[question.genre] ?? question.genre}
             </span>
           )}
         </div>
 
-        {/* Main content — fills available space, no overflow */}
+        {/* Main content */}
         <div className="flex-1 flex flex-col px-5 min-h-0">
           {!question && !showEnded && (
             <div className="flex-1 flex items-center justify-center">
@@ -350,7 +361,7 @@ export default function StreamWidget() {
               <div className="flex gap-6 mt-4">
                 {contestants.map((c) => (
                   <div key={c.id} className="text-center">
-                    <p className="text-blue-200/60 text-xs mb-1">{c.name}</p>
+                    <p className="text-zinc-400 text-xs mb-1">{c.name}</p>
                     <p className="text-white text-3xl font-black">{c.score}</p>
                   </div>
                 ))}
@@ -362,10 +373,12 @@ export default function StreamWidget() {
             <div className="flex flex-col flex-1 min-h-0 gap-2.5">
               {/* Q number + LIVE badge */}
               <div className="flex items-center gap-2 flex-shrink-0">
-                <span className="text-blue-300/60 text-xs">Q{question.order_index + 1}</span>
+                <span className="text-xs" style={{ color: `${accentLight}99` }}>Q{question.order_index + 1}</span>
                 {isLive && (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
-                    style={{ background: "rgba(59,130,246,0.2)", color: "#60a5fa", border: "1px solid rgba(59,130,246,0.4)" }}>
+                  <span
+                    className="text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
+                    style={{ background: accentBg(0.2), color: accentLight, border: `1px solid ${accentBg(0.4)}` }}
+                  >
                     LIVE
                   </span>
                 )}
@@ -386,8 +399,12 @@ export default function StreamWidget() {
               <div
                 className="rounded-2xl p-4 flex-shrink-0"
                 style={{
-                  background: "linear-gradient(135deg, rgba(7,21,53,0.9) 0%, rgba(12,36,112,0.5) 100%)",
-                  border: "1px solid rgba(59,130,246,0.25)",
+                  background: isCorrect
+                    ? "linear-gradient(135deg, rgba(2,26,10,0.9) 0%, rgba(10,92,30,0.5) 100%)"
+                    : isWrong
+                    ? "linear-gradient(135deg, rgba(26,2,2,0.9) 0%, rgba(127,29,29,0.5) 100%)"
+                    : "linear-gradient(135deg, rgba(7,21,53,0.9) 0%, rgba(12,36,112,0.5) 100%)",
+                  border: `1px solid ${accentBg(0.3)}`,
                 }}
               >
                 <p className="text-white text-base font-bold leading-snug text-center">
@@ -398,33 +415,33 @@ export default function StreamWidget() {
               {/* Options */}
               <div className="grid grid-cols-2 gap-2 flex-shrink-0">
                 {question.options.map((opt, i) => {
-                  const isCorrect = revealedIndex === i;
-                  const isWrong = revealedIndex !== null && revealedIndex !== i;
-                  const isSelected = selectedIndex === i && revealedIndex === null;
+                  const optCorrect = revealedIndex === i;
+                  const optWrong = revealedIndex !== null && revealedIndex !== i;
+                  const optSelected = selectedIndex === i && revealedIndex === null;
                   return (
                     <div
                       key={i}
                       onClick={() => canSelect && handleOptionClick(i)}
                       className={`option-card${canSelect ? " can-click" : ""} rounded-xl p-3 flex items-start gap-2`}
                       style={{
-                        background: isCorrect
+                        background: optCorrect
                           ? "rgba(34,197,94,0.2)"
-                          : isSelected
+                          : optSelected
                           ? "rgba(239,68,68,0.2)"
-                          : isWrong
+                          : optWrong
                           ? "rgba(255,255,255,0.03)"
                           : "rgba(255,255,255,0.08)",
-                        border: isCorrect
+                        border: optCorrect
                           ? "1px solid #22c55e"
-                          : isSelected
+                          : optSelected
                           ? "1px solid rgba(239,68,68,0.7)"
-                          : isWrong
+                          : optWrong
                           ? "1px solid rgba(255,255,255,0.04)"
-                          : "1px solid rgba(255,255,255,0.12)",
+                          : `1px solid ${accentBg(0.2)}`,
                         cursor: canSelect ? "pointer" : "default",
-                        boxShadow: isCorrect
-                          ? "0 0 24px rgba(34,197,94,0.25)"
-                          : isSelected
+                        boxShadow: optCorrect
+                          ? "0 0 24px rgba(34,197,94,0.3)"
+                          : optSelected
                           ? "0 0 20px rgba(239,68,68,0.3)"
                           : undefined,
                       }}
@@ -432,13 +449,13 @@ export default function StreamWidget() {
                       <span
                         className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
                         style={{
-                          background: isCorrect ? "#22c55e" : isSelected ? "#ef4444" : isWrong ? "rgba(255,255,255,0.06)" : "#2563eb",
+                          background: optCorrect ? "#22c55e" : optSelected ? "#ef4444" : optWrong ? "rgba(255,255,255,0.06)" : accent,
                           color: "white",
                         }}
                       >
                         {OPTION_LABELS[i]}
                       </span>
-                      <span className={`text-sm leading-snug font-medium ${isWrong ? "text-zinc-600" : isSelected ? "text-red-200" : "text-zinc-200"}`}>
+                      <span className={`text-sm leading-snug font-medium ${optWrong ? "text-zinc-600" : optSelected ? "text-red-200" : "text-zinc-200"}`}>
                         {opt}
                       </span>
                     </div>
@@ -466,7 +483,7 @@ export default function StreamWidget() {
                   className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                   style={{
                     background: buzzWinner?.side === "LEFT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "LEFT" ? "1px solid rgba(239,68,68,0.6)" : "1px solid rgba(255,255,255,0.1)",
+                    border: buzzWinner?.side === "LEFT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
                   }}
                 >
                   {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
@@ -474,13 +491,12 @@ export default function StreamWidget() {
                   <p className="text-white text-3xl font-black">{left?.score ?? 0}</p>
                 </div>
 
-                {/* VS — bold, glowing */}
                 <div className="flex flex-col items-center justify-center px-1">
                   <span
                     className="font-black text-xl tracking-widest uppercase"
                     style={{
                       color: "#ffffff",
-                      textShadow: "0 0 16px rgba(255,255,255,0.6), 0 0 40px rgba(59,130,246,0.5)",
+                      textShadow: `0 0 16px rgba(255,255,255,0.6), 0 0 40px ${accentBg(0.6)}`,
                       letterSpacing: "0.15em",
                     }}
                   >
@@ -492,7 +508,7 @@ export default function StreamWidget() {
                   className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                   style={{
                     background: buzzWinner?.side === "RIGHT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(239,68,68,0.6)" : "1px solid rgba(255,255,255,0.1)",
+                    border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
                   }}
                 >
                   {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
@@ -509,7 +525,7 @@ export default function StreamWidget() {
           <div className="px-5 pb-5 pt-2 flex-shrink-0">
             <div
               className="rounded-2xl flex items-center justify-between px-3 py-3"
-              style={{ background: "rgba(0,0,0,0.4)", border: "1px solid rgba(255,255,255,0.08)" }}
+              style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${accentBg(0.15)}` }}
             >
               <button
                 onClick={handlePrev}
@@ -517,8 +533,8 @@ export default function StreamWidget() {
                 className="nav-btn rounded-xl flex items-center justify-center disabled:opacity-30"
                 style={{
                   width: 56, height: 46,
-                  background: prevQ ? "rgba(59,130,246,0.25)" : "rgba(255,255,255,0.04)",
-                  border: prevQ ? "1px solid rgba(59,130,246,0.5)" : "1px solid rgba(255,255,255,0.06)",
+                  background: prevQ ? accentBg(0.25) : "rgba(255,255,255,0.04)",
+                  border: prevQ ? `1px solid ${accentBg(0.5)}` : "1px solid rgba(255,255,255,0.06)",
                 }}
               >
                 <span className="text-white font-black text-2xl leading-none">‹</span>
@@ -532,6 +548,7 @@ export default function StreamWidget() {
                       setDisplayId(q.id);
                       setBuzzWinner(null);
                       setRevealedIndex(q.status === "REVEALED" ? q.correct_index : null);
+                      setColorMode(q.status === "REVEALED" ? "correct" : "none");
                       setSelectedIndex(null);
                       setImageExpanded(false);
                     }}
@@ -540,7 +557,7 @@ export default function StreamWidget() {
                       width: q.id === displayId ? 22 : 8,
                       height: 8,
                       background:
-                        q.status === "ACTIVE" || q.status === "BUZZED" ? "#3b82f6" :
+                        q.status === "ACTIVE" || q.status === "BUZZED" ? accent :
                         q.status === "REVEALED" ? "#22c55e" :
                         q.id === displayId ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.2)",
                     }}
@@ -554,8 +571,8 @@ export default function StreamWidget() {
                 className="nav-btn rounded-xl flex items-center justify-center disabled:opacity-30"
                 style={{
                   width: 56, height: 46,
-                  background: nextQ ? "rgba(59,130,246,0.25)" : "rgba(255,255,255,0.04)",
-                  border: nextQ ? "1px solid rgba(59,130,246,0.5)" : "1px solid rgba(255,255,255,0.06)",
+                  background: nextQ ? accentBg(0.25) : "rgba(255,255,255,0.04)",
+                  border: nextQ ? `1px solid ${accentBg(0.5)}` : "1px solid rgba(255,255,255,0.06)",
                 }}
               >
                 <span className="text-white font-black text-2xl leading-none">›</span>
@@ -563,7 +580,7 @@ export default function StreamWidget() {
             </div>
           </div>
         )}
-        </div> {/* end content wrapper */}
+        </div>
       </div>
       </div>
     </>
