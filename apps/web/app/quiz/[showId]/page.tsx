@@ -153,8 +153,6 @@ export default function StreamWidget() {
   return (
     <>
       <style>{`
-        html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; }
-
         @keyframes gradientFlow {
           0%   { background-position: 0% 50%; }
           50%  { background-position: 100% 50%; }
@@ -190,10 +188,11 @@ export default function StreamWidget() {
         }
       `}</style>
 
-      {/* Full viewport — no fixed dimensions, fits any screen */}
+      <div className="min-h-screen bg-black flex items-center justify-center">
+      {/* Mobile portrait frame — 390px wide, height capped to viewport */}
       <div
         className="quiz-bg flex flex-col"
-        style={{ width: "100vw", height: "100vh", overflow: "hidden" }}
+        style={{ width: 390, height: "min(844px, 100vh)", borderRadius: 40, overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)" }}
       >
         {/* Logo + genre */}
         <div className="flex flex-col items-center pt-6 pb-2 px-6 flex-shrink-0">
@@ -418,6 +417,7 @@ export default function StreamWidget() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </>
   );
