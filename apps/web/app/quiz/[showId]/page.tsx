@@ -97,7 +97,7 @@ export default function StreamWidget() {
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Countdown timer
-  const TIMER_SECONDS = 10;
+  const TIMER_SECONDS = 15;
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
