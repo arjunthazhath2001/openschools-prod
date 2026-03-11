@@ -97,21 +97,23 @@ export const quizService = {
     const topicLine = topicHint ? `Focus area: ${topicHint}.` : "";
     const genreLabel = genre.replace(/_/g, " ").toLowerCase();
 
-    const prompt = `Generate exactly ${count} multiple-choice quiz show questions about ${genreLabel}. ${topicLine}
+    const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
 
-Rules:
-- Each question must be SHORT: maximum 10 words total.
-- Provide exactly 4 options (A, B, C, D). Each option is 1–6 words.
-- One correct answer; the others are plausible but wrong.
-- Questions must be factual, clear, and unambiguous.
-- Do NOT include explanations, hints, or difficulty ratings.
+STRICT RULES:
+1. Question text: maximum 20 words. Must be a single clear factual question that a general audience (not experts) can attempt. Slightly tricky is good — obvious giveaways are not.
+2. Options: EXACTLY 4 options. Each option must be a SINGLE WORD — no phrases, no multi-word answers. (e.g. "Paris", "Newton", "1947", "Oxygen")
+3. The 3 wrong options must be plausible — pick words that are in the same category as the correct answer so the audience is genuinely challenged. Avoid obviously wrong distractors.
+4. correct_index: 0-based index (0, 1, 2, or 3) pointing to the correct option in the options array.
+5. Vary which position (0–3) the correct answer appears in across questions.
+6. Do NOT repeat questions or options within this batch.
+7. Return ONLY a valid JSON array. No markdown, no explanation, no text outside the JSON.
 
-Return ONLY a valid JSON array, no markdown, no text outside the JSON:
+Output format:
 [
   {
-    "question_text": "...",
-    "options": ["...", "...", "...", "..."],
-    "correct_index": 0
+    "question_text": "Which planet is known as the Red Planet?",
+    "options": ["Venus", "Mars", "Jupiter", "Saturn"],
+    "correct_index": 1
   }
 ]`;
 
