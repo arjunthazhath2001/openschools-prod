@@ -126,11 +126,22 @@ DIFFICULTY SPLIT:
 - Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. Wrong options must tempt people to second-guess.
 - Questions ${easyCount + 1} to ${count}: MEDIUM. Not too easy, not too hard — a reasonably aware person should have a fighting chance. Avoid obscure trivia; focus on facts that are known but not obvious.
 
-IMAGE QUESTION — mandatory:
-- Exactly ONE of questions 1 to ${easyCount} must be a visual identification question about a well-known person relevant to the topic.
-- For that question: set "question_text" to something like "Who is this world leader?" (max 6 words) and add "image_subject" with their full name (e.g. "Benjamin Netanyahu").
-- The correct option for the image question must be their surname (single word).
-- All other questions must NOT have "image_subject".
+IMAGES — mandatory for every question:
+Every question MUST include "image_subject" — a Wikipedia search term used to fetch a thematic image. Follow these rules strictly:
+
+TYPE A — Visual identification (exactly ONE question in the set):
+- One of questions 1 to ${easyCount} must ask the viewer to identify a well-known person from their photo.
+- "question_text" must be a short visual prompt like "Who is this world leader?" (max 6 words).
+- "image_subject" must be that person's full name (e.g. "Benjamin Netanyahu").
+- The correct option must be their surname (single word).
+
+TYPE B — All other questions (every remaining question):
+- "image_subject" must be a Wikipedia search term for a THEMATIC / ATMOSPHERIC image related to the topic or event — NOT the answer itself and NOT any of the 4 options.
+- The image must give visual context about the setting, event, or concept WITHOUT revealing or hinting at the correct answer.
+- FORBIDDEN: using any of the 4 answer options as the image_subject, or any synonym/translation of them.
+- GOOD examples: question about "which country launched the first strike on Iran" → image_subject could be "Iran war 2026" or "Iranian military" or "Tehran skyline" — NOT "Israel", "USA", "Saudi Arabia", "Jordan".
+- GOOD examples: question about "what weapon type did Iran use" → image_subject could be "Iranian military parade" or "Middle East conflict" — NOT "drone", "missile", "submarine", "artillery".
+- GOOD examples: question about "who won the 2024 Olympics 100m" → image_subject could be "2024 Paris Olympics" — NOT the athlete's name.
 
 RULES FOR ALL QUESTIONS:
 1. Question text: maximum 20 words.
@@ -150,6 +161,7 @@ Output format:
   },
   {
     "question_text": "Which planet is known as the Red Planet?",
+    "image_subject": "Solar system planets",
     "options": ["Venus", "Mars", "Jupiter", "Saturn"],
     "correct_index": 1
   }
