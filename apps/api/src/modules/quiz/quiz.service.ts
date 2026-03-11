@@ -103,7 +103,7 @@ export const quizService = {
     const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
 
 DIFFICULTY SPLIT — follow this exactly:
-- Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience (non-experts) should have a fair chance. Common knowledge, popular facts.
+- Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience (non-experts) should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. The wrong options must be tempting enough that people second-guess themselves.
 - Questions ${easyCount + 1} to ${count}: HARD. Obscure, niche, or specialist facts that most people would NOT know. Surprising or counterintuitive answers are ideal.
 
 STRICT RULES FOR ALL QUESTIONS:
