@@ -145,6 +145,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [internalUnitId,     setInternalUnitId]     = useState<number | null>(null);
   const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
   const [hasExamTracks,      setHasExamTracks]      = useState(false);
+  // Incremented to force units re-fetch when same syllabusId is re-selected (no state change → no effect re-run otherwise).
+  const [unitsFetchKey,      setUnitsFetchKey]      = useState(0);
   const hasExamTracksRef = useRef(false);
   hasExamTracksRef.current = hasExamTracks;
 
@@ -298,7 +300,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       }
     }).catch(() => {});
     return () => ac.abort();
-  }, [syllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [syllabusId, unitsFetchKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
   // Uses internalUnitId (not filters.unitId) so the auto-select cascade can load chapters
@@ -460,6 +462,15 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
 
   // ── When subject is selected, find the matching syllabus ──
   function onSubjectSelect(subjectIdStr: string) {
+    if (!subjectIdStr && instType === "school" && boardId && gradeId) {
+      // "All" chosen while board+grade are set → auto-select English (or first available subject)
+      const candidates = allSyllabi.filter((s) =>
+        s.board_id === boardId && s.grade_id === gradeId &&
+        (stateId ? s.state_id === stateId : s.state_id === null)
+      );
+      const fallback = candidates.find((s) => s.subject.name.toLowerCase() === "english") ?? candidates[0] ?? null;
+      if (fallback) { onSubjectSelect(fallback.subject_id.toString()); return; }
+    }
     setSelectedSubjectId(subjectIdStr);
     if (!subjectIdStr) {
       setSyllabusId(null);
@@ -472,6 +483,23 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (instType === "college")      candidates = candidates.filter((s) => s.affiliated_university_id === boardId && s.institution_id === collegeInstTypeId && s.program_id === collegeProgramId && s.specialization_id === collegeSpecId && s.semester_id === collegeSemesterId);
     if (instType === "competitive")  candidates = candidates.filter((s) => s.competitive_exam_id === boardId && (!competitiveLevelId || s.exam_level_id === competitiveLevelId) && (!competitivePaperId || s.exam_paper_id === competitivePaperId));
     const found = candidates[0] ?? null;
+
+    // ── Same subject re-selected (syllabusId won't change → useEffect won't re-fire) ──
+    if (found && found.id === syllabusId) {
+      if (filters.unitId !== null) {
+        // Cascade already ran and unit is set — keep everything as-is (avoid resetting to "no unit").
+        return;
+      }
+      // Cascade never completed — kick it off by bumping the fetch key.
+      autoSelectRef.current.pendingUnit       = true;
+      autoSelectRef.current.pendingChapter    = false;
+      autoSelectRef.current.autoSyllabusId    = found.id;
+      autoSelectRef.current.autoSyllabusTitle = found.title;
+      autoSelectRef.current.autoUnitId        = null;
+      setUnitsFetchKey((k) => k + 1);
+      return;
+    }
+
     setSyllabusId(found?.id ?? null);
     setHasExamTracks(found?.has_exam_tracks ?? false);
     setInternalUnitId(null); // Immediately abort any in-progress chapter cascade for the old syllabus
