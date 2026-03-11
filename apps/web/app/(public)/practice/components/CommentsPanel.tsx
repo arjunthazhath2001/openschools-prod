@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { CornerDownRight, ChevronDown, ChevronUp, Send, ImagePlus, X, Search, Trash2, ThumbsUp } from "lucide-react";
+import { CornerDownRight, Send, ImagePlus, X, Search, Trash2, ThumbsUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser } from "@clerk/nextjs";
 
@@ -201,7 +201,7 @@ function CommentForm({
         <textarea
           value={text} onChange={(e) => setText(e.target.value)}
           placeholder={placeholder} rows={6} maxLength={2000}
-          className="w-full px-3 pt-2.5 pb-1 text-xs bg-transparent text-[var(--foreground)] placeholder-[var(--muted)] outline-none resize-none"
+          className="w-full px-3 pt-2.5 pb-1 text-[13px] bg-transparent text-[var(--foreground)] placeholder-[var(--muted)] outline-none resize-none"
         />
 
         {/* Bottom action bar inside the box */}
@@ -259,7 +259,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
   comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; username?: string;
 }) {
   const [replying,    setReplying] = useState(false);
-  const [showReplies, setShow]     = useState(false);
+  const [showReplies, setShow]     = useState(true);
   const [likes,       setLikes]    = useState(comment.like_count ?? 0);
   const [liked,       setLiked]    = useState(() => {
     if (typeof window === "undefined") return false;
@@ -334,15 +334,6 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
             >
               <CornerDownRight size={9} /> Reply
             </button>
-            {(comment.replies?.length ?? 0) > 0 && (
-              <button
-                onClick={() => setShow((v) => !v)}
-                className="text-[10px] text-[var(--muted)] hover:text-blue-400 transition-smooth cursor-pointer flex items-center gap-0.5"
-              >
-                {showReplies ? <ChevronUp size={9} /> : <ChevronDown size={9} />}
-                {comment.replies!.length} {comment.replies!.length === 1 ? "reply" : "replies"}
-              </button>
-            )}
           </div>
 
           <AnimatePresence>
