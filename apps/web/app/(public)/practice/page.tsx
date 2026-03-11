@@ -18,6 +18,7 @@ import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
 import InlinePaywall from "./components/InlinePaywall";
+import PracticePageSkeleton from "./components/PracticePageSkeleton";
 import SessionTracker from "@/app/components/SessionTracker";
 
 type SubscriptionStatus = {
@@ -209,6 +210,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
 
   // ── Mobile dock engagement state ─────────────────────────────────────────
   const mobileLikeInFlight = useRef(false);
+  const hasFetchedRef = useRef(false);
   const [mobileLiked,        setMobileLiked]        = useState(false);
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
@@ -302,6 +304,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     if (!filters.syllabusId) {
       setQuestions([]);
       setLoading(false);
+      hasFetchedRef.current = false;
       return;
     }
 
@@ -328,7 +331,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         // Cache for instant restore on next visit.
         try { localStorage.setItem("openschools_cached_questions", JSON.stringify(data)); } catch { /* quota exceeded */ }
       })
-      .finally(() => setLoading(false));
+      .finally(() => { setLoading(false); hasFetchedRef.current = true; });
   }, [filters]);
 
   const handleNext = useCallback(() => {
@@ -555,11 +558,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                 }}
               />
             </div>
+          ) : questions.length === 0 && !hasFetchedRef.current && filters.syllabusId !== null ? (
+            <PracticePageSkeleton />
           ) : questions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-40 text-center">
-              <div className="text-6xl mb-4 opacity-20">📋</div>
               <p className="text-[var(--muted)] text-sm">
-                {Object.values(filters).some(Boolean)
+                {filters.syllabusId
                   ? "No questions found. Try adjusting your filters."
                   : "Select filters from the sidebar to start practicing."}
               </p>
