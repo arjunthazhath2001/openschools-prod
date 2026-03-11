@@ -295,12 +295,12 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
         <div className="flex-1 min-w-0">
           <div className="glass rounded-xl px-2.5 py-2 space-y-0.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold text-blue-300 truncate">{name}</span>
+              <span className="text-[12px] font-semibold text-blue-300 truncate">{name}</span>
               <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[9px] text-[var(--muted)]">{timeAgo(comment.created_at)}</span>
+                <span className="text-[11px] text-[var(--muted)]">{timeAgo(comment.created_at)}</span>
                 {isOwner && (
                   <button onClick={handleDelete} className="text-[var(--muted)] hover:text-red-400 transition-colors cursor-pointer" title="Delete">
-                    <Trash2 size={10} />
+                    <Trash2 size={13} />
                   </button>
                 )}
               </div>
@@ -319,20 +319,20 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username }:
               />
             )}
           </div>
-          <div className="flex items-center gap-2 mt-1 ml-0.5">
+          <div className="flex items-center gap-3 mt-1.5 ml-0.5">
             <button
               onClick={handleLike}
               disabled={liked}
-              className={`text-[10px] flex items-center gap-0.5 transition-smooth cursor-pointer ${liked ? "text-blue-400" : "text-[var(--muted)] hover:text-blue-400"}`}
+              className={`text-[12px] flex items-center gap-1 transition-smooth cursor-pointer ${liked ? "text-blue-400" : "text-[var(--muted)] hover:text-blue-400"}`}
             >
-              <ThumbsUp size={9} />
+              <ThumbsUp size={13} />
               {likes > 0 && <span>{likes}</span>}
             </button>
             <button
               onClick={() => setReplying((v) => !v)}
-              className="text-[10px] text-[var(--muted)] hover:text-blue-400 transition-smooth cursor-pointer flex items-center gap-0.5"
+              className="text-[12px] text-[var(--muted)] hover:text-blue-400 transition-smooth cursor-pointer flex items-center gap-1"
             >
-              <CornerDownRight size={9} /> Reply
+              <CornerDownRight size={13} /> Reply
             </button>
           </div>
 
