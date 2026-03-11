@@ -10,6 +10,7 @@
   --muted:         oklch(0.97 0 0);
   --card-bg:         rgba(255, 255, 255, 0.03);
   --card-border:     rgba(255, 255, 255, 0.06);
+  --card-solid:      #000000;
   --card-hover:      rgba(255, 255, 255, 0.08);
   --sidebar-bg:      rgba(3, 10, 22, 0.85);
   --dropdown-bg:     #071428;
@@ -56,6 +57,7 @@
   --muted:           #374151;
   --card-bg:         rgba(255, 255, 255, 0.70);
   --card-border:     rgba(0, 0, 0, 0.14);
+  --card-solid:      #ffffff;
   --card-hover:      rgba(0, 0, 0, 0.07);
   --sidebar-bg:      rgba(235, 230, 222, 0.85);
   --dropdown-bg:     #E8E3DB;
