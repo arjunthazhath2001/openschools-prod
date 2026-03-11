@@ -5,16 +5,35 @@ import Anthropic from "@anthropic-ai/sdk";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+// Uses Wikipedia's search API so fuzzy / slightly-off names still find the right page.
+// Flow: search by subject name → get canonical page title → fetch thumbnail via pageimages.
 async function fetchWikipediaImage(subject: string): Promise<string | null> {
+  const UA = "OpenSchools-Quiz/1.0 (arjun@openschools.space)";
   try {
-    const slug = subject.trim().replace(/ /g, "_");
-    const res = await fetch(
-      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(slug)}`,
-      { headers: { "User-Agent": "OpenSchools-Quiz/1.0 (arjun@openschools.space)" } }
-    );
-    if (!res.ok) return null;
-    const data = await res.json() as { thumbnail?: { source: string } };
-    return data.thumbnail?.source ?? null;
+    // Step 1: search to get the canonical Wikipedia page title
+    const searchUrl =
+      `https://en.wikipedia.org/w/api.php?action=query&list=search` +
+      `&srsearch=${encodeURIComponent(subject)}&srlimit=1&srprop=&format=json&origin=*`;
+    const searchRes = await fetch(searchUrl, { headers: { "User-Agent": UA } });
+    if (!searchRes.ok) return null;
+    const searchData = await searchRes.json() as {
+      query?: { search?: { title: string }[] };
+    };
+    const pageTitle = searchData.query?.search?.[0]?.title;
+    if (!pageTitle) return null;
+
+    // Step 2: fetch thumbnail using the exact canonical title
+    const imgUrl =
+      `https://en.wikipedia.org/w/api.php?action=query` +
+      `&titles=${encodeURIComponent(pageTitle)}&prop=pageimages&pithumbsize=400&format=json&origin=*`;
+    const imgRes = await fetch(imgUrl, { headers: { "User-Agent": UA } });
+    if (!imgRes.ok) return null;
+    const imgData = await imgRes.json() as {
+      query?: { pages?: Record<string, { thumbnail?: { source: string } }> };
+    };
+    const pages = imgData.query?.pages ?? {};
+    const page = Object.values(pages)[0];
+    return page?.thumbnail?.source ?? null;
   } catch {
     return null;
   }
@@ -105,7 +124,7 @@ export const quizService = {
 
 DIFFICULTY SPLIT:
 - Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. Wrong options must tempt people to second-guess.
-- Questions ${easyCount + 1} to ${count}: MEDIUM-HARD. Challenging facts a well-read person might know but the average person would struggle with.
+- Questions ${easyCount + 1} to ${count}: MEDIUM. Not too easy, not too hard — a reasonably aware person should have a fighting chance. Avoid obscure trivia; focus on facts that are known but not obvious.
 
 IMAGE QUESTION — mandatory:
 - Exactly ONE of questions 1 to ${easyCount} must be a visual identification question about a well-known person relevant to the topic.
