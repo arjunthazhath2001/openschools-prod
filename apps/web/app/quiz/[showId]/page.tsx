@@ -422,39 +422,33 @@ export default function StreamWidget() {
               {/* Options */}
               <div className="grid grid-cols-2 gap-2 flex-shrink-0">
                 {question.options.map((opt, i) => {
-                  const optCorrect = revealedIndex === i;
-                  const optWrong = revealedIndex !== null && revealedIndex !== i;
                   const optSelected = selectedIndex === i;
-                  const optSelectedCorrect = optSelected && colorMode === "correct";
-                  const optSelectedWrong = optSelected && colorMode === "wrong";
+                  const isChosen = colorMode !== "none" && selectedIndex !== null;
+                  const optDim = isChosen && !optSelected;
                   return (
                     <div
                       key={i}
                       onClick={() => canSelect && handleOptionClick(i)}
                       className={`option-card${canSelect ? " can-click" : ""} rounded-xl p-3 flex items-start gap-2`}
                       style={{
-                        background: optCorrect
+                        background: optSelected && colorMode === "correct"
                           ? "rgba(34,197,94,0.2)"
-                          : optSelectedCorrect
-                          ? "rgba(34,197,94,0.2)"
-                          : optSelectedWrong
+                          : optSelected && colorMode === "wrong"
                           ? "rgba(239,68,68,0.2)"
-                          : optWrong
+                          : optDim
                           ? "rgba(255,255,255,0.03)"
                           : "rgba(255,255,255,0.08)",
-                        border: optCorrect
+                        border: optSelected && colorMode === "correct"
                           ? "1px solid #22c55e"
-                          : optSelectedCorrect
-                          ? "1px solid #22c55e"
-                          : optSelectedWrong
-                          ? "1px solid rgba(239,68,68,0.7)"
-                          : optWrong
+                          : optSelected && colorMode === "wrong"
+                          ? "1px solid rgba(239,68,68,0.6)"
+                          : optDim
                           ? "1px solid rgba(255,255,255,0.04)"
                           : `1px solid ${accentBg(0.2)}`,
                         cursor: canSelect ? "pointer" : "default",
-                        boxShadow: optCorrect || optSelectedCorrect
+                        boxShadow: optSelected && colorMode === "correct"
                           ? "0 0 24px rgba(34,197,94,0.3)"
-                          : optSelectedWrong
+                          : optSelected && colorMode === "wrong"
                           ? "0 0 20px rgba(239,68,68,0.3)"
                           : undefined,
                       }}
@@ -462,13 +456,21 @@ export default function StreamWidget() {
                       <span
                         className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
                         style={{
-                          background: optCorrect || optSelectedCorrect ? "#22c55e" : optSelectedWrong ? "#ef4444" : optWrong ? "rgba(255,255,255,0.06)" : accent,
+                          background: optSelected && colorMode === "correct" ? "#22c55e"
+                            : optSelected && colorMode === "wrong" ? "#ef4444"
+                            : optDim ? "rgba(255,255,255,0.06)"
+                            : accent,
                           color: "white",
                         }}
                       >
                         {OPTION_LABELS[i]}
                       </span>
-                      <span className={`text-sm leading-snug font-medium ${optWrong ? "text-zinc-600" : optSelectedWrong ? "text-red-200" : optSelectedCorrect ? "text-green-200" : "text-zinc-200"}`}>
+                      <span className={`text-sm leading-snug font-medium ${
+                        optDim ? "text-zinc-600"
+                        : optSelected && colorMode === "wrong" ? "text-red-200"
+                        : optSelected && colorMode === "correct" ? "text-green-200"
+                        : "text-zinc-200"
+                      }`}>
                         {opt}
                       </span>
                     </div>
