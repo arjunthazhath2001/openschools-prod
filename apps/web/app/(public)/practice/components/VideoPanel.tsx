@@ -15,11 +15,16 @@ const LANGS = [
 export default function VideoPanel({ questionNumber }: { questionNumber: number }) {
   return (
     <div
+      className="rounded-[17px] p-px"
+      style={{
+        background: "linear-gradient(to bottom left, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0.12) 28%, rgba(255,255,255,0.03) 55%, transparent 80%)",
+        boxShadow: "0 2px 12px rgba(0,0,0,0.08), 0 0 0 0.5px rgba(0,0,0,0.06)",
+      }}
+    >
+    <div
       className="rounded-2xl overflow-hidden"
       style={{
         background: "var(--card-solid)",
-        border: "1px solid rgba(255,255,255,0.18)",
-        boxShadow: "0 0 0 1px rgba(255,255,255,0.06), inset 0 1px 0 rgba(255,255,255,0.15), 0 8px 32px rgba(0,0,0,0.35)",
       }}
     >
       {/* Header */}
@@ -71,6 +76,7 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
           </motion.button>
         ))}
       </div>
+    </div>
     </div>
   );
 }
