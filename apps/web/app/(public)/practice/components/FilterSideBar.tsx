@@ -99,8 +99,6 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // Keeps a current-render snapshot of filters so async callbacks can spread them without stale closure issues.
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
-  const hasExamTracksRef = useRef(false);
-  hasExamTracksRef.current = hasExamTracks;
   // Tracks pending auto-select cascade (unit → chapter) after default syllabus is auto-chosen.
   const autoSelectRef = useRef({
     pendingUnit:       false,
@@ -147,6 +145,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const [internalUnitId,     setInternalUnitId]     = useState<number | null>(null);
   const [selectedSubjectId,  setSelectedSubjectId]  = useState<string>("");
   const [hasExamTracks,      setHasExamTracks]      = useState(false);
+  const hasExamTracksRef = useRef(false);
+  hasExamTracksRef.current = hasExamTracks;
 
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
