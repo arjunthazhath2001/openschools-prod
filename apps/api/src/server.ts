@@ -2,8 +2,12 @@
 // pm2 sets cwd = apps/api, so dotenv/config finds apps/api/.env automatically.
 import "dotenv/config";
 
+import { createServer } from "http";
+import { Server as SocketIoServer } from "socket.io";
 import app from "./app.js";
 import { prisma } from "@repo/database";
+import { setIo } from "./ws/socket.js";
+import { attachQuizWs } from "./ws/quiz.ws.js";
 
 // Prevent PM2 from restarting the process when Nginx closes an upstream
 // connection mid-request (ECONNRESET / EPIPE). This happens when the
@@ -29,7 +33,24 @@ process.on("unhandledRejection", (reason: any) => {
 
 const PORT = 5000;
 
-app.listen(PORT, () => {
+const httpServer = createServer(app);
+
+const io = new SocketIoServer(httpServer, {
+  cors: {
+    origin: [
+      "http://localhost:3002",
+      "https://openschools.space",
+      "https://www.openschools.space",
+    ],
+    methods: ["GET", "POST"],
+    credentials: true,
+  },
+});
+
+setIo(io);
+attachQuizWs(io);
+
+httpServer.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 
   // Keep NeonDB awake — ping every 4 minutes to prevent auto-suspend cold starts

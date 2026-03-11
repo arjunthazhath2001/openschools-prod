@@ -1070,3 +1070,103 @@ model DocumentUpload {
 
   @@map("document_uploads")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 13. QUIZ SHOW MODULE
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum QuizShowStatus {
+  LOBBY
+  ACTIVE
+  FINISHED
+}
+
+enum QuizQuestionStatus {
+  PENDING
+  ACTIVE
+  BUZZED
+  REVEALED
+}
+
+enum QuizSide {
+  LEFT
+  RIGHT
+}
+
+enum QuizGenre {
+  CURRENT_AFFAIRS
+  SCIENCE
+  HISTORY
+  SPORTS
+  GEOGRAPHY
+  GENERAL_KNOWLEDGE
+  TECHNOLOGY
+  ENTERTAINMENT
+  LITERATURE
+  MATHEMATICS
+}
+
+model QuizShow {
+  id         Int            @id @default(autoincrement())
+  title      String
+  status     QuizShowStatus @default(LOBBY)
+  host_token String         @unique @default(uuid())
+  created_at DateTime       @default(now())
+
+  contestants QuizContestant[]
+  questions   QuizQuestion[]
+
+  @@map("quiz_shows")
+}
+
+model QuizContestant {
+  id            Int      @id @default(autoincrement())
+  show_id       Int
+  name          String
+  username      String
+  password_hash String
+  side          QuizSide
+  score         Int      @default(0)
+  session_token String?
+  created_at    DateTime @default(now())
+
+  show   QuizShow   @relation(fields: [show_id], references: [id])
+  buzzes QuizBuzz[]
+
+  @@unique([show_id, username])
+  @@unique([show_id, side])
+  @@map("quiz_contestants")
+}
+
+model QuizQuestion {
+  id            Int                @id @default(autoincrement())
+  show_id       Int
+  order_index   Int
+  genre         QuizGenre
+  question_text String             @db.VarChar(200)
+  options       Json
+  correct_index Int
+  status        QuizQuestionStatus @default(PENDING)
+  activated_at  DateTime?
+  created_at    DateTime           @default(now())
+
+  show   QuizShow   @relation(fields: [show_id], references: [id])
+  buzzes QuizBuzz[]
+
+  @@map("quiz_questions")
+}
+
+model QuizBuzz {
+  id            Int      @id @default(autoincrement())
+  question_id   Int
+  contestant_id Int
+  server_ts     DateTime @default(now())
+  delta_ms      Float
+  is_winner     Boolean  @default(false)
+  is_correct    Boolean?
+
+  question   QuizQuestion   @relation(fields: [question_id], references: [id])
+  contestant QuizContestant @relation(fields: [contestant_id], references: [id])
+
+  @@map("quiz_buzzes")
+}

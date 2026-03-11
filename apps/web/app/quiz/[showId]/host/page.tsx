@@ -1,0 +1,443 @@
+"use client";
+
+import { useEffect, useRef, useState, useCallback } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { io, type Socket } from "socket.io-client";
+
+const API = process.env.NEXT_PUBLIC_API_URL!;
+
+type Contestant = { id: number; name: string; side: "LEFT" | "RIGHT"; score: number };
+type QuizQuestion = {
+  id: number;
+  question_text: string;
+  options: string[];
+  genre: string;
+  order_index: number;
+  status: "PENDING" | "ACTIVE" | "BUZZED" | "REVEALED";
+  correct_index: number;
+};
+type Show = { id: number; title: string; status: string; host_token: string; contestants: Contestant[]; questions: QuizQuestion[] };
+type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+
+const GENRES = [
+  "CURRENT_AFFAIRS","SCIENCE","HISTORY","SPORTS","GEOGRAPHY",
+  "GENERAL_KNOWLEDGE","TECHNOLOGY","ENTERTAINMENT","LITERATURE","MATHEMATICS",
+];
+const GENRE_LABEL: Record<string, string> = {
+  CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
+  SPORTS: "Sports", GEOGRAPHY: "Geography", GENERAL_KNOWLEDGE: "General Knowledge",
+  TECHNOLOGY: "Technology", ENTERTAINMENT: "Entertainment", LITERATURE: "Literature",
+  MATHEMATICS: "Mathematics",
+};
+const OPTION_LABELS = ["A", "B", "C", "D"];
+
+export default function HostPanel() {
+  const { showId } = useParams<{ showId: string }>();
+  const searchParams = useSearchParams();
+  const token = searchParams.get("token");
+  const socketRef = useRef<Socket | null>(null);
+
+  const [show, setShow] = useState<Show | null>(null);
+  const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
+
+  // Generate form state
+  const [genGenre, setGenGenre] = useState("CURRENT_AFFAIRS");
+  const [genCount, setGenCount] = useState(5);
+  const [genTopic, setGenTopic] = useState("");
+
+  // Add contestant form
+  const [ctName, setCtName] = useState("");
+  const [ctUsername, setCtUsername] = useState("");
+  const [ctPassword, setCtPassword] = useState("");
+  const [ctSide, setCtSide] = useState<"LEFT" | "RIGHT">("LEFT");
+  const [addingContestant, setAddingContestant] = useState(false);
+
+  const fetchShow = useCallback(() => {
+    return fetch(`${API}/quiz/shows/${showId}`)
+      .then((r) => r.json())
+      .then(setShow);
+  }, [showId]);
+
+  useEffect(() => {
+    fetchShow().finally(() => setLoading(false));
+  }, [fetchShow]);
+
+  useEffect(() => {
+    const socket = io(API, { transports: ["websocket"] });
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      socket.emit("join_show", { showId: Number(showId) });
+    });
+
+    socket.on("buzz_winner", (data: BuzzWinner) => {
+      setBuzzWinner(data);
+      fetchShow();
+    });
+
+    socket.on("scores_update", () => fetchShow());
+
+    return () => { socket.disconnect(); };
+  }, [showId, fetchShow]);
+
+  async function post(path: string, body?: object) {
+    const r = await fetch(`${API}/quiz${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!r.ok) {
+      const err = await r.json();
+      alert(err.error ?? "Request failed");
+      return null;
+    }
+    return r.json();
+  }
+
+  async function del(path: string) {
+    const r = await fetch(`${API}/quiz${path}`, { method: "DELETE" });
+    if (!r.ok) { const err = await r.json(); alert(err.error ?? "Delete failed"); }
+  }
+
+  async function handleAddContestant() {
+    if (!ctName || !ctUsername || !ctPassword) return;
+    setAddingContestant(true);
+    await post(`/shows/${showId}/contestants`, {
+      name: ctName, username: ctUsername, password: ctPassword, side: ctSide,
+    });
+    setCtName(""); setCtUsername(""); setCtPassword("");
+    await fetchShow();
+    setAddingContestant(false);
+  }
+
+  async function handleGenerate() {
+    setGenerating(true);
+    setBuzzWinner(null);
+    await post(`/shows/${showId}/questions/generate`, {
+      genre: genGenre, count: genCount, topic_hint: genTopic || undefined,
+    });
+    setGenTopic("");
+    await fetchShow();
+    setGenerating(false);
+  }
+
+  async function handleActivate(questionId: number) {
+    setBuzzWinner(null);
+    await post(`/shows/${showId}/questions/${questionId}/activate`);
+    await fetchShow();
+  }
+
+  async function handleReveal(questionId: number) {
+    await post(`/shows/${showId}/questions/${questionId}/reveal`);
+    await fetchShow();
+  }
+
+  async function handleMarkResult(buzzId: number, isCorrect: boolean) {
+    await post(`/shows/${showId}/buzzes/${buzzId}/result`, { is_correct: isCorrect });
+    await fetchShow();
+  }
+
+  async function handleEndShow() {
+    if (!confirm("End the show and declare a winner?")) return;
+    await post(`/shows/${showId}/end`);
+    await fetchShow();
+  }
+
+  async function handleDeleteQuestion(questionId: number) {
+    await del(`/shows/${showId}/questions/${questionId}`);
+    await fetchShow();
+  }
+
+  if (loading) return (
+    <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+      <p className="text-zinc-400">Loading…</p>
+    </div>
+  );
+
+  if (!show) return (
+    <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+      <p className="text-red-400">Show not found</p>
+    </div>
+  );
+
+  const activeQuestion = show.questions.find((q) => q.status === "ACTIVE" || q.status === "BUZZED");
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white">
+      <div className="max-w-5xl mx-auto p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <p className="text-zinc-500 text-xs uppercase tracking-widest mb-1">Host Panel</p>
+            <h1 className="text-2xl font-black">{show.title}</h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <a
+              href={`/quiz/${showId}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-4 py-2 rounded-lg bg-zinc-800 text-zinc-300 text-sm hover:bg-zinc-700 transition-colors"
+            >
+              Stream Widget ↗
+            </a>
+            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+              show.status === "LOBBY" ? "bg-zinc-800 text-zinc-400" :
+              show.status === "ACTIVE" ? "bg-green-900 text-green-400" :
+              "bg-zinc-800 text-zinc-600"
+            }`}>
+              {show.status}
+            </span>
+            {show.status !== "FINISHED" && (
+              <button
+                onClick={handleEndShow}
+                className="px-4 py-2 rounded-lg bg-red-900 text-red-300 text-sm hover:bg-red-800 transition-colors"
+              >
+                End Show
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-6">
+          {/* Left column — contestants + scores */}
+          <div className="col-span-1 flex flex-col gap-6">
+            {/* Scores */}
+            <div className="rounded-2xl bg-zinc-900 p-5">
+              <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Contestants</h2>
+              {show.contestants.length === 0 && (
+                <p className="text-zinc-600 text-sm">No contestants yet</p>
+              )}
+              {show.contestants.map((c) => (
+                <div key={c.id} className={`flex items-center justify-between mb-3 p-3 rounded-xl ${
+                  buzzWinner?.contestantId === c.id ? "bg-red-900/30 border border-red-700/50" : "bg-zinc-800"
+                }`}>
+                  <div>
+                    <p className="font-bold text-sm">{c.name}</p>
+                    <p className="text-zinc-500 text-xs">{c.side}</p>
+                  </div>
+                  <p className="text-2xl font-black">{c.score}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Buzz status */}
+            {buzzWinner && (
+              <div className="rounded-2xl bg-red-900/20 border border-red-700/40 p-5">
+                <h2 className="text-xs uppercase tracking-widest text-red-400 mb-3">Buzzed!</h2>
+                <p className="font-black text-lg">{buzzWinner.name}</p>
+                <p className="text-zinc-400 text-sm mt-1">
+                  {buzzWinner.delta_ms < 1000
+                    ? `${buzzWinner.delta_ms.toFixed(0)}ms`
+                    : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
+                </p>
+                {activeQuestion?.status === "BUZZED" && (
+                  <div className="flex gap-2 mt-4">
+                    <button
+                      onClick={() => handleMarkResult(buzzWinner.buzzId, true)}
+                      className="flex-1 py-2 rounded-lg bg-green-700 hover:bg-green-600 text-sm font-bold transition-colors"
+                    >
+                      ✓ Correct
+                    </button>
+                    <button
+                      onClick={() => handleMarkResult(buzzWinner.buzzId, false)}
+                      className="flex-1 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-sm font-bold transition-colors"
+                    >
+                      ✗ Wrong
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Add contestant */}
+            {show.contestants.length < 2 && show.status === "LOBBY" && (
+              <div className="rounded-2xl bg-zinc-900 p-5">
+                <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Add Contestant</h2>
+                <input
+                  className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm mb-2 border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  placeholder="Name"
+                  value={ctName}
+                  onChange={(e) => setCtName(e.target.value)}
+                />
+                <input
+                  className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm mb-2 border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  placeholder="Username"
+                  value={ctUsername}
+                  onChange={(e) => setCtUsername(e.target.value)}
+                />
+                <input
+                  className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm mb-2 border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  placeholder="Password"
+                  value={ctPassword}
+                  onChange={(e) => setCtPassword(e.target.value)}
+                />
+                <select
+                  className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm mb-3 border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  value={ctSide}
+                  onChange={(e) => setCtSide(e.target.value as "LEFT" | "RIGHT")}
+                >
+                  <option value="LEFT">LEFT</option>
+                  <option value="RIGHT">RIGHT</option>
+                </select>
+                <button
+                  onClick={handleAddContestant}
+                  disabled={addingContestant || !ctName || !ctUsername || !ctPassword}
+                  className="w-full py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors disabled:opacity-50"
+                >
+                  {addingContestant ? "Adding…" : "Add Contestant"}
+                </button>
+              </div>
+            )}
+
+            {/* Contestant login URLs */}
+            {show.contestants.length > 0 && (
+              <div className="rounded-2xl bg-zinc-900 p-5">
+                <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-3">Contestant Links</h2>
+                {show.contestants.map((c) => (
+                  <div key={c.id} className="mb-2">
+                    <p className="text-xs text-zinc-400 mb-1">{c.name} ({c.side})</p>
+                    <code className="block text-xs bg-zinc-800 rounded px-2 py-1 text-zinc-300 break-all">
+                      /quiz/{showId}/contestant
+                    </code>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right column — questions */}
+          <div className="col-span-2 flex flex-col gap-6">
+            {/* Generate questions */}
+            <div className="rounded-2xl bg-zinc-900 p-5">
+              <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Generate Questions</h2>
+              <div className="flex gap-3 mb-3">
+                <select
+                  className="flex-1 bg-zinc-800 rounded-lg px-3 py-2 text-sm border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  value={genGenre}
+                  onChange={(e) => setGenGenre(e.target.value)}
+                >
+                  {GENRES.map((g) => (
+                    <option key={g} value={g}>{GENRE_LABEL[g]}</option>
+                  ))}
+                </select>
+                <select
+                  className="w-20 bg-zinc-800 rounded-lg px-3 py-2 text-sm border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                  value={genCount}
+                  onChange={(e) => setGenCount(Number(e.target.value))}
+                >
+                  {[1,2,3,4,5,6,7,8,10].map((n) => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </div>
+              <input
+                className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm mb-3 border border-zinc-700 focus:outline-none focus:border-zinc-500"
+                placeholder="Topic hint (optional) — e.g. Indian history, 2024 elections"
+                value={genTopic}
+                onChange={(e) => setGenTopic(e.target.value)}
+              />
+              <button
+                onClick={handleGenerate}
+                disabled={generating}
+                className="w-full py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors disabled:opacity-50"
+              >
+                {generating ? "Generating…" : "Generate Questions"}
+              </button>
+            </div>
+
+            {/* Question list */}
+            <div className="rounded-2xl bg-zinc-900 p-5">
+              <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">
+                Questions ({show.questions.length})
+              </h2>
+              {show.questions.length === 0 && (
+                <p className="text-zinc-600 text-sm">Generate questions above to get started.</p>
+              )}
+              <div className="flex flex-col gap-3">
+                {show.questions.map((q) => (
+                  <div
+                    key={q.id}
+                    className={`rounded-xl p-4 transition-all duration-300 ${
+                      q.status === "ACTIVE" || q.status === "BUZZED"
+                        ? "bg-[#6c47ff]/20 border border-[#6c47ff]/50"
+                        : q.status === "REVEALED"
+                        ? "bg-zinc-800/50 border border-zinc-700/30 opacity-60"
+                        : "bg-zinc-800 border border-zinc-700/50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3 mb-3">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-zinc-500 text-xs">Q{q.order_index + 1}</span>
+                          <span className="text-[#6c47ff] text-xs">{GENRE_LABEL[q.genre]}</span>
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${
+                            q.status === "ACTIVE" ? "bg-green-900 text-green-400" :
+                            q.status === "BUZZED" ? "bg-red-900 text-red-400" :
+                            q.status === "REVEALED" ? "bg-zinc-700 text-zinc-500" :
+                            "bg-zinc-700 text-zinc-400"
+                          }`}>
+                            {q.status}
+                          </span>
+                        </div>
+                        <p className="text-white text-sm font-semibold">{q.question_text}</p>
+                      </div>
+                      <div className="flex gap-2 flex-shrink-0">
+                        {q.status === "PENDING" && (
+                          <>
+                            <button
+                              onClick={() => handleActivate(q.id)}
+                              className="px-3 py-1.5 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-xs font-bold transition-colors"
+                            >
+                              Activate
+                            </button>
+                            <button
+                              onClick={() => handleDeleteQuestion(q.id)}
+                              className="px-3 py-1.5 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-xs transition-colors"
+                            >
+                              ✕
+                            </button>
+                          </>
+                        )}
+                        {(q.status === "ACTIVE" || q.status === "BUZZED") && (
+                          <button
+                            onClick={() => handleReveal(q.id)}
+                            className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-xs font-bold transition-colors"
+                          >
+                            Reveal
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Options */}
+                    <div className="grid grid-cols-2 gap-2">
+                      {q.options.map((opt: string, i: number) => (
+                        <div
+                          key={i}
+                          className={`flex items-center gap-2 p-2 rounded-lg text-xs ${
+                            i === q.correct_index
+                              ? "bg-green-900/30 text-green-400"
+                              : "bg-zinc-900/50 text-zinc-500"
+                          }`}
+                        >
+                          <span className={`font-black w-4 h-4 rounded flex items-center justify-center flex-shrink-0 text-[10px] ${
+                            i === q.correct_index ? "bg-green-700 text-white" : "bg-zinc-700 text-zinc-400"
+                          }`}>
+                            {OPTION_LABELS[i]}
+                          </span>
+                          {opt}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

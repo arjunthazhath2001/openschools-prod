@@ -1,0 +1,25 @@
+import { Router } from "express";
+import { quizController } from "./quiz.controller.js";
+
+const router = Router();
+
+// Shows
+router.get("/shows",                                         quizController.listShows);
+router.post("/shows",                                        quizController.createShow);
+router.get("/shows/:showId",                                 quizController.getShow);
+router.post("/shows/:showId/end",                            quizController.endShow);
+
+// Contestants
+router.post("/shows/:showId/contestants",                    quizController.createContestant);
+router.post("/shows/:showId/login",                          quizController.loginContestant);
+
+// Questions
+router.post("/shows/:showId/questions/generate",             quizController.generateQuestions);
+router.delete("/shows/:showId/questions/:questionId",        quizController.deleteQuestion);
+
+// Game flow (host-only)
+router.post("/shows/:showId/questions/:questionId/activate", quizController.activateQuestion);
+router.post("/shows/:showId/questions/:questionId/reveal",   quizController.revealQuestion);
+router.post("/shows/:showId/buzzes/:buzzId/result",          quizController.markResult);
+
+export default router;

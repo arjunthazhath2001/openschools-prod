@@ -1,0 +1,154 @@
+import type { Request, Response } from "express";
+import { quizService } from "./quiz.service.js";
+import { getIo } from "../../ws/socket.js";
+
+export const quizController = {
+  // ── Shows ─────────────────────────────────────────────────────────────────
+  async createShow(req: Request, res: Response) {
+    const { title } = req.body ?? {};
+    if (!title) { res.status(400).json({ error: "title is required" }); return; }
+    const show = await quizService.createShow(String(title));
+    res.json(show);
+  },
+
+  async listShows(_req: Request, res: Response) {
+    const shows = await quizService.listShows();
+    res.json(shows);
+  },
+
+  async getShow(req: Request, res: Response) {
+    const id = Number(req.params["showId"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const show = await quizService.getShow(id);
+    if (!show) { res.status(404).json({ error: "Show not found" }); return; }
+    res.json(show);
+  },
+
+  async endShow(req: Request, res: Response) {
+    const id = Number(req.params["showId"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const show = await quizService.endShow(id);
+
+    // Broadcast to all viewers
+    const contestants = await quizService.getShow(id).then((s) => s?.contestants ?? []);
+    getIo().to(`show:${id}`).emit("show_ended", { contestants });
+
+    res.json(show);
+  },
+
+  // ── Contestants ───────────────────────────────────────────────────────────
+  async createContestant(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { name, username, password, side } = req.body ?? {};
+    if (!name || !username || !password || !side) {
+      res.status(400).json({ error: "name, username, password, side are required" });
+      return;
+    }
+    if (side !== "LEFT" && side !== "RIGHT") {
+      res.status(400).json({ error: "side must be LEFT or RIGHT" });
+      return;
+    }
+    try {
+      const contestant = await quizService.createContestant(showId, name, username, password, side);
+      res.json(contestant);
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        res.status(409).json({ error: "Username or side already taken for this show" });
+        return;
+      }
+      throw err;
+    }
+  },
+
+  async loginContestant(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { username, password } = req.body ?? {};
+    if (!username || !password) {
+      res.status(400).json({ error: "username and password are required" });
+      return;
+    }
+    const result = await quizService.loginContestant(showId, username, password);
+    if (!result) { res.status(401).json({ error: "Invalid credentials" }); return; }
+    res.json(result);
+  },
+
+  // ── Question generation ───────────────────────────────────────────────────
+  async generateQuestions(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { genre, count = 5, topic_hint } = req.body ?? {};
+    if (!genre) { res.status(400).json({ error: "genre is required" }); return; }
+    const questions = await quizService.generateQuestions(
+      showId,
+      String(genre),
+      Number(count),
+      topic_hint ? String(topic_hint) : undefined
+    );
+    res.json(questions);
+  },
+
+  async deleteQuestion(req: Request, res: Response) {
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }
+    await quizService.deleteQuestion(questionId);
+    res.json({ ok: true });
+  },
+
+  // ── Game flow ─────────────────────────────────────────────────────────────
+  async activateQuestion(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const question = await quizService.activateQuestion(questionId);
+
+    getIo().to(`show:${showId}`).emit("question_active", {
+      question: {
+        id: question.id,
+        question_text: question.question_text,
+        options: question.options,
+        genre: question.genre,
+        order_index: question.order_index,
+      },
+      activated_at: question.activated_at,
+    });
+
+    res.json(question);
+  },
+
+  async revealQuestion(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const question = await quizService.revealQuestion(questionId);
+
+    getIo().to(`show:${showId}`).emit("question_revealed", {
+      questionId,
+      correct_index: question.correct_index,
+    });
+
+    res.json(question);
+  },
+
+  async markResult(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const buzzId = Number(req.params["buzzId"]);
+    if (isNaN(showId) || isNaN(buzzId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const { is_correct } = req.body ?? {};
+    if (typeof is_correct !== "boolean") {
+      res.status(400).json({ error: "is_correct (boolean) is required" }); return;
+    }
+    const { buzz, contestants } = await quizService.markResult(buzzId, is_correct);
+
+    getIo().to(`show:${showId}`).emit("scores_update", { contestants });
+
+    res.json({ buzz, contestants });
+  },
+};

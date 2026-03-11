@@ -18,6 +18,7 @@
     "@anthropic-ai/sdk": "^0.78.0",
     "@clerk/backend": "^2.32.1",
     "@repo/database": "workspace:*",
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
@@ -27,12 +28,14 @@
     "multer": "^2.0.2",
     "puppeteer": "^24.0.0",
     "razorpay": "^2.9.6",
+    "socket.io": "^4.8.3",
     "supermemory": "^4.11.1",
     "xlsx": "^0.18.5",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
+    "@types/bcryptjs": "^3.0.0",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/multer": "^2.0.0",
