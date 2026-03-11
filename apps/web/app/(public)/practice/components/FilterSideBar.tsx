@@ -99,6 +99,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // Keeps a current-render snapshot of filters so async callbacks can spread them without stale closure issues.
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
+  const hasExamTracksRef = useRef(false);
+  hasExamTracksRef.current = hasExamTracks;
   // Tracks pending auto-select cascade (unit → chapter) after default syllabus is auto-chosen.
   const autoSelectRef = useRef({
     pendingUnit:       false,
@@ -318,7 +320,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             unitId:        autoSelectRef.current.autoUnitId,
             chapterId:     Number(data[0]!.id),
             subtopicId: null, markId: null, typeId: null,
-            difficultyId: filtersRef.current.difficultyId, examTrack: null,
+            difficultyId: filtersRef.current.difficultyId, examTrack: hasExamTracksRef.current ? "BASIC" : null,
           });
         }
       })
@@ -489,7 +491,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       markId:        null,
       typeId:        null,
       difficultyId:  filters.difficultyId,
-      examTrack:     null,
+      examTrack:     found?.has_exam_tracks ? "BASIC" : null,
     });
   }
 
@@ -772,14 +774,6 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         {/* ── QUESTION ── */}
         <SectionLabel>Question</SectionLabel>
 
-        <Dropdown
-          label="Marks"
-          value={filters.markId?.toString() ?? ""}
-          options={allowedMarks.map((m) => ({ value: m.mark.id.toString(), label: `${m.mark.value}M` }))}
-          disabled={!syllabusId}
-          onChange={(v) => set("markId", v ? Number(v) : null)}
-        />
-
         {hasExamTracks && syllabusId && (
           <Dropdown
             label="Exam Track"
@@ -794,6 +788,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
             }}
           />
         )}
+
+        <Dropdown
+          label="Marks"
+          value={filters.markId?.toString() ?? ""}
+          options={allowedMarks.map((m) => ({ value: m.mark.id.toString(), label: `${m.mark.value}M` }))}
+          disabled={!syllabusId}
+          onChange={(v) => set("markId", v ? Number(v) : null)}
+        />
 
         {/* ── Save Filters button ── */}
         {filters.syllabusId && onSubmit && (
