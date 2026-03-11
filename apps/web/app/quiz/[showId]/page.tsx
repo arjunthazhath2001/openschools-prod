@@ -251,7 +251,17 @@ export default function StreamWidget() {
   const winner = showEnded ? contestants.reduce((a, b) => (a.score >= b.score ? a : b), contestants[0]!) : null;
   const isLive = question && (question.status === "ACTIVE" || question.status === "BUZZED");
   const canSelect = !!(isLive && revealedIndex === null);
-  const canReveal = canSelect; // kept for reveal button
+
+  // Background overlay: red when option selected, green when correct revealed, red when wrong revealed
+  const overlayColor =
+    revealedIndex !== null && selectedIndex !== null && selectedIndex === revealedIndex
+      ? "rgba(34,197,94,0.25)"   // correct → green
+      : revealedIndex !== null && selectedIndex !== null && selectedIndex !== revealedIndex
+      ? "rgba(239,68,68,0.28)"   // wrong → red
+      : selectedIndex !== null
+      ? "rgba(239,68,68,0.22)"   // selected, not yet revealed → red
+      : "transparent";
+  const overlayVisible = overlayColor !== "transparent";
 
   return (
     <>
@@ -294,9 +304,21 @@ export default function StreamWidget() {
       <div className="min-h-screen bg-black flex items-center justify-center">
       {/* Mobile portrait frame — 390px wide, height capped to viewport */}
       <div
-        className="quiz-bg flex flex-col"
-        style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)" }}
+        className="quiz-bg"
+        style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
       >
+        {/* Full-frame color overlay (red/green flash) */}
+        <div style={{
+          position: "absolute", inset: 0, pointerEvents: "none",
+          background: overlayColor,
+          opacity: overlayVisible ? 1 : 0,
+          transition: "opacity 0.4s ease, background 0.3s ease",
+          zIndex: 0,
+        }} />
+
+        {/* All content — above the overlay */}
+        <div className="flex flex-col" style={{ position: "relative", zIndex: 1, height: "100%" }}>
+
         {/* Logo + genre */}
         <div className="flex flex-col items-center pt-6 pb-2 px-6 flex-shrink-0">
           <img src={LOGO} alt="OpenSchools" style={{ width: 44, height: 44, objectFit: "contain" }} />
@@ -388,14 +410,14 @@ export default function StreamWidget() {
                         background: isCorrect
                           ? "rgba(34,197,94,0.2)"
                           : isSelected
-                          ? "rgba(251,191,36,0.15)"
+                          ? "rgba(239,68,68,0.2)"
                           : isWrong
                           ? "rgba(255,255,255,0.03)"
                           : "rgba(255,255,255,0.08)",
                         border: isCorrect
                           ? "1px solid #22c55e"
                           : isSelected
-                          ? "1px solid rgba(251,191,36,0.7)"
+                          ? "1px solid rgba(239,68,68,0.7)"
                           : isWrong
                           ? "1px solid rgba(255,255,255,0.04)"
                           : "1px solid rgba(255,255,255,0.12)",
@@ -403,20 +425,20 @@ export default function StreamWidget() {
                         boxShadow: isCorrect
                           ? "0 0 24px rgba(34,197,94,0.25)"
                           : isSelected
-                          ? "0 0 16px rgba(251,191,36,0.2)"
+                          ? "0 0 20px rgba(239,68,68,0.3)"
                           : undefined,
                       }}
                     >
                       <span
                         className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
                         style={{
-                          background: isCorrect ? "#22c55e" : isSelected ? "#f59e0b" : isWrong ? "rgba(255,255,255,0.06)" : "#2563eb",
+                          background: isCorrect ? "#22c55e" : isSelected ? "#ef4444" : isWrong ? "rgba(255,255,255,0.06)" : "#2563eb",
                           color: "white",
                         }}
                       >
                         {OPTION_LABELS[i]}
                       </span>
-                      <span className={`text-sm leading-snug font-medium ${isWrong ? "text-zinc-600" : isSelected ? "text-amber-200" : "text-zinc-200"}`}>
+                      <span className={`text-sm leading-snug font-medium ${isWrong ? "text-zinc-600" : isSelected ? "text-red-200" : "text-zinc-200"}`}>
                         {opt}
                       </span>
                     </div>
@@ -541,6 +563,7 @@ export default function StreamWidget() {
             </div>
           </div>
         )}
+        </div> {/* end content wrapper */}
       </div>
       </div>
     </>
