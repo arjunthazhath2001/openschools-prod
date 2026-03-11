@@ -192,7 +192,7 @@ export default function StreamWidget() {
       {/* Mobile portrait frame — 390px wide, height capped to viewport */}
       <div
         className="quiz-bg flex flex-col"
-        style={{ width: 390, height: "min(844px, 100vh)", borderRadius: 40, overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)" }}
+        style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)" }}
       >
         {/* Logo + genre */}
         <div className="flex flex-col items-center pt-6 pb-2 px-6 flex-shrink-0">
