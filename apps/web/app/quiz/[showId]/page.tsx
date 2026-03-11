@@ -91,6 +91,7 @@ export default function StreamWidget() {
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
+  const [imageExpanded, setImageExpanded] = useState(false);
   // "none" = default blue, "correct" = green, "wrong" = red
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -154,7 +155,7 @@ export default function StreamWidget() {
       setBuzzWinner(null);
       setRevealedIndex(null);
       setSelectedIndex(null);
-
+      setImageExpanded(false);
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -333,6 +334,25 @@ export default function StreamWidget() {
         data-mode={colorMode}
         style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
       >
+        {/* Expanded image overlay — tap anywhere to dismiss */}
+        {imageExpanded && question?.image_url && (
+          <div
+            onClick={() => setImageExpanded(false)}
+            style={{
+              position: "absolute", inset: 0, zIndex: 20,
+              background: "rgba(0,0,0,0.85)",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              cursor: "pointer",
+            }}
+          >
+            <img
+              src={question.image_url}
+              alt=""
+              style={{ width: "100%", height: "60%", objectFit: "contain" }}
+            />
+          </div>
+        )}
+
         {/* All content */}
         <div className="flex flex-col" style={{ height: "100%" }}>
 
@@ -390,10 +410,14 @@ export default function StreamWidget() {
                 )}
               </div>
 
-              {/* Image — always full height */}
+              {/* Image — tap to expand */}
               {question.image_url && (
-                <div className="rounded-2xl overflow-hidden flex-shrink-0" style={{ height: 180 }}>
-                  <img src={question.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center" }} />
+                <div
+                  className="rounded-2xl overflow-hidden flex-shrink-0 cursor-pointer"
+                  style={{ height: 150 }}
+                  onClick={() => setImageExpanded(true)}
+                >
+                  <img src={question.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center" }} />
                 </div>
               )}
 
