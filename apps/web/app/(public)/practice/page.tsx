@@ -558,15 +558,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
                 }}
               />
             </div>
-          ) : questions.length === 0 && !hasFetchedRef.current && filters.syllabusId !== null ? (
+          ) : questions.length === 0 && !hasFetchedRef.current ? (
             <PracticePageSkeleton />
           ) : questions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-40 text-center">
-              <p className="text-[var(--muted)] text-sm">
-                {filters.syllabusId
-                  ? "No questions found. Try adjusting your filters."
-                  : "Select filters from the sidebar to start practicing."}
-              </p>
+              <p className="text-[var(--muted)] text-sm">No questions found. Try adjusting your filters.</p>
             </div>
           ) : current ? (
             <div className="flex gap-6 max-w-6xl mx-auto w-full">

@@ -11,6 +11,7 @@
   --card-bg:         rgba(255, 255, 255, 0.03);
   --card-border:     rgba(255, 255, 255, 0.06);
   --card-solid:      #000000;
+  --skeleton-bg:     #1a2235;
   --card-hover:      rgba(255, 255, 255, 0.08);
   --sidebar-bg:      rgba(3, 10, 22, 0.85);
   --dropdown-bg:     #071428;
@@ -58,6 +59,7 @@
   --card-bg:         rgba(255, 255, 255, 0.70);
   --card-border:     rgba(0, 0, 0, 0.14);
   --card-solid:      #ffffff;
+  --skeleton-bg:     #dde1e7;
   --card-hover:      rgba(0, 0, 0, 0.07);
   --sidebar-bg:      rgba(235, 230, 222, 0.85);
   --dropdown-bg:     #E8E3DB;
@@ -137,7 +139,7 @@ body {
   100% { transform: translateX(100%); }
 }
 .skeleton {
-  background: var(--card-bg);
+  background: var(--skeleton-bg);
   border-radius: 4px;
   position: relative;
   overflow: hidden;
@@ -146,7 +148,7 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.07) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.12) 50%, transparent 100%);
   animation: skeleton-shimmer 1.5s infinite;
 }
 
