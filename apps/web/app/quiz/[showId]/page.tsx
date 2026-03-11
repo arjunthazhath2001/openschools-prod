@@ -96,14 +96,32 @@ export default function StreamWidget() {
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Countdown timer
+  // Countdown timer + background music
   const TIMER_SECONDS = 15;
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+
+  function startBgMusic() {
+    if (!bgMusicRef.current) {
+      bgMusicRef.current = new Audio("/15sec-timer.mp3");
+      bgMusicRef.current.volume = 0.6;
+    }
+    bgMusicRef.current.currentTime = 0;
+    bgMusicRef.current.play().catch(() => {});
+  }
+
+  function stopBgMusic() {
+    if (bgMusicRef.current) {
+      bgMusicRef.current.pause();
+      bgMusicRef.current.currentTime = 0;
+    }
+  }
 
   function startTimer() {
     if (countdownRef.current) clearInterval(countdownRef.current);
     setTimeLeft(TIMER_SECONDS);
+    startBgMusic();
     countdownRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev === null || prev <= 1) {
@@ -117,6 +135,7 @@ export default function StreamWidget() {
 
   function stopTimer() {
     if (countdownRef.current) clearInterval(countdownRef.current);
+    stopBgMusic();
     setTimeLeft(null);
   }
 
@@ -208,6 +227,7 @@ export default function StreamWidget() {
       socket.disconnect();
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
       if (countdownRef.current) clearInterval(countdownRef.current);
+      stopBgMusic();
     };
   }, [showId]);
 
