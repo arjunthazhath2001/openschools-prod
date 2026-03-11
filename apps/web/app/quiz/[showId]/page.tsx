@@ -252,16 +252,23 @@ export default function StreamWidget() {
   }
 
   function handleOptionClick(i: number) {
-    if (!question || revealedIndex !== null) return;
+    if (!question) return;
     if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
-    setSelectedIndex((prev) => (prev === i ? null : i));
+    setSelectedIndex(i);
+    if (i === question.correct_index) {
+      setColorMode("correct");
+      playSound("correct");
+    } else {
+      setColorMode("wrong");
+      playSound("wrong");
+    }
   }
 
   const left = contestants.find((c) => c.side === "LEFT");
   const right = contestants.find((c) => c.side === "RIGHT");
   const winner = showEnded ? contestants.reduce((a, b) => (a.score >= b.score ? a : b), contestants[0]!) : null;
   const isLive = question && (question.status === "ACTIVE" || question.status === "BUZZED");
-  const canSelect = !!(isLive && revealedIndex === null);
+  const canSelect = !!isLive;
 
   // Theme colors based on colorMode
   const isCorrect = colorMode === "correct";
