@@ -97,16 +97,22 @@ export const quizService = {
     const topicLine = topicHint ? `Focus area: ${topicHint}.` : "";
     const genreLabel = genre.replace(/_/g, " ").toLowerCase();
 
+    const easyCount = Math.max(1, count - 2);
+    const hardCount = Math.min(2, count);
+
     const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
 
-STRICT RULES:
-1. Question text: maximum 20 words. Must be a single clear factual question that a general audience (not experts) can attempt. Slightly tricky is good — obvious giveaways are not.
-2. Options: EXACTLY 4 options. Each option must be a SINGLE WORD — no phrases, no multi-word answers. (e.g. "Paris", "Newton", "1947", "Oxygen")
-3. The 3 wrong options must be plausible — pick words that are in the same category as the correct answer so the audience is genuinely challenged. Avoid obviously wrong distractors.
-4. correct_index: 0-based index (0, 1, 2, or 3) pointing to the correct option in the options array.
-5. Vary which position (0–3) the correct answer appears in across questions.
-6. Do NOT repeat questions or options within this batch.
-7. Return ONLY a valid JSON array. No markdown, no explanation, no text outside the JSON.
+DIFFICULTY SPLIT — follow this exactly:
+- Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience (non-experts) should have a fair chance. Common knowledge, popular facts.
+- Questions ${easyCount + 1} to ${count}: HARD. Obscure, niche, or specialist facts that most people would NOT know. Surprising or counterintuitive answers are ideal.
+
+STRICT RULES FOR ALL QUESTIONS:
+1. Question text: maximum 20 words. One clear factual question.
+2. Options: EXACTLY 4 options. Each option MUST be a SINGLE WORD — no phrases, no multi-word answers. (e.g. "Paris", "Newton", "1947", "Oxygen")
+3. Wrong options must be plausible — same category as the correct answer. No obviously wrong distractors.
+4. correct_index: 0-based index of the correct option in the array. Just pick whatever position feels natural — the server will randomise positions automatically, so don't worry about spreading them.
+5. Do NOT repeat questions or reuse the same word across options in one question.
+6. Return ONLY a valid JSON array. No markdown, no explanation, nothing outside the JSON.
 
 Output format:
 [
@@ -129,6 +135,23 @@ Output format:
     const parsed: { question_text: string; options: string[]; correct_index: number }[] =
       JSON.parse(raw.slice(jsonStart, jsonEnd));
 
+    // Server-side shuffle: randomise correct answer position for every question
+    // so the answer is never predictably at the same index regardless of what Claude chose.
+    const shuffled = parsed.map((q) => {
+      const correctWord = q.options[q.correct_index]!;
+      // Build a new options array with the correct answer placed at a random position
+      const newIndex = Math.floor(Math.random() * 4);
+      const wrongs = q.options.filter((_, i) => i !== q.correct_index);
+      // Insert correct answer at newIndex, fill rest with wrongs
+      const newOptions: string[] = [];
+      let wrongCursor = 0;
+      for (let i = 0; i < 4; i++) {
+        if (i === newIndex) newOptions.push(correctWord);
+        else newOptions.push(wrongs[wrongCursor++]!);
+      }
+      return { question_text: q.question_text, options: newOptions, correct_index: newIndex };
+    });
+
     // Find current max order_index
     const existing = await prisma.quizQuestion.findFirst({
       where: { show_id: showId },
@@ -138,7 +161,7 @@ Output format:
     let nextIndex = (existing?.order_index ?? -1) + 1;
 
     const created = await prisma.$transaction(
-      parsed.map((q) =>
+      shuffled.map((q) =>
         prisma.quizQuestion.create({
           data: {
             show_id: showId,
