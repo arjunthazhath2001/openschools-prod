@@ -38,6 +38,7 @@ export default function StreamWidget() {
   const [displayId, setDisplayId] = useState<number | null>(null);
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null); // host's visual selection
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
 
@@ -73,6 +74,7 @@ export default function StreamWidget() {
       setDisplayId(q.id);
       setBuzzWinner(null);
       setRevealedIndex(null);
+      setSelectedIndex(null);
       setImageExpanded(false);
     });
 
@@ -123,6 +125,7 @@ export default function StreamWidget() {
     setDisplayId(prevQ.id);
     setBuzzWinner(null);
     setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
+    setSelectedIndex(null);
     setImageExpanded(false);
   }
 
@@ -134,13 +137,20 @@ export default function StreamWidget() {
       setDisplayId(nextQ.id);
       setBuzzWinner(null);
       setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
+      setSelectedIndex(null);
       setImageExpanded(false);
     }
   }
 
-  async function handleOptionClick() {
+  function handleOptionClick(i: number) {
     if (!question || revealedIndex !== null) return;
     if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
+    // Visual-only: toggle selection. Does NOT reveal the answer.
+    setSelectedIndex((prev) => (prev === i ? null : i));
+  }
+
+  async function handleReveal() {
+    if (!question || revealedIndex !== null) return;
     await fetch(`${API}/quiz/shows/${showId}/questions/${question.id}/reveal`, { method: "POST" });
   }
 
@@ -148,7 +158,8 @@ export default function StreamWidget() {
   const right = contestants.find((c) => c.side === "RIGHT");
   const winner = showEnded ? contestants.reduce((a, b) => (a.score >= b.score ? a : b), contestants[0]!) : null;
   const isLive = question && (question.status === "ACTIVE" || question.status === "BUZZED");
-  const canReveal = isLive && revealedIndex === null;
+  const canSelect = !!(isLive && revealedIndex === null);
+  const canReveal = canSelect; // kept for reveal button
 
   return (
     <>
@@ -275,31 +286,66 @@ export default function StreamWidget() {
                 {question.options.map((opt, i) => {
                   const isCorrect = revealedIndex === i;
                   const isWrong = revealedIndex !== null && revealedIndex !== i;
+                  const isSelected = selectedIndex === i && revealedIndex === null;
                   return (
                     <div
                       key={i}
-                      onClick={() => canReveal && handleOptionClick()}
-                      className={`option-card${canReveal ? " can-click" : ""} rounded-xl p-3 flex items-start gap-2`}
+                      onClick={() => canSelect && handleOptionClick(i)}
+                      className={`option-card${canSelect ? " can-click" : ""} rounded-xl p-3 flex items-start gap-2`}
                       style={{
-                        background: isCorrect ? "rgba(34,197,94,0.2)" : isWrong ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
-                        border: isCorrect ? "1px solid #22c55e" : isWrong ? "1px solid rgba(255,255,255,0.04)" : "1px solid rgba(255,255,255,0.12)",
-                        cursor: canReveal ? "pointer" : "default",
-                        boxShadow: isCorrect ? "0 0 24px rgba(34,197,94,0.25)" : undefined,
+                        background: isCorrect
+                          ? "rgba(34,197,94,0.2)"
+                          : isSelected
+                          ? "rgba(251,191,36,0.15)"
+                          : isWrong
+                          ? "rgba(255,255,255,0.03)"
+                          : "rgba(255,255,255,0.08)",
+                        border: isCorrect
+                          ? "1px solid #22c55e"
+                          : isSelected
+                          ? "1px solid rgba(251,191,36,0.7)"
+                          : isWrong
+                          ? "1px solid rgba(255,255,255,0.04)"
+                          : "1px solid rgba(255,255,255,0.12)",
+                        cursor: canSelect ? "pointer" : "default",
+                        boxShadow: isCorrect
+                          ? "0 0 24px rgba(34,197,94,0.25)"
+                          : isSelected
+                          ? "0 0 16px rgba(251,191,36,0.2)"
+                          : undefined,
                       }}
                     >
                       <span
                         className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
-                        style={{ background: isCorrect ? "#22c55e" : isWrong ? "rgba(255,255,255,0.06)" : "#2563eb", color: "white" }}
+                        style={{
+                          background: isCorrect ? "#22c55e" : isSelected ? "#f59e0b" : isWrong ? "rgba(255,255,255,0.06)" : "#2563eb",
+                          color: "white",
+                        }}
                       >
                         {OPTION_LABELS[i]}
                       </span>
-                      <span className={`text-sm leading-snug font-medium ${isWrong ? "text-zinc-600" : "text-zinc-200"}`}>
+                      <span className={`text-sm leading-snug font-medium ${isWrong ? "text-zinc-600" : isSelected ? "text-amber-200" : "text-zinc-200"}`}>
                         {opt}
                       </span>
                     </div>
                   );
                 })}
               </div>
+
+              {/* Reveal answer button — only when question is live and not yet revealed */}
+              {canReveal && (
+                <button
+                  onClick={handleReveal}
+                  className="flex-shrink-0 w-full rounded-xl py-2 text-xs font-bold uppercase tracking-widest transition-all duration-150"
+                  style={{
+                    background: "rgba(34,197,94,0.15)",
+                    border: "1px solid rgba(34,197,94,0.4)",
+                    color: "#4ade80",
+                  }}
+                >
+                  Reveal Answer ✓
+                </button>
+              )}
 
               {/* Buzz indicator */}
               {buzzWinner && (
@@ -387,6 +433,7 @@ export default function StreamWidget() {
                       setDisplayId(q.id);
                       setBuzzWinner(null);
                       setRevealedIndex(q.status === "REVEALED" ? q.correct_index : null);
+                      setSelectedIndex(null);
                       setImageExpanded(false);
                     }}
                     className="rounded-full transition-all duration-200"

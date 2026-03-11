@@ -145,9 +145,23 @@ export const quizController = {
     if (typeof is_correct !== "boolean") {
       res.status(400).json({ error: "is_correct (boolean) is required" }); return;
     }
-    const { buzz, contestants } = await quizService.markResult(buzzId, is_correct);
+    const { buzz, contestants, resetQuestion } = await quizService.markResult(buzzId, is_correct);
 
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
+
+    if (resetQuestion) {
+      // Wrong answer — re-broadcast question_active so all clients reset buzz state
+      getIo().to(`show:${showId}`).emit("question_active", {
+        question: {
+          id: resetQuestion.id,
+          question_text: resetQuestion.question_text,
+          options: resetQuestion.options,
+          genre: resetQuestion.genre,
+          order_index: resetQuestion.order_index,
+        },
+        activated_at: resetQuestion.activated_at,
+      });
+    }
 
     res.json({ buzz, contestants });
   },

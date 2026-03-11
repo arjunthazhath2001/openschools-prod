@@ -264,10 +264,17 @@ Output format:
       data: { is_correct: isCorrect },
       include: { contestant: true },
     });
+    let resetQuestion = null;
     if (isCorrect) {
       await prisma.quizContestant.update({
         where: { id: buzz.contestant_id },
         data: { score: { increment: 1 } },
+      });
+    } else {
+      // Wrong answer — reset question to ACTIVE with a fresh timestamp so the other contestant can buzz
+      resetQuestion = await prisma.quizQuestion.update({
+        where: { id: buzz.question_id },
+        data: { status: "ACTIVE", activated_at: new Date() },
       });
     }
     const contestants = await prisma.quizContestant.findMany({
@@ -275,7 +282,7 @@ Output format:
       select: { id: true, name: true, side: true, score: true },
       orderBy: { side: "asc" },
     });
-    return { buzz, contestants };
+    return { buzz, contestants, resetQuestion };
   },
 
   async revealQuestion(questionId: number) {
