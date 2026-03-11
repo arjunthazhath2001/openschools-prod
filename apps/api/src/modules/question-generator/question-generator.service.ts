@@ -84,7 +84,7 @@ OUTPUT FORMAT (MANDATORY):
 Return ONLY a valid JSON array. No markdown, no explanation, no wrapping text.
 Each object must have exactly these fields:
 - "question_text": the full, detailed exam question
-- "answer_text": a comprehensive answer/solution with step-by-step explanation where applicable
+- "answer_text": a comprehensive answer/solution with step-by-step explanation where applicable. If a "trick to remember" or mnemonic is included, it must NOT be written in Hindi — use English only.
 - "quiz_question": a concise interactive version suitable for a quiz app (shorter than question_text)
 - "quiz_expected_answer": the exact expected answer for automated evaluation (brief and precise)
 - "evaluation_type": "NUMERIC" if the answer is a number, otherwise "TEXT"
