@@ -166,11 +166,11 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
                 High Probability
               </span>
               <div className="pointer-events-none absolute bottom-full right-0 mb-2 w-52 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
-                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed text-white shadow-xl"
-                  style={{ background: "rgba(16,185,129,0.18)", border: "1px solid rgba(16,185,129,0.4)", backdropFilter: "blur(12px)" }}>
+                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed text-[var(--foreground)] shadow-xl"
+                  style={{ background: "var(--card-solid)", border: "1px solid rgba(16,185,129,0.4)" }}>
                   <span className="font-semibold" style={{ color: "#10b981" }}>High chance</span> — this question is very likely to appear in your exam.
                   <div className="absolute bottom-[-5px] right-3 w-2.5 h-2.5 rotate-45 rounded-sm"
-                    style={{ background: "rgba(16,185,129,0.25)", border: "1px solid rgba(16,185,129,0.4)", borderTop: "none", borderLeft: "none" }} />
+                    style={{ background: "var(--card-solid)", border: "1px solid rgba(16,185,129,0.4)", borderTop: "none", borderLeft: "none" }} />
                 </div>
               </div>
             </div>
@@ -182,11 +182,11 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
                 Medium Probability
               </span>
               <div className="pointer-events-none absolute bottom-full right-0 mb-2 w-52 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
-                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed text-white shadow-xl"
-                  style={{ background: "rgba(245,158,11,0.18)", border: "1px solid rgba(245,158,11,0.4)", backdropFilter: "blur(12px)" }}>
+                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed text-[var(--foreground)] shadow-xl"
+                  style={{ background: "var(--card-solid)", border: "1px solid rgba(245,158,11,0.4)" }}>
                   <span className="font-semibold" style={{ color: "#f59e0b" }}>Medium chance</span> — this question has a moderate chance of appearing in your exam.
                   <div className="absolute bottom-[-5px] right-3 w-2.5 h-2.5 rotate-45 rounded-sm"
-                    style={{ background: "rgba(245,158,11,0.25)", border: "1px solid rgba(245,158,11,0.4)", borderTop: "none", borderLeft: "none" }} />
+                    style={{ background: "var(--card-solid)", border: "1px solid rgba(245,158,11,0.4)", borderTop: "none", borderLeft: "none" }} />
                 </div>
               </div>
             </div>
@@ -198,11 +198,11 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
                 Low Probability
               </span>
               <div className="pointer-events-none absolute bottom-full right-0 mb-2 w-52 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
-                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed shadow-xl"
-                  style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", backdropFilter: "blur(12px)", color: "var(--muted)" }}>
-                  <span className="font-semibold text-[var(--foreground)]">Low chance</span> — this question is less likely to appear in your exam.
+                <div className="rounded-xl px-3 py-2 text-[11px] leading-relaxed shadow-xl text-[var(--foreground)]"
+                  style={{ background: "var(--card-solid)", border: "1px solid var(--card-border)" }}>
+                  <span className="font-semibold">Low chance</span> — this question is less likely to appear in your exam.
                   <div className="absolute bottom-[-5px] right-3 w-2.5 h-2.5 rotate-45 rounded-sm"
-                    style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", borderTop: "none", borderLeft: "none" }} />
+                    style={{ background: "var(--card-solid)", border: "1px solid var(--card-border)", borderTop: "none", borderLeft: "none" }} />
                 </div>
               </div>
             </div>
