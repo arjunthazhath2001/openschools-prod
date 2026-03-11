@@ -735,7 +735,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               exit={{ y: "100%" }}
               transition={{ type: "spring", stiffness: 320, damping: 32 }}
               className="rounded-t-2xl overflow-hidden"
-              style={{ background: "var(--dropdown-bg)", border: "1px solid var(--card-border)" }}
+              style={{ background: "var(--background)", border: "1px solid var(--card-border)" }}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: "1px solid var(--card-border)" }}>
