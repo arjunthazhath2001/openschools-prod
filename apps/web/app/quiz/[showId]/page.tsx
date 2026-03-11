@@ -334,21 +334,31 @@ export default function StreamWidget() {
         data-mode={colorMode}
         style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
       >
-        {/* Expanded image overlay — tap anywhere to dismiss */}
-        {imageExpanded && question?.image_url && (
+        {/* Expanded image overlay — always mounted, fades in/out */}
+        {question?.image_url && (
           <div
             onClick={() => setImageExpanded(false)}
             style={{
               position: "absolute", inset: 0, zIndex: 20,
-              background: "rgba(0,0,0,0.85)",
+              background: "rgba(0,0,0,0.88)",
               display: "flex", alignItems: "center", justifyContent: "center",
               cursor: "pointer",
+              opacity: imageExpanded ? 1 : 0,
+              pointerEvents: imageExpanded ? "auto" : "none",
+              transition: "opacity 0.3s ease",
             }}
           >
             <img
               src={question.image_url}
               alt=""
-              style={{ width: "100%", height: "60%", objectFit: "contain" }}
+              style={{
+                width: "90%",
+                maxHeight: "65%",
+                objectFit: "contain",
+                borderRadius: 16,
+                transform: imageExpanded ? "scale(1)" : "scale(0.9)",
+                transition: "transform 0.3s cubic-bezier(0.34,1.56,0.64,1)",
+              }}
             />
           </div>
         )}
@@ -414,10 +424,10 @@ export default function StreamWidget() {
               {question.image_url && (
                 <div
                   className="rounded-2xl overflow-hidden flex-shrink-0 cursor-pointer"
-                  style={{ height: 150 }}
+                  style={{ height: 150, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}
                   onClick={() => setImageExpanded(true)}
                 >
-                  <img src={question.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center center" }} />
+                  <img src={question.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
                 </div>
               )}
 
