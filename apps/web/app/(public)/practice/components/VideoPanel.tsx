@@ -24,7 +24,7 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
     <div
       className="rounded-2xl overflow-hidden"
       style={{
-        background: "var(--card-solid)",
+        background: "linear-gradient(135deg, rgba(255,255,255,0.07) 0%, rgba(255,255,255,0.02) 40%, transparent 65%), var(--card-solid)",
       }}
     >
       {/* Header */}
