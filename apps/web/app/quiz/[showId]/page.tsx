@@ -91,7 +91,6 @@ export default function StreamWidget() {
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
-  const [imageExpanded, setImageExpanded] = useState(false);
   // "none" = default blue, "correct" = green, "wrong" = red
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -155,7 +154,7 @@ export default function StreamWidget() {
       setBuzzWinner(null);
       setRevealedIndex(null);
       setSelectedIndex(null);
-      setImageExpanded(false);
+
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -247,7 +246,7 @@ export default function StreamWidget() {
       setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
       setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
       setSelectedIndex(null);
-      setImageExpanded(false);
+
     }
   }
 
@@ -337,12 +336,12 @@ export default function StreamWidget() {
         {/* All content */}
         <div className="flex flex-col" style={{ height: "100%" }}>
 
-        {/* Logo + genre */}
-        <div className="flex flex-col items-center pt-6 pb-2 px-6 flex-shrink-0">
-          <img src={LOGO} alt="OpenSchools" style={{ width: 44, height: 44, objectFit: "contain" }} />
-          <span className="text-white font-bold text-sm tracking-wide mt-1">OpenSchools</span>
+        {/* Logo + genre — horizontal */}
+        <div className="flex items-center gap-3 pt-4 pb-2 px-5 flex-shrink-0">
+          <img src={LOGO} alt="OpenSchools" style={{ width: 36, height: 36, objectFit: "contain", flexShrink: 0 }} />
+          <span className="text-white font-bold text-sm tracking-wide">OpenSchools</span>
           {question && (
-            <span className="text-xs font-semibold uppercase tracking-widest mt-0.5" style={{ color: accentLight }}>
+            <span className="text-xs font-semibold uppercase tracking-widest ml-auto" style={{ color: accentLight }}>
               {GENRE_LABEL[question.genre] ?? question.genre}
             </span>
           )}
@@ -391,14 +390,10 @@ export default function StreamWidget() {
                 )}
               </div>
 
-              {/* Image */}
+              {/* Image — always full height */}
               {question.image_url && (
-                <div
-                  className="rounded-2xl overflow-hidden cursor-pointer flex-shrink-0"
-                  style={{ height: imageExpanded ? "30vh" : "18vh", transition: "height 0.35s cubic-bezier(0.4,0,0.2,1)" }}
-                  onClick={() => setImageExpanded((v) => !v)}
-                >
-                  <img src={question.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top" }} />
+                <div className="rounded-2xl overflow-hidden flex-shrink-0" style={{ height: 180 }}>
+                  <img src={question.image_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "top center" }} />
                 </div>
               )}
 
@@ -535,6 +530,30 @@ export default function StreamWidget() {
           )}
         </div>
 
+        {/* Camera placeholders — three boxes for video recordings */}
+        <div className="px-5 pb-2 flex-shrink-0">
+          <div className="flex gap-2">
+            {["LEFT", "HOST", "RIGHT"].map((label) => (
+              <div
+                key={label}
+                className="flex-1 flex flex-col items-center justify-center gap-1"
+                style={{
+                  height: 72,
+                  borderRadius: 12,
+                  border: "1.5px dashed rgba(255,255,255,0.18)",
+                  background: "rgba(0,0,0,0.25)",
+                }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M15 10l4.55-2.27A1 1 0 0121 8.68v6.64a1 1 0 01-1.45.9L15 14" />
+                  <rect x="3" y="8" width="12" height="8" rx="2" />
+                </svg>
+                <span className="text-xs uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.2)", fontSize: 9 }}>{label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
         {/* Navigation dock */}
         {questions.length > 0 && !showEnded && (
           <div className="px-5 pb-5 pt-2 flex-shrink-0">
@@ -565,7 +584,7 @@ export default function StreamWidget() {
                       setRevealedIndex(q.status === "REVEALED" ? q.correct_index : null);
                       setColorMode(q.status === "REVEALED" ? "correct" : "none");
                       setSelectedIndex(null);
-                      setImageExpanded(false);
+                
                     }}
                     className="rounded-full transition-all duration-200"
                     style={{
