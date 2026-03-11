@@ -142,7 +142,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
           <button
             onClick={onVideoClick}
             className="flex md:hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg cursor-pointer transition-smooth"
-            style={{ background: "rgba(255,0,0,0.08)", border: "1px solid rgba(255,0,0,0.25)" }}
+            style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}
           >
             <img src={YT_LOGO} alt="YouTube" className="w-4 h-4 object-contain shrink-0" />
             <span className="text-[11px] font-semibold" style={{ color: "#ff0000" }}>Watch</span>
@@ -209,7 +209,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
           )}
           {isSeen && (
             <span className="flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md"
-              style={{ background: "rgba(59,130,246,0.10)", border: "1px solid rgba(59,130,246,0.28)", color: "#3b82f6" }}>
+              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)", color: "var(--foreground)" }}>
               Seen
             </span>
           )}

@@ -15,24 +15,24 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
   return (
     <div
       className="rounded-2xl overflow-hidden"
-      style={{ border: "1px solid rgba(99,102,241,0.35)", background: "rgba(99,102,241,0.06)" }}
+      style={{ border: "1px solid rgba(59,130,246,0.35)", background: "rgba(59,130,246,0.06)" }}
     >
       {/* Header */}
       <div
         className="px-4 py-3 flex items-center gap-2.5"
         style={{
-          background: "linear-gradient(135deg, rgba(99,102,241,0.18) 0%, rgba(139,92,246,0.12) 100%)",
-          borderBottom: "1px solid rgba(99,102,241,0.2)",
+          background: "linear-gradient(135deg, rgba(59,130,246,0.18) 0%, rgba(37,99,235,0.12) 100%)",
+          borderBottom: "1px solid rgba(59,130,246,0.2)",
         }}
       >
         <img src={YT_LOGO} alt="YouTube" className="w-7 h-7 object-contain shrink-0" />
         <div className="min-w-0">
           <p className="text-[12px] font-semibold text-[var(--foreground)]">Watch Explanations</p>
-          <p className="text-[10px] text-indigo-400 font-medium">Question #{questionNumber}</p>
+          <p className="text-[10px] text-blue-400 font-medium">Question #{questionNumber}</p>
         </div>
         <span
           className="ml-auto text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 animate-pulse"
-          style={{ background: "rgba(99,102,241,0.25)", border: "1px solid rgba(99,102,241,0.4)", color: "#818cf8" }}
+          style={{ background: "rgba(59,130,246,0.25)", border: "1px solid rgba(59,130,246,0.4)", color: "#3b82f6" }}
         >
           NEW
         </span>
