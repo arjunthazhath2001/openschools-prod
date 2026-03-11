@@ -140,7 +140,7 @@ export default function StreamWidget() {
         if (show.status === "FINISHED") { setShowEnded(true); return; }
         const active = qs.find((q) => q.status === "ACTIVE" || q.status === "BUZZED");
         const revealed = !active && [...qs].reverse().find((q) => q.status === "REVEALED");
-        if (active) setDisplayId(active.id);
+        if (active) { setDisplayId(active.id); startTimer(); }
         else if (revealed) {
           setDisplayId(revealed.id);
           setRevealedIndex(revealed.correct_index);
@@ -221,12 +221,14 @@ export default function StreamWidget() {
       if (e.key === "ArrowRight" && nextQ) {
         if (nextQ.status === "PENDING") {
           fetch(`${API}/quiz/shows/${showId}/questions/${nextQ.id}/activate`, { method: "POST" });
+          // timer started via question_active socket event
         } else {
           setDisplayId(nextQ.id);
           setBuzzWinner(null);
           setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
           setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
           setSelectedIndex(null);
+          if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer(); else stopTimer();
         }
       } else if (e.key === "ArrowLeft" && prevQ) {
         setDisplayId(prevQ.id);
@@ -234,6 +236,7 @@ export default function StreamWidget() {
         setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
         setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
         setSelectedIndex(null);
+        if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer(); else stopTimer();
       }
     }
     window.addEventListener("keydown", handleKey);
@@ -262,19 +265,21 @@ export default function StreamWidget() {
     setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
     setSelectedIndex(null);
     setImageExpanded(false);
+    if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer(); else stopTimer();
   }
 
   async function handleNext() {
     if (!nextQ) return;
     if (nextQ.status === "PENDING") {
       await fetch(`${API}/quiz/shows/${showId}/questions/${nextQ.id}/activate`, { method: "POST" });
+      // timer started via question_active socket event
     } else {
       setDisplayId(nextQ.id);
       setBuzzWinner(null);
       setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
       setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
       setSelectedIndex(null);
-
+      if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer(); else stopTimer();
     }
   }
 
