@@ -365,6 +365,7 @@ export default function StreamWidget() {
         setColorMode("none");
         setRevealedIndex(null);
         startTimer();
+        socketRef.current?.emit("cover_reveal", { showId: Number(showId) });
       }
     }
     window.addEventListener("keydown", handleSpace);

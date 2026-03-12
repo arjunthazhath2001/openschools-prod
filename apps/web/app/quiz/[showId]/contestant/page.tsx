@@ -43,6 +43,7 @@ export default function ContestantPage() {
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
   const [colorMode, setColorMode] = useState<"none" | "correct">("none");
+  const [coverVisible, setCoverVisible] = useState(true);
 
   // Timer
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
@@ -102,8 +103,11 @@ export default function ContestantPage() {
         .then((r) => r.json())
         .then((show) => {
           setContestants(show.contestants ?? []);
-          if (show.status === "FINISHED") { setShowEnded(true); return; }
-          const active = (show.questions ?? []).find(
+          if (show.status === "FINISHED") { setShowEnded(true); setCoverVisible(false); return; }
+          const qs: QuizQuestion[] = show.questions ?? [];
+          const hasStarted = qs.some((q: QuizQuestion) => q.status !== "PENDING");
+          if (hasStarted) setCoverVisible(false);
+          const active = qs.find(
             (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
           );
           if (active) {
@@ -126,6 +130,8 @@ export default function ContestantPage() {
           }
         });
     });
+
+    socket.on("cover_reveal", () => setCoverVisible(false));
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
@@ -239,6 +245,22 @@ export default function ContestantPage() {
           data-mode={colorMode}
           style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
         >
+          {/* Cover splash — slides up when host presses spacebar */}
+          <div
+            style={{
+              position: "absolute", inset: 0, zIndex: 40,
+              transform: coverVisible ? "translateY(0)" : "translateY(-100%)",
+              transition: "transform 0.75s cubic-bezier(0.4, 0, 0.2, 1)",
+              pointerEvents: coverVisible ? "auto" : "none",
+            }}
+          >
+            <img
+              src="https://res.cloudinary.com/dnque9ctb/image/upload/v1773274675/reel-background_ioofo0.png"
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          </div>
+
           <div className="flex flex-col" style={{ height: "100%" }}>
 
             {/* Header */}

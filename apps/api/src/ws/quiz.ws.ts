@@ -27,6 +27,12 @@ export function attachQuizWs(io: Server) {
       }
     });
 
+    // ── Cover reveal (host broadcasts to all contestants) ──────────────────
+    socket.on("cover_reveal", ({ showId }: { showId: number }) => {
+      if (!showId) return;
+      socket.to(`show:${showId}`).emit("cover_reveal");
+    });
+
     // ── Buzz! ──────────────────────────────────────────────────────────────
     socket.on("buzz", async ({ questionId }: { questionId: number }) => {
       const contestantId: number | undefined = (socket as any).contestantId;
