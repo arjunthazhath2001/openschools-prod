@@ -1120,15 +1120,16 @@ model QuizShow {
 }
 
 model QuizContestant {
-  id            Int      @id @default(autoincrement())
-  show_id       Int
-  name          String
-  username      String
-  password_hash String
-  side          QuizSide
-  score         Int      @default(0)
-  session_token String?
-  created_at    DateTime @default(now())
+  id             Int      @id @default(autoincrement())
+  show_id        Int
+  name           String
+  username       String
+  password_hash  String
+  plain_password String?
+  side           QuizSide
+  score          Int      @default(0)
+  session_token  String?
+  created_at     DateTime @default(now())
 
   show   QuizShow   @relation(fields: [show_id], references: [id])
   buzzes QuizBuzz[]

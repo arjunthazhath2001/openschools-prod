@@ -49,7 +49,7 @@ export const quizService = {
       where: { id: showId },
       include: {
         contestants: {
-          select: { id: true, name: true, username: true, side: true, score: true },
+          select: { id: true, name: true, username: true, plain_password: true, side: true, score: true },
           orderBy: { side: "asc" },
         },
         questions: { orderBy: { order_index: "asc" } },
@@ -80,7 +80,7 @@ export const quizService = {
   ) {
     const password_hash = await bcrypt.hash(password, 10);
     return prisma.quizContestant.create({
-      data: { show_id: showId, name, username, password_hash, side },
+      data: { show_id: showId, name, username, password_hash, plain_password: password, side },
       select: { id: true, name: true, username: true, side: true },
     });
   },
