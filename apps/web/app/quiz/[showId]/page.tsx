@@ -101,6 +101,21 @@ export default function StreamWidget() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+  const audioUnlockedRef = useRef(false);
+
+  function unlockAudio() {
+    if (audioUnlockedRef.current) return;
+    audioUnlockedRef.current = true;
+    if (!bgMusicRef.current) {
+      bgMusicRef.current = new Audio("/15SEC-TIMER.mp3");
+      bgMusicRef.current.volume = 0.6;
+    }
+    // Play then immediately pause — this unlocks the audio context
+    bgMusicRef.current.play().then(() => {
+      bgMusicRef.current!.pause();
+      bgMusicRef.current!.currentTime = 0;
+    }).catch(() => {});
+  }
 
   function startBgMusic() {
     if (!bgMusicRef.current) {
@@ -384,6 +399,7 @@ export default function StreamWidget() {
       <div
         className="quiz-bg"
         data-mode={colorMode}
+        onClick={unlockAudio}
         style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
       >
         {/* Expanded image overlay — always mounted, fades in/out */}
