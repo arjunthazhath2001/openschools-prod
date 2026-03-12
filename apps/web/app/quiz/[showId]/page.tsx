@@ -300,7 +300,7 @@ export default function StreamWidget() {
     function handleSpace(e: KeyboardEvent) {
       if (e.code === "Space" && coverVisibleRef.current) {
         e.preventDefault();
-        unlockAudio();
+        audioUnlockedRef.current = true;
         setCoverVisible(false);
         startTimer();
       }
