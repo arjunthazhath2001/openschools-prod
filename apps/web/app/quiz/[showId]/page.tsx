@@ -683,7 +683,7 @@ export default function StreamWidget() {
                         strokeLinecap="round"
                         strokeDasharray={circ}
                         strokeDashoffset={offset}
-                        style={{ transition: "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
+                        style={{ transition: timeLeft === TIMER_SECONDS ? "stroke 0.3s ease" : "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
                       />
                     </svg>
                     <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
