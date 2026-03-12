@@ -135,6 +135,11 @@ export default function HostPanel() {
     await fetchShow();
   }
 
+  async function handleUnreveal(questionId: number) {
+    await post(`/shows/${showId}/questions/${questionId}/unreveal`);
+    await fetchShow();
+  }
+
   async function handleMarkResult(buzzId: number, isCorrect: boolean) {
     await post(`/shows/${showId}/buzzes/${buzzId}/result`, { is_correct: isCorrect });
     await fetchShow();
@@ -405,6 +410,14 @@ export default function HostPanel() {
                               ✕
                             </button>
                           </>
+                        )}
+                        {q.status === "REVEALED" && (
+                          <button
+                            onClick={() => handleUnreveal(q.id)}
+                            className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-bold transition-colors"
+                          >
+                            Unreveal
+                          </button>
                         )}
                       </div>
                     </div>
