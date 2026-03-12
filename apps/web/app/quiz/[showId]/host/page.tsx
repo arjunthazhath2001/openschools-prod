@@ -6,7 +6,7 @@ import { io, type Socket } from "socket.io-client";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
 
-type Contestant = { id: number; name: string; side: "LEFT" | "RIGHT"; score: number };
+type Contestant = { id: number; name: string; username: string; side: "LEFT" | "RIGHT"; score: number };
 type QuizQuestion = {
   id: number;
   question_text: string;
@@ -32,6 +32,29 @@ const GENRE_LABEL: Record<string, string> = {
 };
 const OPTION_LABELS = ["A", "B", "C", "D"];
 
+function CredRow({ label, value, masked = false }: { label: string; value: string; masked?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  function copy() {
+    if (masked) return;
+    navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-zinc-500 text-xs w-16 flex-shrink-0">{label}</span>
+      <code className="flex-1 text-xs bg-zinc-700 rounded px-2 py-1 text-zinc-200 truncate">{value}</code>
+      <button
+        onClick={copy}
+        disabled={masked}
+        className="text-xs px-2 py-1 rounded bg-zinc-600 hover:bg-zinc-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+      >
+        {copied ? "✓" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
 export default function HostPanel() {
   const { showId } = useParams<{ showId: string }>();
   const searchParams = useSearchParams();
@@ -54,6 +77,8 @@ export default function HostPanel() {
   const [ctPassword, setCtPassword] = useState("");
   const [ctSide, setCtSide] = useState<"LEFT" | "RIGHT">("LEFT");
   const [addingContestant, setAddingContestant] = useState(false);
+  // Credentials cache — stores plain passwords in memory (lost on refresh, can't recover from DB)
+  const [credCache, setCredCache] = useState<Record<number, string>>({});
 
   const fetchShow = useCallback(() => {
     return fetch(`${API}/quiz/shows/${showId}`)
@@ -105,9 +130,17 @@ export default function HostPanel() {
   async function handleAddContestant() {
     if (!ctName || !ctUsername || !ctPassword) return;
     setAddingContestant(true);
-    await post(`/shows/${showId}/contestants`, {
-      name: ctName, username: ctUsername, password: ctPassword, side: ctSide,
+    const savedUsername = ctUsername;
+    const savedPassword = ctPassword;
+    const r = await fetch(`${API}/quiz/shows/${showId}/contestants`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: ctName, username: ctUsername, password: ctPassword, side: ctSide }),
     });
+    if (r.ok) {
+      const created = await r.json();
+      setCredCache((prev) => ({ ...prev, [created.id]: savedPassword }));
+    }
     setCtName(""); setCtUsername(""); setCtPassword("");
     await fetchShow();
     setAddingContestant(false);
@@ -297,18 +330,31 @@ export default function HostPanel() {
               </div>
             )}
 
-            {/* Contestant login URLs */}
+            {/* Contestant credentials */}
             {show.contestants.length > 0 && (
               <div className="rounded-2xl bg-zinc-900 p-5">
-                <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-3">Contestant Links</h2>
-                {show.contestants.map((c) => (
-                  <div key={c.id} className="mb-2">
-                    <p className="text-xs text-zinc-400 mb-1">{c.name} ({c.side})</p>
-                    <code className="block text-xs bg-zinc-800 rounded px-2 py-1 text-zinc-300 break-all">
-                      /quiz/{showId}/contestant
-                    </code>
-                  </div>
-                ))}
+                <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-3">Credentials</h2>
+                {show.contestants.map((c) => {
+                  const pwd = credCache[c.id];
+                  const loginUrl = `${window.location.origin}/quiz/${showId}/contestant`;
+                  const shareText = `OpenSchools Quiz\nURL: ${loginUrl}\nUsername: ${c.username}${pwd ? `\nPassword: ${pwd}` : ""}`;
+                  return (
+                    <div key={c.id} className="mb-4 p-3 rounded-xl bg-zinc-800">
+                      <p className="text-xs font-bold text-zinc-300 mb-2">{c.name} <span className="text-zinc-500">({c.side})</span></p>
+                      <div className="flex flex-col gap-1.5">
+                        <CredRow label="URL" value={loginUrl} />
+                        <CredRow label="Username" value={c.username} />
+                        <CredRow label="Password" value={pwd ?? "••••••••"} masked={!pwd} />
+                        <button
+                          onClick={() => navigator.clipboard.writeText(shareText)}
+                          className="mt-1 w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
+                        >
+                          Copy All for WhatsApp
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
