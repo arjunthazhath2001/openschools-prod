@@ -103,10 +103,8 @@ export default function ContestantPage() {
         .then((r) => r.json())
         .then((show) => {
           setContestants(show.contestants ?? []);
-          if (show.status === "FINISHED") { setShowEnded(true); setCoverVisible(false); return; }
+          if (show.status === "FINISHED") { setShowEnded(true); return; }
           const qs: QuizQuestion[] = show.questions ?? [];
-          const hasStarted = qs.some((q: QuizQuestion) => q.status !== "PENDING");
-          if (hasStarted) setCoverVisible(false);
           const active = qs.find(
             (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
           );

@@ -1,6 +1,9 @@
 import type { Server, Socket } from "socket.io";
 import { quizService } from "../modules/quiz/quiz.service.js";
 
+// Tracks which shows have had their cover revealed (in-memory — lives for server lifetime)
+const revealedShows = new Set<number>();
+
 export function attachQuizWs(io: Server) {
   io.on("connection", (socket: Socket) => {
     // ── Join a show room ───────────────────────────────────────────────────
@@ -18,6 +21,10 @@ export function attachQuizWs(io: Server) {
           (socket as any).showId = showId;
           (socket as any).side = contestant.side;
           socket.emit("joined", { ok: true, name: contestant.name, side: contestant.side });
+          // If host already revealed the cover before this contestant joined, tell them immediately
+          if (revealedShows.has(showId)) {
+            socket.emit("cover_reveal");
+          }
         } else {
           socket.emit("joined", { ok: false, error: "Invalid session" });
         }
@@ -30,6 +37,7 @@ export function attachQuizWs(io: Server) {
     // ── Cover reveal (host broadcasts to all contestants) ──────────────────
     socket.on("cover_reveal", ({ showId }: { showId: number }) => {
       if (!showId) return;
+      revealedShows.add(showId);
       socket.to(`show:${showId}`).emit("cover_reveal");
     });
 
