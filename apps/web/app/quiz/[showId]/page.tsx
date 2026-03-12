@@ -123,7 +123,7 @@ export default function StreamWidget() {
       bgMusicRef.current = new Audio("/15sec-timer.mp3");
       bgMusicRef.current.volume = 0.6;
     }
-    bgMusicRef.current.currentTime = 0;
+    bgMusicRef.current.currentTime = 2;
     bgMusicRef.current.play().catch(() => {});
   }
 
