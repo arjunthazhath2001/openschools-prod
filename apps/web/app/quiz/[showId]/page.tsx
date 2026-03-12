@@ -106,6 +106,8 @@ export default function StreamWidget() {
   const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
   const rightAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
+  const dataReadyRef = useRef(false);
+  const [dataReady, setDataReady] = useState(false);
 
   function unlockAudio() {
     if (audioUnlockedRef.current) return;
@@ -225,6 +227,8 @@ export default function StreamWidget() {
         } else if (qs.length > 0) {
           setDisplayId(qs[0].id);
         }
+        dataReadyRef.current = true;
+        setDataReady(true);
       });
   }, [showId]);
 
@@ -352,7 +356,7 @@ export default function StreamWidget() {
   useEffect(() => { coverVisibleRef.current = coverVisible; }, [coverVisible]);
   useEffect(() => {
     function handleSpace(e: KeyboardEvent) {
-      if (e.code === "Space" && coverVisibleRef.current) {
+      if (e.code === "Space" && coverVisibleRef.current && dataReadyRef.current) {
         e.preventDefault();
         audioUnlockedRef.current = true;
         setCoverVisible(false);
@@ -466,6 +470,17 @@ export default function StreamWidget() {
           transform: scale(0.92);
         }
       `}</style>
+
+      {/* Host-only ready indicator — lives in black area outside mobile frame, invisible to audience */}
+      {coverVisible && (
+        <div style={{
+          position: "fixed", bottom: 24, right: 24, zIndex: 9999,
+          width: 10, height: 10, borderRadius: "50%",
+          background: dataReady ? "#22c55e" : "rgba(255,255,255,0.15)",
+          transition: "background 0.4s ease",
+          boxShadow: dataReady ? "0 0 8px #22c55e" : "none",
+        }} />
+      )}
 
       <div className="min-h-screen bg-black flex items-center justify-center">
       {/* Mobile portrait frame — 390px wide, height capped to viewport */}
