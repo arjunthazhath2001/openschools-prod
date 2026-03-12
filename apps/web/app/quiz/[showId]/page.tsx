@@ -267,6 +267,8 @@ export default function StreamWidget() {
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
+      stopTimer();
+      stopQuestionSong();
       playSound("buzz");
       setBuzzWinner(data);
     });
