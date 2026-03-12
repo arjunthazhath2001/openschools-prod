@@ -168,9 +168,6 @@ export default function StreamWidget() {
     setTimeLeft(null);
   }
 
-  // Stop music when timer reaches 0
-  useEffect(() => { if (timeLeft === 0) stopBgMusic(); }, [timeLeft]);
-
   function playWrongAnswer() {
     stopTimer();
     if (!wrongAudioRef.current) {
