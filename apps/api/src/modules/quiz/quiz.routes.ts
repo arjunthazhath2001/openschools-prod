@@ -20,6 +20,7 @@ router.delete("/shows/:showId/questions/:questionId",        quizController.dele
 // Game flow (host-only)
 router.post("/shows/:showId/questions/:questionId/activate", quizController.activateQuestion);
 router.post("/shows/:showId/questions/:questionId/reveal",   quizController.revealQuestion);
+router.post("/shows/:showId/questions/:questionId/unreveal", quizController.unrevealQuestion);
 router.post("/shows/:showId/buzzes/:buzzId/result",          quizController.markResult);
 
 export default router;

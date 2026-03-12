@@ -275,6 +275,14 @@ export default function StreamWidget() {
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
 
+    socket.on("question_unreveal", ({ questionId }: { questionId: number }) => {
+      setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "ACTIVE" } : q));
+      setRevealedIndex(null);
+      setColorMode("none");
+      setSelectedIndex(null);
+      startTimer();
+    });
+
     socket.on("scores_update", ({ contestants: c }: { contestants: Contestant[] }) => setContestants(c));
 
     socket.on("show_ended", ({ contestants: c }: { contestants: Contestant[] }) => {
@@ -328,8 +336,11 @@ export default function StreamWidget() {
       if (e.key === "a" || e.key === "A") {
         const q = questionsRef.current.find((q) => q.id === displayIdRef.current);
         if (!q) return;
-        if (q.status !== "ACTIVE" && q.status !== "BUZZED") return;
-        fetch(`${API}/quiz/shows/${showId}/questions/${q.id}/reveal`, { method: "POST" });
+        if (q.status === "ACTIVE" || q.status === "BUZZED") {
+          fetch(`${API}/quiz/shows/${showId}/questions/${q.id}/reveal`, { method: "POST" });
+        } else if (q.status === "REVEALED") {
+          fetch(`${API}/quiz/shows/${showId}/questions/${q.id}/unreveal`, { method: "POST" });
+        }
       }
     }
     window.addEventListener("keydown", handleAKey);

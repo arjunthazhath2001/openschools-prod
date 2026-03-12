@@ -303,4 +303,11 @@ Output format:
       data: { status: "REVEALED" },
     });
   },
+
+  async unrevealQuestion(questionId: number) {
+    return prisma.quizQuestion.update({
+      where: { id: questionId },
+      data: { status: "ACTIVE" },
+    });
+  },
 };

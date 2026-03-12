@@ -135,6 +135,17 @@ export const quizController = {
     res.json(question);
   },
 
+  async unrevealQuestion(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const question = await quizService.unrevealQuestion(questionId);
+    getIo().to(`show:${showId}`).emit("question_unreveal", { questionId });
+    res.json(question);
+  },
+
   async markResult(req: Request, res: Response) {
     const showId = Number(req.params["showId"]);
     const buzzId = Number(req.params["buzzId"]);

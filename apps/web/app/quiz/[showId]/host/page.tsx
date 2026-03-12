@@ -406,14 +406,6 @@ export default function HostPanel() {
                             </button>
                           </>
                         )}
-                        {(q.status === "ACTIVE" || q.status === "BUZZED") && (
-                          <button
-                            onClick={() => handleReveal(q.id)}
-                            className="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-600 text-xs font-bold transition-colors"
-                          >
-                            Reveal
-                          </button>
-                        )}
                       </div>
                     </div>
 
