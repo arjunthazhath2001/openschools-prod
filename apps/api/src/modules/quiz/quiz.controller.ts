@@ -130,8 +130,11 @@ export const quizController = {
         options: question.options,
         genre: question.genre,
         order_index: question.order_index,
+        status: question.status,
+        correct_index: question.correct_index,
+        image_url: question.image_url,
+        activated_at: question.activated_at,
       },
-      activated_at: question.activated_at,
     });
 
     res.json(question);
@@ -187,8 +190,11 @@ export const quizController = {
           options: resetQuestion.options,
           genre: resetQuestion.genre,
           order_index: resetQuestion.order_index,
+          status: resetQuestion.status,
+          correct_index: resetQuestion.correct_index,
+          image_url: resetQuestion.image_url,
+          activated_at: resetQuestion.activated_at,
         },
-        activated_at: resetQuestion.activated_at,
       });
     }
 

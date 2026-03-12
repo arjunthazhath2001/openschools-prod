@@ -65,6 +65,22 @@ export default function ContestantPage() {
     setTimeLeft(null);
   }
 
+  // Declarative timer: whenever question changes (and is active), (re)start timer.
+  // This is the guaranteed fallback regardless of how question state was set.
+  useEffect(() => {
+    if (!question || buzzWinner) return;
+    const status = question.status;
+    if (status && status !== "ACTIVE") return; // REVEALED, BUZZED, etc — don't start
+    if (question.activated_at) {
+      const elapsed = Math.floor((Date.now() - new Date(question.activated_at).getTime()) / 1000);
+      const remaining = Math.max(1, TIMER_SECONDS - elapsed);
+      startTimer(remaining);
+    } else {
+      startTimer();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question?.id, question?.activated_at]);
+
   // Restore session from localStorage
   useEffect(() => {
     const stored = localStorage.getItem(`quiz_session_${showId}`);
@@ -133,7 +149,14 @@ export default function ContestantPage() {
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
-      setHasBuzzed(false); setColorMode("none"); startTimer();
+      setHasBuzzed(false); setColorMode("none");
+      // startTimer is also driven by the useEffect below; call here for immediacy
+      if (q.activated_at) {
+        const elapsed = Math.floor((Date.now() - new Date(q.activated_at).getTime()) / 1000);
+        startTimer(Math.max(1, TIMER_SECONDS - elapsed));
+      } else {
+        startTimer();
+      }
     });
 
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
