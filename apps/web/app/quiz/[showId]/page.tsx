@@ -108,7 +108,7 @@ export default function StreamWidget() {
     if (audioUnlockedRef.current) return;
     audioUnlockedRef.current = true;
     if (!bgMusicRef.current) {
-      bgMusicRef.current = new Audio("/15SEC-TIMER.mp3");
+      bgMusicRef.current = new Audio("/15sec-timer.mp3");
       bgMusicRef.current.volume = 0.6;
     }
     // Play then immediately pause — this unlocks the audio context
@@ -120,7 +120,7 @@ export default function StreamWidget() {
 
   function startBgMusic() {
     if (!bgMusicRef.current) {
-      bgMusicRef.current = new Audio("/15SEC-TIMER.mp3");
+      bgMusicRef.current = new Audio("/15sec-timer.mp3");
       bgMusicRef.current.volume = 0.6;
     }
     bgMusicRef.current.currentTime = 0;
