@@ -102,6 +102,7 @@ export default function StreamWidget() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+  const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
 
   function unlockAudio() {
@@ -155,6 +156,16 @@ export default function StreamWidget() {
     setTimeLeft(null);
   }
 
+  function playWrongAnswer() {
+    stopTimer();
+    if (!wrongAudioRef.current) {
+      wrongAudioRef.current = new Audio("/wrong-answer.mp3");
+      wrongAudioRef.current.volume = 1.0;
+    }
+    wrongAudioRef.current.currentTime = 0;
+    wrongAudioRef.current.play().catch(() => {});
+  }
+
   // Refs for use inside socket handlers (avoid stale closures)
   const displayIdRef = useRef<number | null>(null);
   const questionsRef = useRef<QuizQuestion[]>([]);
@@ -193,7 +204,7 @@ export default function StreamWidget() {
       const prevQ = questionsRef.current.find((p) => p.id === q.id);
       const isWrongReset = prevQ?.status === "BUZZED" && buzzWinnerRef.current !== null;
       if (isWrongReset) {
-        playSound("wrong");
+        playWrongAnswer();
         setColorMode("wrong");
         // Clear any pending wrong timer, set new one to revert after 2s
         if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
@@ -344,7 +355,7 @@ export default function StreamWidget() {
       playSound("correct");
     } else {
       setColorMode("wrong");
-      playSound("wrong");
+      playWrongAnswer();
     }
   }
 
