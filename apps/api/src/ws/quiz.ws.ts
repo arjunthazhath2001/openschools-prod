@@ -29,7 +29,7 @@ export function attachQuizWs(io: Server) {
           // (handles reconnects that may have missed a question_active broadcast)
           const show = await quizService.getShow(showId);
           const activeQ = show?.questions?.find(
-            (q) => q.status === "ACTIVE" || q.status === "BUZZED"
+            (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
           );
           if (activeQ) {
             socket.emit("question_active", {
