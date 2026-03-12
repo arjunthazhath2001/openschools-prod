@@ -364,8 +364,15 @@ export default function StreamWidget() {
         setCoverVisible(false);
         setColorMode("none");
         setRevealedIndex(null);
-        startTimer();
         socketRef.current?.emit("cover_reveal", { showId: Number(showId) });
+        // Activate the displayed question so contestants receive question_active + can buzz
+        const currentQ = questionsRef.current.find((q) => q.id === displayIdRef.current);
+        if (currentQ?.status === "PENDING") {
+          fetch(`${API}/quiz/shows/${showId}/questions/${currentQ.id}/activate`, { method: "POST" });
+          // timer starts for everyone via the question_active socket event
+        } else {
+          startTimer(); // question already active/buzzed — start timer directly
+        }
       }
     }
     window.addEventListener("keydown", handleSpace);
