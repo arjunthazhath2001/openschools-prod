@@ -681,19 +681,6 @@ export default function StreamWidget() {
                 })}
               </div>
 
-              {/* Buzz indicator */}
-              {buzzWinner && (
-                <div
-                  className="rounded-2xl p-2.5 text-center flex-shrink-0"
-                  style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)" }}
-                >
-                  <p className="text-red-400 text-xs uppercase tracking-widest mb-0.5">Buzzed in!</p>
-                  <p className="text-white text-base font-black">{buzzWinner.name}</p>
-                  <p className="text-zinc-400 text-xs mt-0.5">
-                    {buzzWinner.delta_ms < 1000 ? `${buzzWinner.delta_ms.toFixed(0)}ms` : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
-                  </p>
-                </div>
-              )}
 
               {/* Contestant scores */}
               <div className="flex items-stretch gap-3 mt-auto pb-1 flex-shrink-0">

@@ -229,8 +229,8 @@ export default function ContestantPage() {
           background-size: 400% 400%;
           animation: gradientFlow 14s ease infinite;
         }
-        .buzz-btn { transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.1s ease; }
-        .buzz-btn:active { transform: scale(0.94) !important; }
+        .buzz-btn { transition: transform 0.1s ease, box-shadow 0.1s ease; }
+        .buzz-btn:active { transform: translateY(3px) scale(0.98) !important; box-shadow: 0 2px 0 #7f1d1d, 0 3px 6px rgba(0,0,0,0.5) !important; }
       `}</style>
 
       <div className="min-h-screen bg-black flex items-center justify-center">
@@ -349,17 +349,6 @@ export default function ContestantPage() {
                     })}
                   </div>
 
-                  {/* Buzz winner banner */}
-                  {buzzWinner && (
-                    <div className="rounded-2xl p-2.5 text-center flex-shrink-0"
-                      style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)" }}>
-                      <p className="text-red-400 text-xs uppercase tracking-widest mb-0.5">Buzzed in!</p>
-                      <p className="text-white text-base font-black">{buzzWinner.name}</p>
-                      <p className="text-zinc-400 text-xs mt-0.5">
-                        {buzzWinner.delta_ms < 1000 ? `${buzzWinner.delta_ms.toFixed(0)}ms` : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
-                      </p>
-                    </div>
-                  )}
 
                   {/* Scores */}
                   <div className="flex items-stretch gap-3 mt-auto pb-1 flex-shrink-0">
@@ -422,21 +411,23 @@ export default function ContestantPage() {
                     disabled={!canBuzz}
                     className="buzz-btn flex-1 rounded-xl font-black text-lg tracking-wide select-none"
                     style={{
-                      height: 46,
-                      background: hasBuzzed ? "rgba(239,68,68,0.3)"
-                        : buzzWinner ? "rgba(255,255,255,0.05)"
-                        : canBuzz ? "#ef4444"
-                        : "rgba(255,255,255,0.05)",
-                      color: "white",
-                      border: hasBuzzed ? "1px solid rgba(239,68,68,0.5)"
-                        : buzzWinner ? "1px solid rgba(255,255,255,0.1)"
-                        : canBuzz ? "none"
-                        : "1px solid rgba(255,255,255,0.08)",
-                      opacity: buzzWinner && buzzWinner.contestantId !== session.id ? 0.4 : 1,
+                      height: 50,
+                      background: hasBuzzed
+                        ? "linear-gradient(180deg, #dc2626 0%, #b91c1c 100%)"
+                        : buzzWinner
+                        ? "rgba(255,255,255,0.06)"
+                        : canBuzz
+                        ? "linear-gradient(180deg, #f87171 0%, #ef4444 45%, #dc2626 100%)"
+                        : "rgba(255,255,255,0.06)",
+                      color: buzzWinner && buzzWinner.contestantId !== session.id ? "rgba(255,255,255,0.25)" : "white",
+                      border: "none",
                       cursor: canBuzz ? "pointer" : "default",
-                      boxShadow: canBuzz ? "0 0 24px rgba(239,68,68,0.5)" : "none",
-                      transform: canBuzz ? "scale(1)" : "scale(0.97)",
-                      transition: "background 0.2s, box-shadow 0.2s, transform 0.2s",
+                      boxShadow: canBuzz && !hasBuzzed
+                        ? "0 5px 0 #991b1b, 0 8px 16px rgba(0,0,0,0.5)"
+                        : hasBuzzed
+                        ? "0 2px 0 #7f1d1d, 0 4px 8px rgba(0,0,0,0.4)"
+                        : "none",
+                      transform: "translateY(0)",
                     }}
                   >
                     {hasBuzzed ? "BUZZED!" : buzzWinner ? "LOCKED" : "BUZZ!"}

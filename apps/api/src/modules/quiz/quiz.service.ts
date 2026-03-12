@@ -259,24 +259,26 @@ Output format:
   },
 
   async recordBuzz(questionId: number, contestantId: number) {
-    const question = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
-    if (question.status !== "ACTIVE" || !question.activated_at) return null;
+    return prisma.$transaction(async (tx) => {
+      const question = await tx.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
+      if (question.status !== "ACTIVE" || !question.activated_at) return null;
 
-    const deltaMs = Date.now() - question.activated_at.getTime();
-    const existing = await prisma.quizBuzz.findFirst({
-      where: { question_id: questionId, is_winner: true },
+      const deltaMs = Date.now() - question.activated_at.getTime();
+      const existing = await tx.quizBuzz.findFirst({
+        where: { question_id: questionId, is_winner: true },
+      });
+      const isWinner = !existing;
+
+      const buzz = await tx.quizBuzz.create({
+        data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
+        include: { contestant: { select: { name: true, side: true } } },
+      });
+
+      if (isWinner) {
+        await tx.quizQuestion.update({ where: { id: questionId }, data: { status: "BUZZED" } });
+      }
+      return buzz;
     });
-    const isWinner = !existing;
-
-    const buzz = await prisma.quizBuzz.create({
-      data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
-      include: { contestant: { select: { name: true, side: true } } },
-    });
-
-    if (isWinner) {
-      await prisma.quizQuestion.update({ where: { id: questionId }, data: { status: "BUZZED" } });
-    }
-    return buzz;
   },
 
   async markResult(buzzId: number, isCorrect: boolean) {
@@ -316,7 +318,7 @@ Output format:
   async unrevealQuestion(questionId: number) {
     return prisma.quizQuestion.update({
       where: { id: questionId },
-      data: { status: "ACTIVE" },
+      data: { status: "ACTIVE", activated_at: new Date() },
     });
   },
 };
