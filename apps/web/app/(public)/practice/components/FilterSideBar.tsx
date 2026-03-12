@@ -357,6 +357,15 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     setSyllabusId(found.id);
     setHasExamTracks(found.has_exam_tracks);
     setSelectedSubjectId(found.subject_id.toString());
+    // If restored filters have no unit (e.g. subject was changed but page reloaded before
+    // cascade completed), arm the auto-cascade so units fetch will pick it up.
+    if (!filters.unitId) {
+      autoSelectRef.current.pendingUnit       = true;
+      autoSelectRef.current.pendingChapter    = false;
+      autoSelectRef.current.autoSyllabusId    = found.id;
+      autoSelectRef.current.autoSyllabusTitle = found.title;
+      autoSelectRef.current.autoUnitId        = null;
+    }
     if (found.competitive_exam_id !== null) {
       setInstType("competitive");
       setBoardId(found.competitive_exam_id);

@@ -314,6 +314,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       return;
     }
 
+    // Unit cascade still loading — show spinner, don't fetch with no unit filter.
+    if (!filters.unitId) {
+      setLoading(true);
+      return;
+    }
+
     const p = new URLSearchParams();
     p.set("is_approved", "true");
     p.set("is_active",   "true");
