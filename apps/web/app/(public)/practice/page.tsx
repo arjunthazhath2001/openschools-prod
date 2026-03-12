@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 
 // Fires before paint on client, falls back to useEffect on server (SSR no-op).
 const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-import { Menu, Moon, Sun, Loader2, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
+import { Menu, Moon, Sun, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -580,9 +580,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         {/* ── Content ── */}
         <div className="flex-1 p-4 md:p-6 pb-28 md:pb-6">
           {loading ? (
-            <div className="flex items-center justify-center py-40">
-              <Loader2 size={24} className="animate-spin text-blue-400" />
-            </div>
+            <PracticePageSkeleton />
           ) : isPaywalled ? (
             <div className="max-w-6xl mx-auto w-full">
               <InlinePaywall
