@@ -92,6 +92,7 @@ export default function StreamWidget() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
+  const [coverVisible, setCoverVisible] = useState(true);
   // "none" = default blue, "correct" = green, "wrong" = red
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -292,6 +293,22 @@ export default function StreamWidget() {
     return () => window.removeEventListener("keydown", handleAKey);
   }, [showId]);
 
+  // Spacebar → dismiss cover + start timer (first user action unlocks audio)
+  const coverVisibleRef = useRef(true);
+  useEffect(() => { coverVisibleRef.current = coverVisible; }, [coverVisible]);
+  useEffect(() => {
+    function handleSpace(e: KeyboardEvent) {
+      if (e.code === "Space" && coverVisibleRef.current) {
+        e.preventDefault();
+        unlockAudio();
+        setCoverVisible(false);
+        startTimer();
+      }
+    }
+    window.addEventListener("keydown", handleSpace);
+    return () => window.removeEventListener("keydown", handleSpace);
+  }, []);
+
   async function handlePrev() {
     if (!prevQ) return;
     setDisplayId(prevQ.id);
@@ -430,6 +447,22 @@ export default function StreamWidget() {
             />
           </div>
         )}
+
+        {/* Cover splash — slides up on spacebar */}
+        <div
+          style={{
+            position: "absolute", inset: 0, zIndex: 40,
+            transform: coverVisible ? "translateY(0)" : "translateY(-100%)",
+            transition: "transform 0.75s cubic-bezier(0.4, 0, 0.2, 1)",
+            pointerEvents: coverVisible ? "auto" : "none",
+          }}
+        >
+          <img
+            src="https://res.cloudinary.com/dnque9ctb/image/upload/v1773274675/reel-background_ioofo0.png"
+            alt=""
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </div>
 
         {/* All content */}
         <div className="flex flex-col" style={{ height: "100%" }}>
