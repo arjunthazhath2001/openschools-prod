@@ -61,6 +61,24 @@ export const quizController = {
     }
   },
 
+  async updateContestant(req: Request, res: Response) {
+    const contestantId = Number(req.params["contestantId"]);
+    if (isNaN(contestantId)) { res.status(400).json({ error: "Invalid contestantId" }); return; }
+    const { username, password } = req.body ?? {};
+    if (!username || !password) {
+      res.status(400).json({ error: "username and password are required" }); return;
+    }
+    try {
+      const contestant = await quizService.updateContestantCredentials(contestantId, username, password);
+      res.json(contestant);
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        res.status(409).json({ error: "Username already taken for this show" }); return;
+      }
+      throw err;
+    }
+  },
+
   async loginContestant(req: Request, res: Response) {
     const showId = Number(req.params["showId"]);
     if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }

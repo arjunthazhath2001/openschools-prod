@@ -77,6 +77,10 @@ export default function HostPanel() {
   const [ctPassword, setCtPassword] = useState("");
   const [ctSide, setCtSide] = useState<"LEFT" | "RIGHT">("LEFT");
   const [addingContestant, setAddingContestant] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editUsername, setEditUsername] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchShow = useCallback(() => {
     return fetch(`${API}/quiz/shows/${showId}`)
@@ -134,6 +138,20 @@ export default function HostPanel() {
     setCtName(""); setCtUsername(""); setCtPassword("");
     await fetchShow();
     setAddingContestant(false);
+  }
+
+  async function handleUpdateContestant(contestantId: number) {
+    if (!editUsername || !editPassword) return;
+    setSavingEdit(true);
+    await fetch(`${API}/quiz/shows/${showId}/contestants/${contestantId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: editUsername, password: editPassword }),
+    });
+    setEditingId(null);
+    setEditUsername(""); setEditPassword("");
+    await fetchShow();
+    setSavingEdit(false);
   }
 
   async function handleGenerate() {
@@ -335,12 +353,52 @@ export default function HostPanel() {
                         <CredRow label="URL" value={loginUrl} />
                         <CredRow label="Username" value={c.username} />
                         <CredRow label="Password" value={pwd} masked={!c.plain_password} />
-                        <button
-                          onClick={() => navigator.clipboard.writeText(shareText)}
-                          className="mt-1 w-full py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
-                        >
-                          Copy All for WhatsApp
-                        </button>
+                        <div className="flex gap-2 mt-1">
+                          <button
+                            onClick={() => navigator.clipboard.writeText(shareText)}
+                            className="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
+                          >
+                            Copy for WhatsApp
+                          </button>
+                          <button
+                            onClick={() => { setEditingId(c.id); setEditUsername(c.username); setEditPassword(""); }}
+                            className="py-1.5 px-3 rounded-lg bg-zinc-600 hover:bg-zinc-500 text-xs font-bold transition-colors"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                        {editingId === c.id && (
+                          <div className="mt-2 flex flex-col gap-1.5 border-t border-zinc-600 pt-2">
+                            <input
+                              className="bg-zinc-700 rounded px-2 py-1.5 text-xs text-white placeholder-zinc-400 focus:outline-none"
+                              placeholder="New username"
+                              value={editUsername}
+                              onChange={(e) => setEditUsername(e.target.value)}
+                            />
+                            <input
+                              type="password"
+                              className="bg-zinc-700 rounded px-2 py-1.5 text-xs text-white placeholder-zinc-400 focus:outline-none"
+                              placeholder="New password"
+                              value={editPassword}
+                              onChange={(e) => setEditPassword(e.target.value)}
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => handleUpdateContestant(c.id)}
+                                disabled={savingEdit || !editUsername || !editPassword}
+                                className="flex-1 py-1.5 rounded-lg bg-green-700 hover:bg-green-600 disabled:opacity-40 text-xs font-bold transition-colors"
+                              >
+                                {savingEdit ? "Saving…" : "Save"}
+                              </button>
+                              <button
+                                onClick={() => { setEditingId(null); setEditUsername(""); setEditPassword(""); }}
+                                className="py-1.5 px-3 rounded-lg bg-zinc-600 hover:bg-zinc-500 text-xs transition-colors"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );

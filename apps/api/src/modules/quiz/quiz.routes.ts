@@ -10,8 +10,9 @@ router.get("/shows/:showId",                                 quizController.getS
 router.post("/shows/:showId/end",                            quizController.endShow);
 
 // Contestants
-router.post("/shows/:showId/contestants",                    quizController.createContestant);
-router.post("/shows/:showId/login",                          quizController.loginContestant);
+router.post("/shows/:showId/contestants",                           quizController.createContestant);
+router.patch("/shows/:showId/contestants/:contestantId",            quizController.updateContestant);
+router.post("/shows/:showId/login",                                 quizController.loginContestant);
 
 // Questions
 router.post("/shows/:showId/questions/generate",             quizController.generateQuestions);

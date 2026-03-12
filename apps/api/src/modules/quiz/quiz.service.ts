@@ -85,6 +85,15 @@ export const quizService = {
     });
   },
 
+  async updateContestantCredentials(contestantId: number, username: string, password: string) {
+    const password_hash = await bcrypt.hash(password, 10);
+    return prisma.quizContestant.update({
+      where: { id: contestantId },
+      data: { username, password_hash, plain_password: password },
+      select: { id: true, name: true, username: true, plain_password: true, side: true, score: true },
+    });
+  },
+
   async loginContestant(showId: number, username: string, password: string) {
     const contestant = await prisma.quizContestant.findFirst({
       where: { show_id: showId, username },
