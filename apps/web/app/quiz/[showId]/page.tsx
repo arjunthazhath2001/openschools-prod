@@ -104,6 +104,7 @@ export default function StreamWidget() {
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
   const questionSongRef = useRef<HTMLAudioElement | null>(null);
   const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
+  const rightAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
 
   function unlockAudio() {
@@ -185,6 +186,17 @@ export default function StreamWidget() {
     wrongAudioRef.current.play().catch(() => {});
   }
 
+  function playRightAnswer() {
+    stopTimer();
+    stopQuestionSong();
+    if (!rightAudioRef.current) {
+      rightAudioRef.current = new Audio("/right-ans.mp3");
+      rightAudioRef.current.volume = 1.0;
+    }
+    rightAudioRef.current.currentTime = 0;
+    rightAudioRef.current.play().catch(() => {});
+  }
+
   // Refs for use inside socket handlers (avoid stale closures)
   const displayIdRef = useRef<number | null>(null);
   const questionsRef = useRef<QuizQuestion[]>([]);
@@ -256,11 +268,9 @@ export default function StreamWidget() {
     });
 
     socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
-      playSound("correct");
       setColorMode("correct");
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
-      stopTimer();
-      stopQuestionSong();
+      playRightAnswer();
       setRevealedIndex(correct_index);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
@@ -374,8 +384,7 @@ export default function StreamWidget() {
     setSelectedIndex(i);
     if (i === question.correct_index) {
       setColorMode("correct");
-      stopQuestionSong();
-      playSound("correct");
+      playRightAnswer();
     } else {
       setColorMode("wrong");
       playWrongAnswer();
