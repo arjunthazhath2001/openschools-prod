@@ -130,7 +130,7 @@ export default function StreamWidget() {
 
     if (!questionSongRef.current) {
       questionSongRef.current = new Audio("/question-song.mp3");
-      questionSongRef.current.volume = 0.8;
+      questionSongRef.current.volume = 0.3;
     }
     questionSongRef.current.currentTime = 0;
     questionSongRef.current.play().catch(() => {});
@@ -168,6 +168,9 @@ export default function StreamWidget() {
     setTimeLeft(null);
   }
 
+  // Stop music when timer reaches 0
+  useEffect(() => { if (timeLeft === 0) stopBgMusic(); }, [timeLeft]);
+
   function playWrongAnswer() {
     stopTimer();
     if (!wrongAudioRef.current) {
@@ -203,6 +206,8 @@ export default function StreamWidget() {
           setDisplayId(revealed.id);
           setRevealedIndex(revealed.correct_index);
           setColorMode("correct");
+        } else if (qs.length > 0) {
+          setDisplayId(qs[0].id);
         }
       });
   }, [showId]);
