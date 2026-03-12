@@ -219,9 +219,9 @@ export default function StreamWidget() {
         const revealed = !active && [...qs].reverse().find((q) => q.status === "REVEALED");
         if (active) { setDisplayId(active.id); startTimer(); }
         else if (revealed) {
+          // Only restore revealed visuals if cover is already gone (mid-show refresh).
+          // If cover is still visible, show neutral so the first press isn't pre-greened.
           setDisplayId(revealed.id);
-          setRevealedIndex(revealed.correct_index);
-          setColorMode("correct");
         } else if (qs.length > 0) {
           setDisplayId(qs[0].id);
         }
@@ -345,6 +345,8 @@ export default function StreamWidget() {
         e.preventDefault();
         audioUnlockedRef.current = true;
         setCoverVisible(false);
+        setColorMode("none");
+        setRevealedIndex(null);
         startTimer();
       }
     }
