@@ -5,19 +5,26 @@ import { useParams } from "next/navigation";
 import { io, type Socket } from "socket.io-client";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
+const LOGO = "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png";
+const TIMER_SECONDS = 15;
 
+type Contestant = { id: number; name: string; side: "LEFT" | "RIGHT"; score: number };
 type QuizQuestion = {
-  id: number;
-  question_text: string;
-  options: string[];
-  genre: string;
-  order_index: number;
-  image_url?: string | null;
+  id: number; question_text: string; options: string[];
+  genre: string; order_index: number; status: string;
+  correct_index: number; image_url?: string | null;
+  activated_at?: string | null;
 };
 type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 type ContestantSession = { id: number; name: string; side: "LEFT" | "RIGHT"; show_id: number; session_token: string };
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
+const GENRE_LABEL: Record<string, string> = {
+  CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
+  SPORTS: "Sports", GEOGRAPHY: "Geography", GENERAL_KNOWLEDGE: "General Knowledge",
+  TECHNOLOGY: "Technology", ENTERTAINMENT: "Entertainment", LITERATURE: "Literature",
+  MATHEMATICS: "Mathematics",
+};
 
 export default function ContestantPage() {
   const { showId } = useParams<{ showId: string }>();
@@ -29,40 +36,55 @@ export default function ContestantPage() {
   const [loginError, setLoginError] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
+  const [contestants, setContestants] = useState<Contestant[]>([]);
   const [question, setQuestion] = useState<QuizQuestion | null>(null);
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
-  const [activatedAt, setActivatedAt] = useState<number | null>(null);
+  const [colorMode, setColorMode] = useState<"none" | "correct">("none");
+
+  // Timer
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  function startTimer(secondsLeft = TIMER_SECONDS) {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    setTimeLeft(secondsLeft);
+    countdownRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev === null || prev <= 1) { clearInterval(countdownRef.current!); return 0; }
+        return prev - 1;
+      });
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (countdownRef.current) clearInterval(countdownRef.current);
+    setTimeLeft(null);
+  }
 
   // Restore session from localStorage
   useEffect(() => {
     const stored = localStorage.getItem(`quiz_session_${showId}`);
-    if (stored) {
-      try { setSession(JSON.parse(stored)); } catch {}
-    }
+    if (stored) { try { setSession(JSON.parse(stored)); } catch {} }
   }, [showId]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
-    setLoggingIn(true);
-    setLoginError("");
+    setLoggingIn(true); setLoginError("");
     const r = await fetch(`${API}/quiz/shows/${showId}/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
     });
     if (!r.ok) {
       const err = await r.json();
       setLoginError(err.error ?? "Invalid credentials");
-      setLoggingIn(false);
-      return;
+      setLoggingIn(false); return;
     }
     const data: ContestantSession = await r.json();
     localStorage.setItem(`quiz_session_${showId}`, JSON.stringify(data));
-    setSession(data);
-    setLoggingIn(false);
+    setSession(data); setLoggingIn(false);
   }
 
   // WebSocket — only after logged in
@@ -73,53 +95,67 @@ export default function ContestantPage() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      socket.emit("join_show", {
-        showId: Number(showId),
-        session_token: session.session_token,
-      });
+      socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
+
+      // Fix "waiting" bug: fetch current show state immediately on connect
+      fetch(`${API}/quiz/shows/${showId}`)
+        .then((r) => r.json())
+        .then((show) => {
+          setContestants(show.contestants ?? []);
+          if (show.status === "FINISHED") { setShowEnded(true); return; }
+          const active = (show.questions ?? []).find(
+            (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
+          );
+          if (active) {
+            setQuestion(active);
+            setRevealedIndex(null);
+            setHasBuzzed(false);
+            // Calculate remaining time from activated_at
+            if (active.activated_at) {
+              const elapsed = Math.floor((Date.now() - new Date(active.activated_at).getTime()) / 1000);
+              const remaining = Math.max(0, TIMER_SECONDS - elapsed);
+              if (remaining > 0) startTimer(remaining);
+            } else {
+              startTimer();
+            }
+            if (active.status === "BUZZED") {
+              // Reconstruct buzz winner from contestants if possible
+              setBuzzWinner(null);
+              stopTimer();
+            }
+          }
+        });
     });
 
-    socket.on("question_active", ({ question: q, activated_at }: { question: QuizQuestion; activated_at: string }) => {
-      setQuestion(q);
-      setBuzzWinner(null);
-      setRevealedIndex(null);
-      setHasBuzzed(false);
-      setActivatedAt(new Date(activated_at).getTime());
-    });
-
-    socket.on("buzz_winner", (data: BuzzWinner) => {
-      setBuzzWinner(data);
-    });
-
-    socket.on("buzz_ack", ({ is_winner }: { is_winner: boolean; delta_ms: number }) => {
-      if (!is_winner) setHasBuzzed(true); // still show feedback even if not winner
+    socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
+      setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
+      setHasBuzzed(false); setColorMode("none"); startTimer();
     });
 
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
-      setRevealedIndex(correct_index);
+      setRevealedIndex(correct_index); setColorMode("correct"); stopTimer();
     });
 
-    socket.on("show_ended", () => {
-      setShowEnded(true);
+    socket.on("question_unreveal", () => {
+      setRevealedIndex(null); setColorMode("none"); startTimer();
     });
 
-    return () => { socket.disconnect(); };
+    socket.on("buzz_winner", (data: BuzzWinner) => {
+      setBuzzWinner(data); stopTimer();
+    });
+
+    socket.on("buzz_ack", ({ is_winner }: { is_winner: boolean }) => {
+      if (!is_winner) setHasBuzzed(true);
+    });
+
+    socket.on("scores_update", ({ contestants: c }: { contestants: Contestant[] }) => setContestants(c));
+
+    socket.on("show_ended", ({ contestants: c }: { contestants: Contestant[] }) => {
+      setContestants(c); setShowEnded(true); stopTimer();
+    });
+
+    return () => { socket.disconnect(); stopTimer(); };
   }, [session, showId]);
-
-  // Spacebar listener
-  useEffect(() => {
-    if (!session || !question) return;
-    const canBuzz = !hasBuzzed && !buzzWinner && question;
-
-    function handleKey(e: KeyboardEvent) {
-      if (e.code === "Space" && canBuzz) {
-        e.preventDefault();
-        buzz();
-      }
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  });
 
   function buzz() {
     if (!question || hasBuzzed || buzzWinner || !socketRef.current) return;
@@ -127,45 +163,30 @@ export default function ContestantPage() {
     socketRef.current.emit("buzz", { questionId: question.id });
   }
 
-  // ── LOGIN SCREEN ──────────────────────────────────────────────────────────
+  // ── LOGIN SCREEN ────────────────────────────────────────────────────────
   if (!session) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center px-4">
         <div className="w-full max-w-sm">
           <div className="flex items-center gap-2 mb-8 justify-center">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
-              <span className="text-white text-xs font-black">OS</span>
-            </div>
+            <img src={LOGO} alt="OpenSchools" style={{ width: 32, height: 32, objectFit: "contain" }} />
             <span className="text-white font-bold tracking-wide">OpenSchools Quiz</span>
           </div>
-
           <form onSubmit={handleLogin} className="bg-zinc-900 rounded-2xl p-6 flex flex-col gap-4">
             <h1 className="text-white text-xl font-black text-center">Join Show</h1>
-            {loginError && (
-              <p className="text-red-400 text-sm text-center">{loginError}</p>
-            )}
+            {loginError && <p className="text-red-400 text-sm text-center">{loginError}</p>}
             <input
               className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-blue-600"
-              placeholder="Username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              autoCapitalize="none"
-              autoCorrect="off"
-              required
+              placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)}
+              autoCapitalize="none" autoCorrect="off" required
             />
             <input
               type="password"
               className="bg-zinc-800 rounded-xl px-4 py-3 text-white text-sm border border-zinc-700 focus:outline-none focus:border-blue-600"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
+              placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required
             />
-            <button
-              type="submit"
-              disabled={loggingIn}
-              className="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors disabled:opacity-50"
-            >
+            <button type="submit" disabled={loggingIn}
+              className="py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-colors disabled:opacity-50">
               {loggingIn ? "Joining…" : "Join"}
             </button>
           </form>
@@ -174,163 +195,259 @@ export default function ContestantPage() {
     );
   }
 
-  // ── SHOW ENDED ────────────────────────────────────────────────────────────
-  if (showEnded) {
-    return (
-      <div className="min-h-screen bg-black flex flex-col items-center justify-center gap-6 px-4">
-        <div className="text-6xl">🏆</div>
-        <h1 className="text-white text-2xl font-black">Show Ended!</h1>
-        <p className="text-zinc-400 text-sm">Thanks for participating, {session.name}!</p>
-      </div>
-    );
-  }
+  const left  = contestants.find((c) => c.side === "LEFT");
+  const right = contestants.find((c) => c.side === "RIGHT");
+  const canBuzz = !!question && !hasBuzzed && !buzzWinner && question.status !== "REVEALED";
+  const isCorrect = colorMode === "correct";
+  const accent     = isCorrect ? "#22c55e" : "#3b82f6";
+  const accentLight = isCorrect ? "#86efac" : "#93c5fd";
+  const accentBg = (a: number) => isCorrect ? `rgba(34,197,94,${a})` : `rgba(59,130,246,${a})`;
 
-  const canBuzz = !!question && !hasBuzzed && !buzzWinner;
+  // Timer rendering
+  const radius = 22;
+  const circ   = 2 * Math.PI * radius;
+  const progress = timeLeft !== null ? timeLeft / TIMER_SECONDS : 0;
+  const timerOffset = circ * (1 - progress);
+  const timerColor  = timeLeft === null ? accentBg(0.4) : timeLeft > 5 ? "#22c55e" : timeLeft > 2 ? "#f59e0b" : "#ef4444";
 
-  // ── GAME SCREEN ───────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-black flex flex-col" style={{ maxWidth: 480, margin: "0 auto" }}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-8 pb-4">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-blue-600 flex items-center justify-center">
-            <span className="text-white text-xs font-black">OS</span>
-          </div>
-          <span className="text-white font-bold text-sm">OpenSchools</span>
-        </div>
-        <div className="text-right">
-          <p className="text-white font-black text-sm">{session.name}</p>
-          <p className="text-zinc-500 text-xs">{session.side} side</p>
-        </div>
-      </div>
+    <>
+      <style>{`
+        @keyframes gradientFlow {
+          0%   { background-position: 0% 50%; }
+          50%  { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+        .quiz-bg {
+          background: linear-gradient(135deg, #030a1a, #071535, #0c2470, #071535, #030a1a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+          transition: background 0.6s ease;
+        }
+        .quiz-bg[data-mode="correct"] {
+          background: linear-gradient(135deg, #021a0a, #052e0d, #0a5c1e, #064e1b, #021a0a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+        }
+        .buzz-btn { transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.1s ease; }
+        .buzz-btn:active { transform: scale(0.94) !important; }
+      `}</style>
 
-      {/* Content */}
-      <div className="flex-1 flex flex-col px-5">
-        {!question && (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="text-center">
-              <div className="w-16 h-16 rounded-2xl bg-zinc-900 flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl">⏳</span>
-              </div>
-              <p className="text-zinc-400 text-sm">Waiting for the host to start…</p>
-            </div>
-          </div>
-        )}
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div
+          className="quiz-bg"
+          data-mode={colorMode}
+          style={{ width: 390, height: "min(844px, 100vh)", overflow: "hidden", boxShadow: "0 0 80px rgba(0,0,0,0.9)", position: "relative" }}
+        >
+          <div className="flex flex-col" style={{ height: "100%" }}>
 
-        {question && (
-          <>
-            {/* Question */}
-            {question.image_url && (
-              <div className="rounded-2xl overflow-hidden mb-3 mt-4" style={{ height: 200 }}>
-                <img
-                  src={question.image_url}
-                  alt="Question image"
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
-            )}
-
-            <div
-              className={`rounded-2xl p-5 mb-5 ${!question.image_url ? "mt-4" : ""}`}
-              style={{ background: "linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)", border: "1px solid #2a2a4a" }}
-            >
-              <p className="text-zinc-400 text-xs mb-2">Q{question.order_index + 1}</p>
-              <p className="text-white text-xl font-bold leading-tight">
-                {question.question_text}
-              </p>
+            {/* Header */}
+            <div className="flex items-center gap-3 pt-4 pb-2 px-5 flex-shrink-0">
+              <img src={LOGO} alt="OpenSchools" style={{ width: 36, height: 36, objectFit: "contain", flexShrink: 0 }} />
+              <span className="text-white font-bold text-sm tracking-wide">OpenSchools</span>
+              {question && (
+                <span className="text-xs font-semibold uppercase tracking-widest ml-auto" style={{ color: accentLight }}>
+                  {GENRE_LABEL[question.genre] ?? question.genre}
+                </span>
+              )}
             </div>
 
-            {/* Options */}
-            <div className="flex flex-col gap-3 mb-6">
-              {question.options.map((opt, i) => {
-                const isCorrect = revealedIndex === i;
-                const isWrong = revealedIndex !== null && revealedIndex !== i;
-                return (
-                  <div
-                    key={i}
-                    className="rounded-xl p-4 flex items-center gap-3 transition-all duration-300"
-                    style={{
-                      background: isCorrect
-                        ? "rgba(34, 197, 94, 0.15)"
-                        : isWrong
-                        ? "rgba(255,255,255,0.02)"
-                        : "rgba(255,255,255,0.06)",
-                      border: isCorrect
-                        ? "1px solid #22c55e"
-                        : "1px solid rgba(255,255,255,0.07)",
-                    }}
-                  >
-                    <span
-                      className="text-xs font-black w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0"
-                      style={{
-                        background: isCorrect ? "#22c55e" : "#6c47ff",
-                        color: "white",
-                      }}
-                    >
-                      {OPTION_LABELS[i]}
-                    </span>
-                    <span className={`text-sm font-medium ${isWrong ? "text-zinc-600" : "text-zinc-200"}`}>
-                      {opt}
+            {/* Main content */}
+            <div className="flex-1 flex flex-col px-5 min-h-0">
+
+              {/* Waiting */}
+              {!question && !showEnded && (
+                <div className="flex-1 flex items-center justify-center">
+                  <div className="text-center">
+                    <div className="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto mb-3" style={{ background: "rgba(255,255,255,0.07)" }}>
+                      <span className="text-2xl">🎯</span>
+                    </div>
+                    <p className="text-blue-200/60 text-sm">Waiting for question…</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Show ended */}
+              {showEnded && (
+                <div className="flex-1 flex flex-col items-center justify-center gap-4">
+                  <div className="text-5xl">🏆</div>
+                  <p className="text-white text-2xl font-black">Show Ended!</p>
+                  <p className="text-zinc-400 text-sm">Thanks for playing, {session.name}!</p>
+                  <div className="flex gap-6 mt-4">
+                    {contestants.map((c) => (
+                      <div key={c.id} className="text-center">
+                        <p className="text-zinc-400 text-xs mb-1">{c.name}</p>
+                        <p className="text-white text-3xl font-black">{c.score}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {question && !showEnded && (
+                <div className="flex flex-col flex-1 min-h-0 gap-2.5">
+
+                  {/* Q label + LIVE */}
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <span className="text-xs" style={{ color: `${accentLight}99` }}>Q{question.order_index + 1}</span>
+                    {(question.status === "ACTIVE" || question.status === "BUZZED") && (
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full uppercase tracking-widest"
+                        style={{ background: accentBg(0.2), color: accentLight, border: `1px solid ${accentBg(0.4)}` }}>
+                        LIVE
+                      </span>
+                    )}
+                    {/* Show contestant's own name/side */}
+                    <span className="ml-auto text-xs font-semibold" style={{ color: accentLight }}>
+                      {session.name} · {session.side}
                     </span>
                   </div>
-                );
-              })}
+
+                  {/* Image */}
+                  {question.image_url && (
+                    <div className="rounded-2xl overflow-hidden flex-shrink-0"
+                      style={{ height: 130, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <img src={question.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+                    </div>
+                  )}
+
+                  {/* Question text */}
+                  <div className="rounded-2xl p-4 flex-shrink-0"
+                    style={{
+                      background: isCorrect
+                        ? "linear-gradient(135deg, rgba(2,26,10,0.9) 0%, rgba(10,92,30,0.5) 100%)"
+                        : "linear-gradient(135deg, rgba(7,21,53,0.9) 0%, rgba(12,36,112,0.5) 100%)",
+                      border: `1px solid ${accentBg(0.3)}`,
+                    }}>
+                    <p className="text-white text-base font-bold leading-snug text-center">
+                      {question.question_text}
+                    </p>
+                  </div>
+
+                  {/* Options — read-only, highlight correct on reveal */}
+                  <div className="grid grid-cols-2 gap-2 flex-shrink-0">
+                    {question.options.map((opt, i) => {
+                      const isRevealed = revealedIndex !== null;
+                      const optCorrect = revealedIndex === i;
+                      const optDim = isRevealed && !optCorrect;
+                      return (
+                        <div key={i}
+                          className="rounded-xl p-3 flex items-start gap-2"
+                          style={{
+                            background: optCorrect ? "rgba(34,197,94,0.2)" : optDim ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
+                            border: optCorrect ? "1px solid #22c55e" : optDim ? "1px solid rgba(255,255,255,0.04)" : `1px solid ${accentBg(0.2)}`,
+                            boxShadow: optCorrect ? "0 0 24px rgba(34,197,94,0.3)" : undefined,
+                          }}>
+                          <span className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
+                            style={{ background: optCorrect ? "#22c55e" : optDim ? "rgba(255,255,255,0.06)" : accent, color: "white" }}>
+                            {OPTION_LABELS[i]}
+                          </span>
+                          <span className={`text-sm leading-snug font-medium ${optDim ? "text-zinc-600" : optCorrect ? "text-green-200" : "text-zinc-200"}`}>
+                            {opt}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Buzz winner banner */}
+                  {buzzWinner && (
+                    <div className="rounded-2xl p-2.5 text-center flex-shrink-0"
+                      style={{ background: "rgba(239,68,68,0.15)", border: "1px solid rgba(239,68,68,0.4)" }}>
+                      <p className="text-red-400 text-xs uppercase tracking-widest mb-0.5">Buzzed in!</p>
+                      <p className="text-white text-base font-black">{buzzWinner.name}</p>
+                      <p className="text-zinc-400 text-xs mt-0.5">
+                        {buzzWinner.delta_ms < 1000 ? `${buzzWinner.delta_ms.toFixed(0)}ms` : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Scores */}
+                  <div className="flex items-stretch gap-3 mt-auto pb-1 flex-shrink-0">
+                    <div className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
+                      style={{
+                        background: buzzWinner?.side === "LEFT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
+                        border: buzzWinner?.side === "LEFT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                      }}>
+                      {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                      <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{left?.name ?? "—"}</p>
+                      <p className="text-white text-3xl font-black">{left?.score ?? 0}</p>
+                    </div>
+                    <div className="flex flex-col items-center justify-center px-1">
+                      <span className="font-black text-xl tracking-widest uppercase"
+                        style={{ color: "#ffffff", textShadow: `0 0 16px rgba(255,255,255,0.6), 0 0 40px ${accentBg(0.6)}`, letterSpacing: "0.15em" }}>
+                        VS
+                      </span>
+                    </div>
+                    <div className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
+                      style={{
+                        background: buzzWinner?.side === "RIGHT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
+                        border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                      }}>
+                      {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                      <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{right?.name ?? "—"}</p>
+                      <p className="text-white text-3xl font-black">{right?.score ?? 0}</p>
+                    </div>
+                  </div>
+
+                </div>
+              )}
             </div>
 
-            {/* Buzz state */}
-            {buzzWinner && (
-              <div
-                className={`rounded-2xl p-4 mb-4 text-center ${
-                  buzzWinner.contestantId === session.id
-                    ? "bg-green-900/20 border border-green-700/40"
-                    : "bg-red-900/20 border border-red-700/40"
-                }`}
-              >
-                <p className="text-xs uppercase tracking-widest mb-1 text-zinc-400">
-                  {buzzWinner.contestantId === session.id ? "You buzzed first!" : `${buzzWinner.name} buzzed first`}
-                </p>
-                <p className="text-white font-black">
-                  {buzzWinner.delta_ms < 1000
-                    ? `${buzzWinner.delta_ms.toFixed(0)}ms`
-                    : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
-                </p>
+            {/* Bottom dock — timer + buzz button */}
+            {question && !showEnded && (
+              <div className="px-5 pb-5 pt-2 flex-shrink-0">
+                <div className="rounded-2xl flex items-center gap-3 px-3 py-3"
+                  style={{ background: "rgba(0,0,0,0.4)", border: `1px solid ${accentBg(0.15)}` }}>
+
+                  {/* Timer circle */}
+                  <div style={{ position: "relative", width: 56, height: 56, flexShrink: 0 }}>
+                    <svg width="56" height="56" style={{ transform: "rotate(-90deg)" }}>
+                      <circle cx="28" cy="28" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3.5" />
+                      <circle cx="28" cy="28" r={radius} fill="none"
+                        stroke={timerColor} strokeWidth="3.5" strokeLinecap="round"
+                        strokeDasharray={circ} strokeDashoffset={timerOffset}
+                        style={{ transition: timeLeft === TIMER_SECONDS ? "stroke 0.3s ease" : "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
+                      />
+                    </svg>
+                    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <span style={{ color: timeLeft !== null ? timerColor : "rgba(255,255,255,0.3)", fontSize: timeLeft !== null ? 18 : 13, fontWeight: 900, lineHeight: 1 }}>
+                        {timeLeft !== null ? timeLeft : "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* BUZZ button */}
+                  <button
+                    onPointerDown={canBuzz ? buzz : undefined}
+                    disabled={!canBuzz}
+                    className="buzz-btn flex-1 rounded-xl font-black text-lg tracking-wide select-none"
+                    style={{
+                      height: 46,
+                      background: hasBuzzed ? "rgba(239,68,68,0.3)"
+                        : buzzWinner ? "rgba(255,255,255,0.05)"
+                        : canBuzz ? "#ef4444"
+                        : "rgba(255,255,255,0.05)",
+                      color: "white",
+                      border: hasBuzzed ? "1px solid rgba(239,68,68,0.5)"
+                        : buzzWinner ? "1px solid rgba(255,255,255,0.1)"
+                        : canBuzz ? "none"
+                        : "1px solid rgba(255,255,255,0.08)",
+                      opacity: buzzWinner && buzzWinner.contestantId !== session.id ? 0.4 : 1,
+                      cursor: canBuzz ? "pointer" : "default",
+                      boxShadow: canBuzz ? "0 0 24px rgba(239,68,68,0.5)" : "none",
+                      transform: canBuzz ? "scale(1)" : "scale(0.97)",
+                      transition: "background 0.2s, box-shadow 0.2s, transform 0.2s",
+                    }}
+                  >
+                    {hasBuzzed ? "BUZZED!" : buzzWinner ? "LOCKED" : "BUZZ!"}
+                  </button>
+                </div>
               </div>
             )}
-          </>
-        )}
-      </div>
 
-      {/* Buzzer */}
-      {question && (
-        <div className="p-6">
-          <button
-            onPointerDown={canBuzz ? buzz : undefined}
-            disabled={!canBuzz}
-            className="w-full rounded-2xl font-black text-xl tracking-wide transition-all duration-150 select-none"
-            style={{
-              height: 100,
-              background: hasBuzzed
-                ? "rgba(239, 68, 68, 0.3)"
-                : buzzWinner
-                ? "rgba(255,255,255,0.05)"
-                : canBuzz
-                ? "rgb(239, 68, 68)"
-                : "rgb(239, 68, 68)",
-              color: "white",
-              border: hasBuzzed ? "2px solid rgba(239,68,68,0.5)" : buzzWinner ? "2px solid rgba(255,255,255,0.1)" : "none",
-              opacity: buzzWinner && buzzWinner.contestantId !== session.id ? 0.3 : 1,
-              cursor: canBuzz ? "pointer" : "default",
-              transform: canBuzz ? "scale(1)" : "scale(0.97)",
-              boxShadow: canBuzz ? "0 8px 32px rgba(239,68,68,0.4)" : "none",
-            }}
-          >
-            {hasBuzzed ? "BUZZED!" : buzzWinner ? "LOCKED" : "BUZZ!"}
-          </button>
-          {canBuzz && (
-            <p className="text-center text-zinc-600 text-xs mt-3">Press SPACE or tap the button</p>
-          )}
+          </div>
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }
