@@ -213,9 +213,13 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   const hasFetchedRef = useRef(false);
   // Tracks the syllabusId that was current when handleFiltersChange last ran,
   // so we can detect syllabus switches without adding filters to the callback deps.
-  const syllabusIdRef    = useRef<number | null>(null);
-  const freeUnitIdRef    = useRef<number | null>(null);
-  const freeChapterIdRef = useRef<number | null>(null);
+  const syllabusIdRef      = useRef<number | null>(null);
+  const freeUnitIdRef      = useRef<number | null>(null);
+  const freeChapterIdRef   = useRef<number | null>(null);
+  // true only after the cascade's final onChange fires with a non-null unitId.
+  // Prevents the "All units" fetch from firing prematurely when onFreeUnitResolved
+  // sets freeUnitIdRef early (before chapters are loaded and cascade is complete).
+  const cascadeCompleteRef = useRef(false);
   syllabusIdRef.current    = filters.syllabusId;
   freeUnitIdRef.current    = freeUnitId;
   freeChapterIdRef.current = freeChapterId;
@@ -318,8 +322,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       return;
     }
 
-    // Unit cascade still loading — show spinner until free anchors resolve.
-    if (!filters.unitId && !freeUnitIdRef.current) {
+    // Unit cascade still loading — show skeleton until cascade is fully complete.
+    // cascadeCompleteRef guards against freeUnitIdRef being set early by
+    // onFreeUnitResolved (which fires before chapters load / before the cascade's
+    // final onChange call), which would otherwise trigger a premature fetch.
+    if (!filters.unitId && (!cascadeCompleteRef.current || !freeUnitIdRef.current)) {
       setLoading(true);
       return;
     }
@@ -391,6 +398,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       // ready before onFreeUnitResolved fires (which happens before the cascade
       // calls onChange with the new syllabusId, causing the old useEffect reset
       // to wipe the value that onFreeUnitResolved had just written).
+      cascadeCompleteRef.current = false; // new cascade starting
       setFreeUnitId(newFilters.unitId ?? null);
       setFreeChapterId(null);
       setIsPaywalled(false);
@@ -418,6 +426,9 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         return;
       }
     }
+    // Cascade complete (or explicit unit selection) — allow "All" to fall through
+    // to unit1 fetch in the questions effect.
+    if (newFilters.unitId !== null) cascadeCompleteRef.current = true;
     setIsPaywalled(false);
     setFilters(newFilters);
   }, [isSignedIn, freeUnitId, freeChapterId, subInfo]);
