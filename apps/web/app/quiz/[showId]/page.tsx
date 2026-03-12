@@ -136,16 +136,23 @@ export default function StreamWidget() {
     questionSongRef.current.play().catch(() => {});
   }
 
-  function stopBgMusic() {
-    if (bgMusicRef.current) {
-      bgMusicRef.current.pause();
-      bgMusicRef.current.currentTime = 0;
-    }
+  function stopQuestionSong() {
     if (questionSongRef.current) {
       questionSongRef.current.pause();
       questionSongRef.current.currentTime = 0;
     }
   }
+
+  function stopBgMusic() {
+    if (bgMusicRef.current) {
+      bgMusicRef.current.pause();
+      bgMusicRef.current.currentTime = 0;
+    }
+    stopQuestionSong();
+  }
+
+  // Stop question song when countdown hits 0 (timer audio plays to natural end)
+  useEffect(() => { if (timeLeft === 0) stopQuestionSong(); }, [timeLeft]);
 
   function startTimer() {
     if (countdownRef.current) clearInterval(countdownRef.current);
@@ -253,6 +260,7 @@ export default function StreamWidget() {
       setColorMode("correct");
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
       stopTimer();
+      stopQuestionSong();
       setRevealedIndex(correct_index);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
@@ -366,6 +374,7 @@ export default function StreamWidget() {
     setSelectedIndex(i);
     if (i === question.correct_index) {
       setColorMode("correct");
+      stopQuestionSong();
       playSound("correct");
     } else {
       setColorMode("wrong");
