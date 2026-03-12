@@ -102,6 +102,7 @@ export default function StreamWidget() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
+  const questionSongRef = useRef<HTMLAudioElement | null>(null);
   const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
 
@@ -126,12 +127,23 @@ export default function StreamWidget() {
     }
     bgMusicRef.current.currentTime = 2;
     bgMusicRef.current.play().catch(() => {});
+
+    if (!questionSongRef.current) {
+      questionSongRef.current = new Audio("/question-song.mp3");
+      questionSongRef.current.volume = 0.8;
+    }
+    questionSongRef.current.currentTime = 0;
+    questionSongRef.current.play().catch(() => {});
   }
 
   function stopBgMusic() {
     if (bgMusicRef.current) {
       bgMusicRef.current.pause();
       bgMusicRef.current.currentTime = 0;
+    }
+    if (questionSongRef.current) {
+      questionSongRef.current.pause();
+      questionSongRef.current.currentTime = 0;
     }
   }
 
