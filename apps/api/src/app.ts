@@ -25,6 +25,7 @@ const corsOptions: cors.CorsOptions = {
 };
 
 app.use(cors(corsOptions));
+app.options("*", cors(corsOptions)); // explicit preflight handler for all routes
 app.use(express.json());
 
 // Rate limiting — applied before any route handlers

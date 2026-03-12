@@ -25,6 +25,27 @@ export function attachQuizWs(io: Server) {
           if (revealedShows.has(showId)) {
             socket.emit("cover_reveal");
           }
+          // Push current active/buzzed question directly to this socket so they're always in sync
+          // (handles reconnects that may have missed a question_active broadcast)
+          const show = await quizService.getShow(showId);
+          const activeQ = show?.questions?.find(
+            (q) => q.status === "ACTIVE" || q.status === "BUZZED"
+          );
+          if (activeQ) {
+            socket.emit("question_active", {
+              question: {
+                id: activeQ.id,
+                question_text: activeQ.question_text,
+                options: activeQ.options as string[],
+                genre: activeQ.genre,
+                order_index: activeQ.order_index,
+                status: activeQ.status,
+                correct_index: activeQ.correct_index,
+                image_url: activeQ.image_url,
+                activated_at: activeQ.activated_at,
+              },
+            });
+          }
         } else {
           socket.emit("joined", { ok: false, error: "Invalid session" });
         }
