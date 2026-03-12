@@ -213,8 +213,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   const hasFetchedRef = useRef(false);
   // Tracks the syllabusId that was current when handleFiltersChange last ran,
   // so we can detect syllabus switches without adding filters to the callback deps.
-  const syllabusIdRef = useRef<number | null>(null);
-  syllabusIdRef.current = filters.syllabusId;
+  const syllabusIdRef    = useRef<number | null>(null);
+  const freeUnitIdRef    = useRef<number | null>(null);
+  const freeChapterIdRef = useRef<number | null>(null);
+  syllabusIdRef.current    = filters.syllabusId;
+  freeUnitIdRef.current    = freeUnitId;
+  freeChapterIdRef.current = freeChapterId;
   const [mobileLiked,        setMobileLiked]        = useState(false);
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
@@ -314,18 +318,22 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       return;
     }
 
-    // Unit cascade still loading — show spinner, don't fetch with no unit filter.
-    if (!filters.unitId) {
+    // Unit cascade still loading — show spinner until free anchors resolve.
+    if (!filters.unitId && !freeUnitIdRef.current) {
       setLoading(true);
       return;
     }
+
+    // When "All" is selected, start from unit 1 + chapter 1 (the free starting point).
+    const effectiveUnitId    = filters.unitId    ?? freeUnitIdRef.current;
+    const effectiveChapterId = filters.chapterId ?? (!filters.unitId ? freeChapterIdRef.current : null);
 
     const p = new URLSearchParams();
     p.set("is_approved", "true");
     p.set("is_active",   "true");
     p.set("syllabus_id", String(filters.syllabusId));
-    if (filters.unitId)       p.set("unit_id",             String(filters.unitId));
-    if (filters.chapterId)    p.set("chapter_id",          String(filters.chapterId));
+    if (effectiveUnitId)      p.set("unit_id",             String(effectiveUnitId));
+    if (effectiveChapterId)   p.set("chapter_id",          String(effectiveChapterId));
     if (filters.subtopicId)   p.set("subtopic_id",         String(filters.subtopicId));
     if (filters.markId)       p.set("mark_id",             String(filters.markId));
     if (filters.typeId)       p.set("question_type_id",    String(filters.typeId));
