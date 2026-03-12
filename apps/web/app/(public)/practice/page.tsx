@@ -211,6 +211,10 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // ── Mobile dock engagement state ─────────────────────────────────────────
   const mobileLikeInFlight = useRef(false);
   const hasFetchedRef = useRef(false);
+  // Tracks the syllabusId that was current when handleFiltersChange last ran,
+  // so we can detect syllabus switches without adding filters to the callback deps.
+  const syllabusIdRef = useRef<number | null>(null);
+  syllabusIdRef.current = filters.syllabusId;
   const [mobileLiked,        setMobileLiked]        = useState(false);
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
@@ -269,11 +273,13 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       .catch(() => {});
   }, [current?.id, view, dbUserId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reset the free-tier anchor and paywall whenever the user picks a different syllabus.
-  // Also clear the question cache so the wrong subject doesn't flash on the next visit.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Clear the question cache when the syllabus changes so a stale subject never
+  // flashes on the next visit.  Free-tier anchors (freeUnitId / freeChapterId)
+  // are reset in handleFiltersChange where the syllabus change is detected
+  // synchronously — BEFORE onFreeUnitResolved fires — avoiding the race where
+  // the useEffect would wipe a value that onFreeUnitResolved already set.
   useEffect(() => {
-    setFreeChapterId(null); setFreeUnitId(null); setIsPaywalled(false);
+    setIsPaywalled(false);
     try { localStorage.removeItem("openschools_cached_questions"); } catch { /* ignore */ }
   }, [filters.syllabusId]);
 
@@ -362,8 +368,22 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
 
   // Intercepts every filter change from the sidebar.
   // If the user tries to navigate to a unit or chapter beyond the free tier,
-  // show the paywall and DO NOT update the filters.
+  // show the paywall (signed-in) or auth gate (guest) and DO NOT update filters.
   const handleFiltersChange = useCallback((newFilters: Filters) => {
+    const syllabusChanged = newFilters.syllabusId !== syllabusIdRef.current;
+
+    if (syllabusChanged) {
+      // Subject switched — reset free-tier anchors synchronously so they're
+      // ready before onFreeUnitResolved fires (which happens before the cascade
+      // calls onChange with the new syllabusId, causing the old useEffect reset
+      // to wipe the value that onFreeUnitResolved had just written).
+      setFreeUnitId(newFilters.unitId ?? null);
+      setFreeChapterId(null);
+      setIsPaywalled(false);
+      setFilters(newFilters);
+      return;
+    }
+
     const covered =
       isSignedIn && (
         subInfo.planType === "ALL" ||
@@ -375,9 +395,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
 
       if (unitGated || chapterGated) {
-        // Don't update filters — avoids a wasted questions fetch when we're about to show the paywall.
-        // syllabusId / syllabusTitle are already in the current filters state.
-        setIsPaywalled(true);
+        // Don't update filters — avoids a wasted questions fetch before showing the gate.
+        if (!isSignedIn) {
+          setShowAuthGate(true);
+        } else {
+          setIsPaywalled(true);
+        }
         return;
       }
     }
