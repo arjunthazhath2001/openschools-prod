@@ -57,8 +57,9 @@ export default function ContestantPage() {
       .then((r) => r.json())
       .then((show) => {
         if (show.status === "FINISHED") { setShowEnded(true); return; }
+        // Only enable buzzer for ACTIVE questions — BUZZED questions come via buzz_winner replay
         const activeQ = (show.questions ?? []).find(
-          (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
+          (q: { status: string }) => q.status === "ACTIVE"
         );
         if (activeQ) {
           setActiveQuestionId(activeQ.id);
