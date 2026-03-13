@@ -296,11 +296,12 @@ export default function StreamWidget() {
       setBuzzWinner(null);
       setSecondChance(null);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
-      if (reason !== "double_wrong") {
+      if (reason !== "second_chance") {
+        // Manual reveal (A key) — set green and play sound
+        // For second_chance, handleOptionClick already set color+sound instantly; skip to avoid double-play
         setColorMode("correct");
         playRightAnswer();
       }
-      // double_wrong: colorMode stays "wrong", revealedIndex highlights the correct answer in green
     });
 
     socket.on("question_unreveal", ({ questionId }: { questionId: number }) => {

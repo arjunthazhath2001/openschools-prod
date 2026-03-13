@@ -266,11 +266,11 @@ export const quizController = {
 
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
 
-    // Always reveal after second chance; flag double-wrong so UI highlights answer without green theme
+    // Always reveal after second chance; reason="second_chance" tells UI to skip duplicate sound/color
     getIo().to(`show:${showId}`).emit("question_revealed", {
       questionId,
       correct_index: question.correct_index,
-      ...(is_correct ? {} : { reason: "double_wrong" }),
+      reason: "second_chance",
     });
 
     res.json({ contestants });
