@@ -49,6 +49,9 @@ export default function ContestantPage() {
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastQKeyRef = useRef<string | null>(null);
+  const questionRef = useRef<QuizQuestion | null>(null);
+  // Track whether cover was already revealed before this render (skip animation on reconnect)
+  const coverSkipTransition = useRef(false);
 
   function startTimer(secondsLeft = TIMER_SECONDS) {
     if (countdownRef.current) clearInterval(countdownRef.current);
@@ -64,6 +67,30 @@ export default function ContestantPage() {
   function stopTimer() {
     if (countdownRef.current) clearInterval(countdownRef.current);
     setTimeLeft(null);
+  }
+
+  // Apply a question from any source (socket event or sync poll)
+  function applyQuestion(q: QuizQuestion) {
+    questionRef.current = q;
+    setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
+    setHasBuzzed(false); setColorMode("none");
+
+    // Calculate remaining time from activated_at so reconnects stay in sync
+    let remaining = TIMER_SECONDS;
+    if (q.activated_at) {
+      const elapsed = (Date.now() - new Date(q.activated_at).getTime()) / 1000;
+      remaining = Math.max(0, Math.round(TIMER_SECONDS - elapsed));
+    }
+
+    if (remaining > 0) {
+      startTimer(remaining);
+    } else {
+      setTimeLeft(0);
+    }
+
+    // Ensure cover is hidden (for reconnects where cover_reveal already happened)
+    setCoverVisible(false);
+    coverSkipTransition.current = true;
   }
 
   // Restore session from localStorage
@@ -122,9 +149,7 @@ export default function ContestantPage() {
       if (key === lastQKeyRef.current) return;
       lastQKeyRef.current = key;
 
-      setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
-      setHasBuzzed(false); setColorMode("none");
-      startTimer();
+      applyQuestion(q);
     });
 
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
@@ -150,6 +175,32 @@ export default function ContestantPage() {
     });
 
     return () => { socket.disconnect(); stopTimer(); };
+  }, [session, showId]);
+
+  // Sync poll — catches missed socket events (e.g. brief disconnects)
+  useEffect(() => {
+    if (!session) return;
+    const interval = setInterval(async () => {
+      try {
+        const r = await fetch(`${API}/quiz/shows/${showId}`);
+        if (!r.ok) return;
+        const show = await r.json();
+        setContestants(show.contestants ?? []);
+        if (show.status === "FINISHED") { setShowEnded(true); return; }
+
+        const activeQ = show.questions?.find(
+          (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
+        );
+        if (!activeQ) return;
+
+        // Only apply if this is a different question than what we're showing
+        const key = `${activeQ.id}_${activeQ.activated_at}`;
+        if (key === lastQKeyRef.current) return;
+        lastQKeyRef.current = key;
+        applyQuestion(activeQ);
+      } catch {}
+    }, 3000);
+    return () => clearInterval(interval);
   }, [session, showId]);
 
   function buzz() {
@@ -246,7 +297,7 @@ export default function ContestantPage() {
             style={{
               position: "absolute", inset: 0, zIndex: 40,
               transform: coverVisible ? "translateY(0)" : "translateY(-100%)",
-              transition: "transform 0.75s cubic-bezier(0.4, 0, 0.2, 1)",
+              transition: coverSkipTransition.current ? "none" : "transform 0.75s cubic-bezier(0.4, 0, 0.2, 1)",
               pointerEvents: coverVisible ? "auto" : "none",
             }}
           >
