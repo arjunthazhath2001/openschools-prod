@@ -22,16 +22,19 @@ export function attachQuizWs(io: Server) {
           (socket as any).side = contestant.side;
           socket.emit("joined", { ok: true, name: contestant.name, side: contestant.side });
 
-          // Check DB for show state — covers reconnects even after server restart
-          const show = await quizService.getShow(showId);
+          // Cover state is tracked only in-memory (revealedShows).
+          // We intentionally do NOT fall back to DB status here — that would let
+          // a contestant see the question on a fresh page load if the show was ever
+          // run before. The host must press spacebar in this server session to reveal.
+          const hostHasStarted = revealedShows.has(showId);
+          console.log(`[join_show] contestant=${contestant.id} showId=${showId} hostHasStarted=${hostHasStarted}`);
 
-          // If the show is no longer LOBBY (host already pressed spacebar), reveal cover
-          const coverRevealed = revealedShows.has(showId) || show?.status !== "LOBBY";
-          if (coverRevealed) {
-            revealedShows.add(showId); // keep in-memory set in sync
+          if (hostHasStarted) {
             socket.emit("cover_reveal");
+            console.log(`[join_show] → sent cover_reveal to contestant=${contestant.id}`);
 
-            // Push current active/buzzed question so contestant is in sync
+            // Replay current question so reconnecting contestants stay in sync
+            const show = await quizService.getShow(showId);
             const activeQ = show?.questions?.find(
               (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
             );
@@ -49,7 +52,10 @@ export function attachQuizWs(io: Server) {
                   activated_at: activeQ.activated_at,
                 },
               });
+              console.log(`[join_show] → sent question_active id=${activeQ.id} to contestant=${contestant.id}`);
             }
+          } else {
+            console.log(`[join_show] → show not started yet, contestant waits for host spacebar`);
           }
         } else {
           socket.emit("joined", { ok: false, error: "Invalid session" });
@@ -63,7 +69,11 @@ export function attachQuizWs(io: Server) {
     // ── Cover reveal (host only — contestants cannot trigger this) ─────────
     socket.on("cover_reveal", ({ showId }: { showId: number }) => {
       if (!showId) return;
-      if ((socket as any).contestantId) return; // reject if sender is a contestant
+      if ((socket as any).contestantId) {
+        console.log(`[cover_reveal] BLOCKED — emitted by contestant ${(socket as any).contestantId}`);
+        return;
+      }
+      console.log(`[cover_reveal] host triggered for showId=${showId}, broadcasting to room`);
       revealedShows.add(showId);
       socket.to(`show:${showId}`).emit("cover_reveal");
     });

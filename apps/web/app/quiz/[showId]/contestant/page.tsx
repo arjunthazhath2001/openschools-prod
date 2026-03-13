@@ -137,12 +137,14 @@ export default function ContestantPage() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
+      console.log("[ws] connected, emitting join_show");
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
 
       // Fetch contestants + show status only — question/timer comes via socket events
       fetch(`${API}/quiz/shows/${showId}`)
         .then((r) => r.json())
         .then((show) => {
+          console.log("[ws] REST show status:", show.status);
           setContestants(show.contestants ?? []);
           if (show.status === "FINISHED") { setShowEnded(true); }
         });
@@ -153,6 +155,7 @@ export default function ContestantPage() {
     setTimeout(() => { initialSync = false; }, 2000);
 
     socket.on("cover_reveal", () => {
+      console.log("[ws] cover_reveal received, cover was:", coverVisibleRef.current);
       if (initialSync) coverSkipTransition.current = true;
       coverVisibleRef.current = false;
       setCoverVisible(false);
@@ -165,16 +168,15 @@ export default function ContestantPage() {
     });
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
-      // Deduplicate: the server sends question_active both as a room broadcast
-      // AND directly via join_show (for reconnects). Skip the duplicate so the
-      // timer doesn't reset and fall behind the stream widget.
       const key = `${q.id}_${q.activated_at}`;
+      console.log(`[ws] question_active id=${q.id} key=${key} coverUp=${coverVisibleRef.current} dupKey=${key === lastQKeyRef.current}`);
       if (key === lastQKeyRef.current) return;
       lastQKeyRef.current = key;
 
       // If cover is still up, queue the question — don't show it yet.
       // It will be applied when cover_reveal arrives.
       if (coverVisibleRef.current) {
+        console.log("[ws] question_active queued (cover still up)");
         pendingQuestionRef.current = q;
         return;
       }
