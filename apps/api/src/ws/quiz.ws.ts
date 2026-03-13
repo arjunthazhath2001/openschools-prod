@@ -4,6 +4,23 @@ import { quizService } from "../modules/quiz/quiz.service.js";
 // Tracks which shows have had their cover revealed (in-memory — lives for server lifetime)
 const revealedShows = new Set<number>();
 
+// In-memory buzz locks — keyed by questionId, value is the winner's contestantId.
+// Checked synchronously (Node.js is single-threaded) → no race condition possible.
+// Cleared when the host activates or re-activates a question.
+const buzzLocks = new Map<number, number>();
+
+// Server-side activation timestamps — used to compute delta_ms without a DB read.
+const questionActivatedAt = new Map<number, number>();
+
+/**
+ * Called by the controller whenever a question becomes ACTIVE.
+ * Clears any existing buzz lock and records the activation timestamp.
+ */
+export function setQuestionActive(questionId: number, activatedAt: number) {
+  buzzLocks.delete(questionId);
+  questionActivatedAt.set(questionId, activatedAt);
+}
+
 export function attachQuizWs(io: Server) {
   io.on("connection", (socket: Socket) => {
     // ── Join a show room ───────────────────────────────────────────────────
@@ -20,6 +37,7 @@ export function attachQuizWs(io: Server) {
           (socket as any).contestantId = contestant.id;
           (socket as any).showId = showId;
           (socket as any).side = contestant.side;
+          (socket as any).name = contestant.name;
           socket.emit("joined", { ok: true, name: contestant.name, side: contestant.side });
 
           // Cover state is tracked only in-memory (revealedShows).
@@ -104,46 +122,62 @@ export function attachQuizWs(io: Server) {
     });
 
     // ── Buzz! ──────────────────────────────────────────────────────────────
-    socket.on("buzz", async ({ questionId }: { questionId: number }) => {
+    // NOTE: this handler is intentionally NOT async.
+    // The in-memory winner check is synchronous — no await, no race condition.
+    socket.on("buzz", ({ questionId }: { questionId: number }) => {
       const contestantId: number | undefined = (socket as any).contestantId;
       const showId: number | undefined = (socket as any).showId;
+      const side: string | undefined = (socket as any).side;
+      const name: string | undefined = (socket as any).name;
 
       console.log(`[buzz] received — contestantId=${contestantId} showId=${showId} questionId=${questionId}`);
 
       if (!contestantId || !showId || !questionId) {
-        console.log(`[buzz] DROPPED — missing identity (contestantId=${contestantId} showId=${showId} questionId=${questionId}). join_show not yet processed?`);
+        console.log(`[buzz] DROPPED — missing identity. join_show not yet processed?`);
         return;
       }
 
-      try {
-        const buzz = await quizService.recordBuzz(questionId, contestantId);
-        if (!buzz) {
-          console.log(`[buzz] recordBuzz returned null — question not ACTIVE or already has a winner. questionId=${questionId}`);
-          return; // question not active or closed
-        }
-
-        const room = `show:${showId}`;
-
-        console.log(`[buzz] recorded — buzzId=${buzz.id} is_winner=${buzz.is_winner} contestantId=${contestantId}`);
-
-        if (buzz.is_winner) {
-          console.log(`[buzz] broadcasting buzz_winner to room show:${showId}`);
-          io.to(room).emit("buzz_winner", {
-            buzzId: buzz.id,
-            contestantId: buzz.contestant_id,
-            side: buzz.contestant.side,
-            name: buzz.contestant.name,
-            delta_ms: buzz.delta_ms,
-          });
-        }
-        // Acknowledge to the buzzer themselves
-        socket.emit("buzz_ack", {
-          is_winner: buzz.is_winner,
-          delta_ms: buzz.delta_ms,
-        });
-      } catch (err: any) {
-        console.error("[quiz.ws] buzz error:", err.message);
+      // ── Synchronous winner check — guaranteed no race condition ──────────
+      const isWinner = !buzzLocks.has(questionId);
+      if (isWinner) {
+        buzzLocks.set(questionId, contestantId);
       }
+
+      const delta_ms = Date.now() - (questionActivatedAt.get(questionId) ?? Date.now());
+
+      if (isWinner) {
+        // Broadcast IMMEDIATELY — no DB wait
+        console.log(`[buzz] IN-MEMORY WINNER — broadcasting buzz_winner instantly. contestantId=${contestantId}`);
+        io.to(`show:${showId}`).emit("buzz_winner", {
+          contestantId,
+          side,
+          name,
+          delta_ms,
+        });
+      }
+
+      // Acknowledge to the buzzer right away
+      socket.emit("buzz_ack", { is_winner: isWinner, delta_ms });
+
+      // ── Persist to DB in background (does NOT block the broadcast) ───────
+      quizService.recordBuzz(questionId, contestantId).then((buzz) => {
+        if (!buzz) {
+          // Question was no longer ACTIVE in DB (stale in-memory state after server restart).
+          // If we incorrectly broadcast a winner, undo it.
+          if (isWinner) {
+            console.warn(`[buzz] recordBuzz returned null but we broadcast a winner — emitting buzz_cancelled. questionId=${questionId}`);
+            io.to(`show:${showId}`).emit("buzz_cancelled", { questionId });
+          }
+          return;
+        }
+        if (buzz.is_winner) {
+          // Send the real DB buzz ID to the host so it can enable ✓/✗ buttons
+          console.log(`[buzz] DB write done — emitting buzz_confirmed. buzzId=${buzz.id}`);
+          io.to(`show:${showId}`).emit("buzz_confirmed", { buzzId: buzz.id });
+        }
+      }).catch((err: Error) => {
+        console.error("[quiz.ws] buzz DB write failed:", err.message);
+      });
     });
   });
 }

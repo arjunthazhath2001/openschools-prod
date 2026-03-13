@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { quizService } from "./quiz.service.js";
 import { getIo } from "../../ws/socket.js";
+import { setQuestionActive } from "../../ws/quiz.ws.js";
 
 export const quizController = {
   // ── Shows ─────────────────────────────────────────────────────────────────
@@ -123,6 +124,9 @@ export const quizController = {
     }
     const question = await quizService.activateQuestion(questionId);
 
+    // Sync the in-memory buzz lock so the fast-path knows this question is live
+    setQuestionActive(questionId, question.activated_at!.getTime());
+
     getIo().to(`show:${showId}`).emit("question_active", {
       question: {
         id: question.id,
@@ -190,6 +194,7 @@ export const quizController = {
 
     if (resetQuestion) {
       // Wrong answer — re-broadcast question_active so all clients reset buzz state
+      setQuestionActive(resetQuestion.id, resetQuestion.activated_at!.getTime());
       getIo().to(`show:${showId}`).emit("question_active", {
         question: {
           id: resetQuestion.id,

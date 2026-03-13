@@ -18,7 +18,7 @@ type QuizQuestion = {
   correct_index: number;
 };
 type Show = { id: number; title: string; status: string; host_token: string; contestants: Contestant[]; questions: QuizQuestion[] };
-type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 
 const GENRES = [
   "CURRENT_AFFAIRS","SCIENCE","HISTORY","SPORTS","GEOGRAPHY",
@@ -63,6 +63,9 @@ export default function HostPanel() {
 
   const [show, setShow] = useState<Show | null>(null);
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
+  // buzzConfirmedId is set once the server's background DB write completes.
+  // The ✓/✗ buttons are only shown after this — it arrives ~20–50ms after buzz_winner.
+  const [buzzConfirmedId, setBuzzConfirmedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const coverRevealedRef = useRef(false);
@@ -105,7 +108,17 @@ export default function HostPanel() {
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
       setBuzzWinner(data);
+      setBuzzConfirmedId(null); // wait for buzz_confirmed before enabling ✓/✗
       fetchShow();
+    });
+
+    socket.on("buzz_confirmed", ({ buzzId }: { buzzId: number }) => {
+      setBuzzConfirmedId(buzzId);
+    });
+
+    socket.on("buzz_cancelled", () => {
+      setBuzzWinner(null);
+      setBuzzConfirmedId(null);
     });
 
     socket.on("scores_update", () => fetchShow());
@@ -235,8 +248,6 @@ export default function HostPanel() {
     </div>
   );
 
-  const activeQuestion = show.questions.find((q) => q.status === "ACTIVE" || q.status === "BUZZED");
-
   return (
     <div className="min-h-screen bg-zinc-950 text-white">
       <div className="max-w-5xl mx-auto p-6">
@@ -305,21 +316,23 @@ export default function HostPanel() {
                     ? `${buzzWinner.delta_ms.toFixed(0)}ms`
                     : `${(buzzWinner.delta_ms / 1000).toFixed(2)}s`}
                 </p>
-                {activeQuestion?.status === "BUZZED" && (
+                {buzzConfirmedId !== null ? (
                   <div className="flex gap-2 mt-4">
                     <button
-                      onClick={() => handleMarkResult(buzzWinner.buzzId, true)}
+                      onClick={() => handleMarkResult(buzzConfirmedId, true)}
                       className="flex-1 py-2 rounded-lg bg-green-700 hover:bg-green-600 text-sm font-bold transition-colors"
                     >
                       ✓ Correct
                     </button>
                     <button
-                      onClick={() => handleMarkResult(buzzWinner.buzzId, false)}
+                      onClick={() => handleMarkResult(buzzConfirmedId, false)}
                       className="flex-1 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-sm font-bold transition-colors"
                     >
                       ✗ Wrong
                     </button>
                   </div>
+                ) : buzzWinner && (
+                  <p className="text-zinc-500 text-xs mt-3">Confirming…</p>
                 )}
               </div>
             )}

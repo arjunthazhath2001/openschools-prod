@@ -264,26 +264,27 @@ Output format:
 
   async recordBuzz(questionId: number, contestantId: number) {
     return prisma.$transaction(async (tx) => {
-      const question = await tx.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
-      if (question.status !== "ACTIVE" || !question.activated_at) return null;
+      const question = await tx.quizQuestion.findUnique({
+        where: { id: questionId },
+        select: { status: true, activated_at: true },
+      });
+      if (!question || question.status !== "ACTIVE" || !question.activated_at) return null;
 
       const deltaMs = Date.now() - question.activated_at.getTime();
-      // Only count a previous winner if it buzzed AFTER the current activation.
-      // Prevents stale buzz records from old sessions blocking a fresh buzz.
-      const existing = await tx.quizBuzz.findFirst({
-        where: { question_id: questionId, is_winner: true, server_ts: { gte: question.activated_at } },
-      });
-      const isWinner = !existing;
 
-      const buzz = await tx.quizBuzz.create({
+      // Atomic DB-level winner lock: only the first UPDATE from ACTIVE→BUZZED succeeds.
+      // PostgreSQL row-locking ensures exactly one concurrent transaction wins,
+      // even if two buzz events arrive at the server within the same millisecond.
+      const updated = await tx.quizQuestion.updateMany({
+        where: { id: questionId, status: "ACTIVE" },
+        data: { status: "BUZZED" },
+      });
+      const isWinner = updated.count > 0;
+
+      return tx.quizBuzz.create({
         data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
         include: { contestant: { select: { name: true, side: true } } },
       });
-
-      if (isWinner) {
-        await tx.quizQuestion.update({ where: { id: questionId }, data: { status: "BUZZED" } });
-      }
-      return buzz;
     });
   },
 

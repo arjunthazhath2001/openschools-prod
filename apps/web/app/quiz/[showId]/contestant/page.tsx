@@ -8,7 +8,7 @@ const API = process.env.NEXT_PUBLIC_API_URL!;
 const LOGO = "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png";
 
 type ContestantSession = { id: number; name: string; side: "LEFT" | "RIGHT"; show_id: number; session_token: string };
-type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 
 export default function ContestantPage() {
   const { showId } = useParams<{ showId: string }>();
