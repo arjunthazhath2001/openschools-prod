@@ -150,13 +150,11 @@ export default function ContestantPage() {
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
       setHasBuzzed(false); setColorMode("none");
-      // startTimer is also driven by the useEffect below; call here for immediacy
-      if (q.activated_at) {
-        const elapsed = Math.floor((Date.now() - new Date(q.activated_at).getTime()) / 1000);
-        startTimer(Math.max(1, TIMER_SECONDS - elapsed));
-      } else {
-        startTimer();
-      }
+      // Always start from TIMER_SECONDS on a fresh question_active broadcast.
+      // The useEffect below handles reconnect/late-join via activated_at.
+      // Avoids client clock-skew causing the timer to start at a wrong value
+      // (e.g. contestant device ahead of server → elapsed inflated → timer = 1).
+      startTimer();
     });
 
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
