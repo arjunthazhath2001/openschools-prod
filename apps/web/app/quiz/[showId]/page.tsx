@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { io, type Socket } from "socket.io-client";
 import { useRef } from "react";
@@ -19,7 +19,8 @@ type QuizQuestion = {
   correct_index: number;
   image_url?: string | null;
 };
-type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number; questionId: number };
+type SecondChance = { questionId: number; contestantId: number; name: string; side: "LEFT" | "RIGHT" };
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
 
@@ -88,6 +89,7 @@ export default function StreamWidget() {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [displayId, setDisplayId] = useState<number | null>(null);
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
+  const [secondChance, setSecondChance] = useState<SecondChance | null>(null);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [showEnded, setShowEnded] = useState(false);
@@ -205,10 +207,12 @@ export default function StreamWidget() {
   const questionsRef = useRef<QuizQuestion[]>([]);
   const selectedIndexRef = useRef<number | null>(null);
   const buzzWinnerRef = useRef<BuzzWinner | null>(null);
+  const secondChanceRef = useRef<SecondChance | null>(null);
   useEffect(() => { displayIdRef.current = displayId; }, [displayId]);
   useEffect(() => { questionsRef.current = questions; }, [questions]);
   useEffect(() => { selectedIndexRef.current = selectedIndex; }, [selectedIndex]);
   useEffect(() => { buzzWinnerRef.current = buzzWinner; }, [buzzWinner]);
+  useEffect(() => { secondChanceRef.current = secondChance; }, [secondChance]);
 
   useEffect(() => {
     fetch(`${API}/quiz/shows/${showId}`)
@@ -245,18 +249,8 @@ export default function StreamWidget() {
     });
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
-      const prevQ = questionsRef.current.find((p) => p.id === q.id);
-      const isWrongReset = prevQ?.status === "BUZZED" && buzzWinnerRef.current !== null;
-      if (isWrongReset) {
-        playWrongAnswer();
-        setColorMode("wrong");
-        // Clear any pending wrong timer, set new one to revert after 2s
-        if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
-        wrongTimerRef.current = setTimeout(() => setColorMode("none"), 2000);
-      } else {
-        if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
-        setColorMode("none");
-      }
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      setColorMode("none");
       setQuestions((prev) => {
         const existing = prev.find((p) => p.id === q.id);
         const merged = existing ? { ...existing, ...q, status: "ACTIVE" } : { ...q, status: "ACTIVE" };
@@ -267,6 +261,7 @@ export default function StreamWidget() {
       });
       setDisplayId(q.id);
       setBuzzWinner(null);
+      setSecondChance(null);
       setRevealedIndex(null);
       setSelectedIndex(null);
       setImageExpanded(false);
@@ -284,11 +279,24 @@ export default function StreamWidget() {
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
     });
 
-    socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
-      setColorMode("correct");
+    socket.on("second_chance_active", (data: SecondChance) => {
+      // First attempt was wrong — transition to second chance state after a brief wrong flash
+      setBuzzWinner(null);
+      setSecondChance(data);
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      wrongTimerRef.current = setTimeout(() => {
+        setColorMode("none");
+        setSelectedIndex(null);
+      }, 1500);
+    });
+
+    socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      setColorMode("correct");
       playRightAnswer();
       setRevealedIndex(correct_index);
+      setBuzzWinner(null);
+      setSecondChance(null);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
     });
 
@@ -422,13 +430,35 @@ export default function StreamWidget() {
   function handleOptionClick(i: number) {
     if (!question) return;
     if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
+
+    const winner = buzzWinnerRef.current;
+    const sc = secondChanceRef.current;
+    if (!winner && !sc) return; // no buzz yet — clicking does nothing
+
+    const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
-    if (i === question.correct_index) {
+    if (isCorrect) {
       setColorMode("correct");
       playRightAnswer();
     } else {
       setColorMode("wrong");
       playWrongAnswer();
+    }
+
+    if (winner) {
+      console.log(`[handleOptionClick] first attempt — questionId=${winner.questionId} isCorrect=${isCorrect}`);
+      fetch(`${API}/quiz/shows/${showId}/questions/${winner.questionId}/mark`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_correct: isCorrect }),
+      }).catch((err) => console.error("[handleOptionClick] /mark failed:", err));
+    } else if (sc) {
+      console.log(`[handleOptionClick] second chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
+      fetch(`${API}/quiz/shows/${showId}/questions/${sc.questionId}/second-chance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contestant_id: sc.contestantId, is_correct: isCorrect }),
+      }).catch((err) => console.error("[handleOptionClick] /second-chance failed:", err));
     }
   }
 
@@ -665,42 +695,41 @@ export default function StreamWidget() {
 
               {/* Contestant scores */}
               <div className="flex items-stretch gap-3 mt-auto pb-1 flex-shrink-0">
-                <div
-                  className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
-                  style={{
-                    background: buzzWinner?.side === "LEFT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "LEFT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
-                  }}
-                >
-                  {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
-                  <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{left?.name ?? "—"}</p>
-                  <p className="text-white text-3xl font-black">{left?.score ?? 0}</p>
-                </div>
-
-                <div className="flex flex-col items-center justify-center px-1">
-                  <span
-                    className="font-black text-xl tracking-widest uppercase"
-                    style={{
-                      color: "#ffffff",
-                      textShadow: `0 0 16px rgba(255,255,255,0.6), 0 0 40px ${accentBg(0.6)}`,
-                      letterSpacing: "0.15em",
-                    }}
-                  >
-                    VS
-                  </span>
-                </div>
-
-                <div
-                  className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
-                  style={{
-                    background: buzzWinner?.side === "RIGHT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
-                  }}
-                >
-                  {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
-                  <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{right?.name ?? "—"}</p>
-                  <p className="text-white text-3xl font-black">{right?.score ?? 0}</p>
-                </div>
+                {(["LEFT", "RIGHT"] as const).map((side, idx) => {
+                  const c = side === "LEFT" ? left : right;
+                  const isBuzzSide = buzzWinner?.side === side;
+                  const isSCside = secondChance?.side === side;
+                  return (
+                    <React.Fragment key={side}>
+                      <div
+                        className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
+                        style={{
+                          background: isBuzzSide ? "rgba(249,115,22,0.2)" : isSCside ? "rgba(168,85,247,0.2)" : "rgba(255,255,255,0.07)",
+                          border: isBuzzSide ? "1px solid rgba(249,115,22,0.6)" : isSCside ? "1px solid rgba(168,85,247,0.6)" : `1px solid ${accentBg(0.15)}`,
+                        }}
+                      >
+                        {isBuzzSide && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
+                        {isSCside && <div className="font-bold mb-1 animate-pulse" style={{ color: "#a855f7", fontSize: 8, letterSpacing: "0.1em" }}>2ND CHANCE</div>}
+                        <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{c?.name ?? "—"}</p>
+                        <p className="text-white text-3xl font-black">{c?.score ?? 0}</p>
+                      </div>
+                      {idx === 0 && (
+                        <div className="flex flex-col items-center justify-center px-1">
+                          <span
+                            className="font-black text-xl tracking-widest uppercase"
+                            style={{
+                              color: "#ffffff",
+                              textShadow: `0 0 16px rgba(255,255,255,0.6), 0 0 40px ${accentBg(0.6)}`,
+                              letterSpacing: "0.15em",
+                            }}
+                          >
+                            VS
+                          </span>
+                        </div>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
               </div>
             </div>
           )}
