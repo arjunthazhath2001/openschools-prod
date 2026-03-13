@@ -93,8 +93,8 @@ export default function StreamWidget() {
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
   const [coverVisible, setCoverVisible] = useState(true);
-  // "none" = default blue, "correct" = green, "wrong" = red
-  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
+  // "none" = default blue, "correct" = green, "wrong" = red, "buzzed" = orange
+  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong" | "buzzed">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Countdown timer + background music
@@ -271,6 +271,8 @@ export default function StreamWidget() {
       stopQuestionSong();
       playSound("buzz");
       setBuzzWinner(data);
+      setColorMode("buzzed");
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
     });
 
     socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
@@ -426,11 +428,15 @@ export default function StreamWidget() {
 
   // Theme colors based on colorMode
   const isCorrect = colorMode === "correct";
-  const isWrong = colorMode === "wrong";
-  const accent = isCorrect ? "#22c55e" : isWrong ? "#ef4444" : "#3b82f6";
-  const accentLight = isCorrect ? "#86efac" : isWrong ? "#fca5a5" : "#93c5fd";
+  const isWrong   = colorMode === "wrong";
+  const isBuzzed  = colorMode === "buzzed";
+  const accent = isCorrect ? "#22c55e" : isWrong ? "#ef4444" : isBuzzed ? "#f97316" : "#3b82f6";
+  const accentLight = isCorrect ? "#86efac" : isWrong ? "#fca5a5" : isBuzzed ? "#fdba74" : "#93c5fd";
   const accentBg = (a: number) =>
-    isCorrect ? `rgba(34,197,94,${a})` : isWrong ? `rgba(239,68,68,${a})` : `rgba(59,130,246,${a})`;
+    isCorrect ? `rgba(34,197,94,${a})` :
+    isWrong   ? `rgba(239,68,68,${a})` :
+    isBuzzed  ? `rgba(249,115,22,${a})` :
+    `rgba(59,130,246,${a})`;
 
   return (
     <>
@@ -453,6 +459,11 @@ export default function StreamWidget() {
         }
         .quiz-bg[data-mode="wrong"] {
           background: linear-gradient(135deg, #1a0202, #2e0505, #7f1d1d, #4e0606, #1a0202);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+        }
+        .quiz-bg[data-mode="buzzed"] {
+          background: linear-gradient(135deg, #1a0c02, #2e1505, #7c3300, #4e1e06, #1a0c02);
           background-size: 400% 400%;
           animation: gradientFlow 14s ease infinite;
         }
@@ -621,6 +632,8 @@ export default function StreamWidget() {
                     ? "linear-gradient(135deg, rgba(2,26,10,0.9) 0%, rgba(10,92,30,0.5) 100%)"
                     : isWrong
                     ? "linear-gradient(135deg, rgba(26,2,2,0.9) 0%, rgba(127,29,29,0.5) 100%)"
+                    : isBuzzed
+                    ? "linear-gradient(135deg, rgba(26,12,2,0.9) 0%, rgba(124,51,0,0.5) 100%)"
                     : "linear-gradient(135deg, rgba(7,21,53,0.9) 0%, rgba(12,36,112,0.5) 100%)",
                   border: `1px solid ${accentBg(0.3)}`,
                 }}
@@ -695,11 +708,11 @@ export default function StreamWidget() {
                 <div
                   className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                   style={{
-                    background: buzzWinner?.side === "LEFT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "LEFT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                    background: buzzWinner?.side === "LEFT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
+                    border: buzzWinner?.side === "LEFT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
                   }}
                 >
-                  {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                  {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
                   <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{left?.name ?? "—"}</p>
                   <p className="text-white text-3xl font-black">{left?.score ?? 0}</p>
                 </div>
@@ -720,11 +733,11 @@ export default function StreamWidget() {
                 <div
                   className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                   style={{
-                    background: buzzWinner?.side === "RIGHT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                    border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                    background: buzzWinner?.side === "RIGHT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
+                    border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
                   }}
                 >
-                  {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                  {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
                   <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{right?.name ?? "—"}</p>
                   <p className="text-white text-3xl font-black">{right?.score ?? 0}</p>
                 </div>

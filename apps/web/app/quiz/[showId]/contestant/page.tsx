@@ -42,7 +42,7 @@ export default function ContestantPage() {
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
-  const [colorMode, setColorMode] = useState<"none" | "correct">("none");
+  const [colorMode, setColorMode] = useState<"none" | "correct" | "buzzed">("none");
   const [coverVisible, setCoverVisible] = useState(true);
 
   // Timer
@@ -166,7 +166,7 @@ export default function ContestantPage() {
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
-      setBuzzWinner(data); stopTimer();
+      setBuzzWinner(data); stopTimer(); setColorMode("buzzed");
     });
 
     socket.on("buzz_ack", ({ is_winner }: { is_winner: boolean }) => {
@@ -224,9 +224,11 @@ export default function ContestantPage() {
   const right = contestants.find((c) => c.side === "RIGHT");
   const canBuzz = !!question && !hasBuzzed && !buzzWinner && question.status !== "REVEALED";
   const isCorrect = colorMode === "correct";
-  const accent     = isCorrect ? "#22c55e" : "#3b82f6";
-  const accentLight = isCorrect ? "#86efac" : "#93c5fd";
-  const accentBg = (a: number) => isCorrect ? `rgba(34,197,94,${a})` : `rgba(59,130,246,${a})`;
+  const isBuzzed  = colorMode === "buzzed";
+  const accent      = isCorrect ? "#22c55e" : isBuzzed ? "#f97316" : "#3b82f6";
+  const accentLight = isCorrect ? "#86efac" : isBuzzed ? "#fdba74" : "#93c5fd";
+  const accentBg = (a: number) =>
+    isCorrect ? `rgba(34,197,94,${a})` : isBuzzed ? `rgba(249,115,22,${a})` : `rgba(59,130,246,${a})`;
 
   // Timer rendering
   const radius = 22;
@@ -251,6 +253,11 @@ export default function ContestantPage() {
         }
         .quiz-bg[data-mode="correct"] {
           background: linear-gradient(135deg, #021a0a, #052e0d, #0a5c1e, #064e1b, #021a0a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+        }
+        .quiz-bg[data-mode="buzzed"] {
+          background: linear-gradient(135deg, #1a0c02, #2e1505, #7c3300, #4e1e06, #1a0c02);
           background-size: 400% 400%;
           animation: gradientFlow 14s ease infinite;
         }
@@ -356,6 +363,8 @@ export default function ContestantPage() {
                     style={{
                       background: isCorrect
                         ? "linear-gradient(135deg, rgba(2,26,10,0.9) 0%, rgba(10,92,30,0.5) 100%)"
+                        : isBuzzed
+                        ? "linear-gradient(135deg, rgba(26,12,2,0.9) 0%, rgba(124,51,0,0.5) 100%)"
                         : "linear-gradient(135deg, rgba(7,21,53,0.9) 0%, rgba(12,36,112,0.5) 100%)",
                       border: `1px solid ${accentBg(0.3)}`,
                     }}>
@@ -395,10 +404,10 @@ export default function ContestantPage() {
                   <div className="flex items-stretch gap-3 mt-auto pb-1 flex-shrink-0">
                     <div className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                       style={{
-                        background: buzzWinner?.side === "LEFT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                        border: buzzWinner?.side === "LEFT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                        background: buzzWinner?.side === "LEFT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
+                        border: buzzWinner?.side === "LEFT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
                       }}>
-                      {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                      {buzzWinner?.side === "LEFT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
                       <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{left?.name ?? "—"}</p>
                       <p className="text-white text-3xl font-black">{left?.score ?? 0}</p>
                     </div>
@@ -410,10 +419,10 @@ export default function ContestantPage() {
                     </div>
                     <div className="flex-1 rounded-2xl p-3 flex flex-col items-center transition-all duration-500"
                       style={{
-                        background: buzzWinner?.side === "RIGHT" ? "rgba(239,68,68,0.2)" : "rgba(255,255,255,0.07)",
-                        border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(239,68,68,0.6)" : `1px solid ${accentBg(0.15)}`,
+                        background: buzzWinner?.side === "RIGHT" ? "rgba(249,115,22,0.2)" : "rgba(255,255,255,0.07)",
+                        border: buzzWinner?.side === "RIGHT" ? "1px solid rgba(249,115,22,0.6)" : `1px solid ${accentBg(0.15)}`,
                       }}>
-                      {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full bg-red-500 mb-1 animate-pulse" />}
+                      {buzzWinner?.side === "RIGHT" && <div className="w-2 h-2 rounded-full mb-1 animate-pulse" style={{ background: "#f97316" }} />}
                       <p className="text-zinc-400 text-xs mb-0.5 truncate max-w-full">{right?.name ?? "—"}</p>
                       <p className="text-white text-3xl font-black">{right?.score ?? 0}</p>
                     </div>

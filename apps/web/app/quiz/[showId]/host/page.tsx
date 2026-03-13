@@ -258,7 +258,7 @@ export default function HostPanel() {
               )}
               {show.contestants.map((c) => (
                 <div key={c.id} className={`flex items-center justify-between mb-3 p-3 rounded-xl ${
-                  buzzWinner?.contestantId === c.id ? "bg-red-900/30 border border-red-700/50" : "bg-zinc-800"
+                  buzzWinner?.contestantId === c.id ? "bg-orange-900/30 border border-orange-600/50" : "bg-zinc-800"
                 }`}>
                   <div>
                     <p className="font-bold text-sm">{c.name}</p>
@@ -271,8 +271,8 @@ export default function HostPanel() {
 
             {/* Buzz status */}
             {buzzWinner && (
-              <div className="rounded-2xl bg-red-900/20 border border-red-700/40 p-5">
-                <h2 className="text-xs uppercase tracking-widest text-red-400 mb-3">Buzzed!</h2>
+              <div className="rounded-2xl bg-orange-900/20 border border-orange-600/40 p-5">
+                <h2 className="text-xs uppercase tracking-widest text-orange-400 mb-3">Buzzed!</h2>
                 <p className="font-black text-lg">{buzzWinner.name}</p>
                 <p className="text-zinc-400 text-sm mt-1">
                   {buzzWinner.delta_ms < 1000
@@ -460,8 +460,10 @@ export default function HostPanel() {
                   <div
                     key={q.id}
                     className={`rounded-xl p-4 transition-all duration-300 ${
-                      q.status === "ACTIVE" || q.status === "BUZZED"
+                      q.status === "ACTIVE"
                         ? "bg-blue-900/30 border border-blue-600/50"
+                        : q.status === "BUZZED"
+                        ? "bg-orange-900/30 border border-orange-600/50"
                         : q.status === "REVEALED"
                         ? "bg-zinc-800/50 border border-zinc-700/30 opacity-60"
                         : "bg-zinc-800 border border-zinc-700/50"
@@ -474,7 +476,7 @@ export default function HostPanel() {
                           <span className="text-blue-400 text-xs">{GENRE_LABEL[q.genre]}</span>
                           <span className={`text-xs px-2 py-0.5 rounded-full ${
                             q.status === "ACTIVE" ? "bg-green-900 text-green-400" :
-                            q.status === "BUZZED" ? "bg-red-900 text-red-400" :
+                            q.status === "BUZZED" ? "bg-orange-900 text-orange-400" :
                             q.status === "REVEALED" ? "bg-zinc-700 text-zinc-500" :
                             "bg-zinc-700 text-zinc-400"
                           }`}>
