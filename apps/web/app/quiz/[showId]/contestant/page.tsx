@@ -48,6 +48,7 @@ export default function ContestantPage() {
   // Timer
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastQKeyRef = useRef<string | null>(null);
 
   function startTimer(secondsLeft = TIMER_SECONDS) {
     if (countdownRef.current) clearInterval(countdownRef.current);
@@ -114,6 +115,13 @@ export default function ContestantPage() {
     socket.on("cover_reveal", () => setCoverVisible(false));
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
+      // Deduplicate: the server sends question_active both as a room broadcast
+      // AND directly via join_show (for reconnects). Skip the duplicate so the
+      // timer doesn't reset and fall behind the stream widget.
+      const key = `${q.id}_${q.activated_at}`;
+      if (key === lastQKeyRef.current) return;
+      lastQKeyRef.current = key;
+
       setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
       setHasBuzzed(false); setColorMode("none");
       startTimer();
