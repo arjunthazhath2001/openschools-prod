@@ -94,6 +94,15 @@ export function attachQuizWs(io: Server) {
       socket.to(`show:${showId}`).emit("cover_reveal");
     });
 
+    // ── Ping test — confirms WebSocket works end-to-end ───────────────────
+    socket.on("ping_test", ({ showId }: { showId: number }) => {
+      console.log(`[ping_test] received from socket=${socket.id} showId=${showId}`);
+      if (showId) {
+        io.to(`show:${showId}`).emit("pong_test", { from: (socket as any).contestantId ?? "unknown" });
+        console.log(`[ping_test] pong_test broadcast to show:${showId}`);
+      }
+    });
+
     // ── Buzz! ──────────────────────────────────────────────────────────────
     socket.on("buzz", async ({ questionId }: { questionId: number }) => {
       const contestantId: number | undefined = (socket as any).contestantId;

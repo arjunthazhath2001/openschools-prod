@@ -93,6 +93,7 @@ export default function StreamWidget() {
   const [showEnded, setShowEnded] = useState(false);
   const [imageExpanded, setImageExpanded] = useState(false);
   const [coverVisible, setCoverVisible] = useState(true);
+  const [pingFlash, setPingFlash] = useState(false);
   // "none" = default blue, "correct" = green, "wrong" = red, "buzzed" = orange
   const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong" | "buzzed">("none");
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -272,7 +273,14 @@ export default function StreamWidget() {
       startTimer();
     });
 
+    socket.on("pong_test", ({ from }: { from: string | number }) => {
+      console.log("[ws] pong_test received from contestant:", from);
+      setPingFlash(true);
+      setTimeout(() => setPingFlash(false), 3000);
+    });
+
     socket.on("buzz_winner", (data: BuzzWinner) => {
+      console.log("[ws] buzz_winner received:", data);
       stopTimer();
       stopQuestionSong();
       playSound("buzz");
@@ -546,6 +554,18 @@ export default function StreamWidget() {
                 transition: "transform 0.3s cubic-bezier(0.34,1.56,0.64,1)",
               }}
             />
+          </div>
+        )}
+
+        {/* Ping test flash — disappears after 3s */}
+        {pingFlash && (
+          <div style={{
+            position: "absolute", inset: 0, zIndex: 50,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            background: "rgba(249,115,22,0.85)",
+            pointerEvents: "none",
+          }}>
+            <span style={{ color: "white", fontSize: 48, fontWeight: 900 }}>PRESSED!</span>
           </div>
         )}
 

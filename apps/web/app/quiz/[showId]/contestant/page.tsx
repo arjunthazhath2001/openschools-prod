@@ -75,30 +75,41 @@ export default function ContestantPage() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      setSocketReady(false); // reset on every (re)connect until server confirms
+      console.log("[ws] connected. socketId=", socket.id);
+      setSocketReady(false);
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
-      // REST fallback: if socket replay is missed for any reason, REST catches us up
+      console.log("[ws] join_show emitted");
       syncFromRest();
     });
 
-    // Server emits "joined" AFTER setting contestantId on the socket.
-    // Only enable the buzzer once this is received — prevents the race condition where
-    // syncFromRest returns fast (304) and the user buzzes before join_show is processed.
+    socket.on("disconnect", (reason) => {
+      console.log("[ws] disconnected. reason=", reason);
+      setSocketReady(false);
+    });
+
     socket.on("joined", ({ ok }: { ok: boolean }) => {
+      console.log("[ws] joined event received. ok=", ok);
       if (ok) setSocketReady(true);
     });
 
+    socket.on("pong_test", () => {
+      console.log("[ws] pong_test received — WebSocket is working!");
+    });
+
     socket.on("question_active", ({ question }: { question: { id: number; status: string } }) => {
+      console.log("[ws] question_active received. id=", question.id, "status=", question.status);
       setActiveQuestionId(question.id);
       setBuzzWinner(null);
       setHasBuzzed(false);
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
+      console.log("[ws] buzz_winner received:", data);
       setBuzzWinner(data);
     });
 
     socket.on("buzz_ack", ({ is_winner }: { is_winner: boolean }) => {
+      console.log("[ws] buzz_ack received. is_winner=", is_winner);
       if (!is_winner) setHasBuzzed(true);
     });
 
@@ -122,8 +133,11 @@ export default function ContestantPage() {
 
   function buzz() {
     if (!activeQuestionId || hasBuzzed || buzzWinner || !socketRef.current) return;
+    console.log("[buzz] button pressed. socketReady=", socketReady, "socketConnected=", socketRef.current.connected, "questionId=", activeQuestionId);
     setHasBuzzed(true);
+    socketRef.current.emit("ping_test", { showId: Number(showId) });
     socketRef.current.emit("buzz", { questionId: activeQuestionId });
+    console.log("[buzz] events emitted");
   }
 
   // ── LOGIN SCREEN ────────────────────────────────────────────────────────
