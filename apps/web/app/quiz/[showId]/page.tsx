@@ -19,7 +19,7 @@ type QuizQuestion = {
   correct_index: number;
   image_url?: string | null;
 };
-type BuzzWinner = { buzzId: number; contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
 
@@ -220,7 +220,7 @@ export default function StreamWidget() {
         if (show.status === "FINISHED") { setShowEnded(true); return; }
         const active = qs.find((q) => q.status === "ACTIVE" || q.status === "BUZZED");
         const revealed = !active && [...qs].reverse().find((q) => q.status === "REVEALED");
-        if (active) { setDisplayId(active.id); startTimer(); }
+        if (active) { setDisplayId(active.id); /* do NOT start timer — cover may still be visible; spacebar or question_active event starts it */ }
         else if (revealed) {
           // Only restore revealed visuals if cover is already gone (mid-show refresh).
           // If cover is still visible, show neutral so the first press isn't pre-greened.
