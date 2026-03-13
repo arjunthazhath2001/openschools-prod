@@ -171,6 +171,40 @@ export const quizController = {
     res.json(question);
   },
 
+  async markResultByQuestion(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const { is_correct } = req.body ?? {};
+    if (typeof is_correct !== "boolean") {
+      res.status(400).json({ error: "is_correct (boolean) is required" }); return;
+    }
+
+    const { buzz, contestants, secondChanceContestant } =
+      await quizService.markResultByQuestion(questionId, is_correct);
+
+    getIo().to(`show:${showId}`).emit("answer_result", {
+      result: is_correct ? "correct" : "wrong",
+      contestantId: buzz.contestant_id,
+      side: (buzz.contestant as { side: string }).side,
+    });
+
+    getIo().to(`show:${showId}`).emit("scores_update", { contestants });
+
+    if (!is_correct && secondChanceContestant) {
+      getIo().to(`show:${showId}`).emit("second_chance_active", {
+        questionId: buzz.question_id,
+        contestantId: secondChanceContestant.id,
+        name: secondChanceContestant.name,
+        side: secondChanceContestant.side,
+      });
+    }
+
+    res.json({ buzz, contestants });
+  },
+
   async markResult(req: Request, res: Response) {
     const showId = Number(req.params["showId"]);
     const buzzId = Number(req.params["buzzId"]);

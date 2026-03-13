@@ -295,6 +295,38 @@ Output format:
     });
   },
 
+  // Called by the host immediately when they click an option — no buzzId needed.
+  // Looks up the winning buzz by questionId. DB write completes well within
+  // human reaction time (~200ms) so this will always find the record.
+  async markResultByQuestion(questionId: number, isCorrect: boolean) {
+    const winningBuzz = await prisma.quizBuzz.findFirst({
+      where: { question_id: questionId, is_winner: true },
+      include: { contestant: true },
+    });
+    if (!winningBuzz) throw new Error(`No winning buzz found for question ${questionId}`);
+
+    await prisma.quizBuzz.update({ where: { id: winningBuzz.id }, data: { is_correct: isCorrect } });
+
+    let secondChanceContestant = null;
+    if (isCorrect) {
+      await prisma.quizContestant.update({
+        where: { id: winningBuzz.contestant_id },
+        data: { score: { increment: 1 } },
+      });
+    } else {
+      secondChanceContestant = await prisma.quizContestant.findFirst({
+        where: { show_id: winningBuzz.contestant.show_id, id: { not: winningBuzz.contestant_id } },
+        select: { id: true, name: true, side: true },
+      });
+    }
+    const contestants = await prisma.quizContestant.findMany({
+      where: { show_id: winningBuzz.contestant.show_id },
+      select: { id: true, name: true, side: true, score: true },
+      orderBy: { side: "asc" },
+    });
+    return { buzz: winningBuzz, contestants, secondChanceContestant };
+  },
+
   async markResult(buzzId: number, isCorrect: boolean) {
     const buzz = await prisma.quizBuzz.update({
       where: { id: buzzId },
@@ -308,7 +340,6 @@ Output format:
         data: { score: { increment: 1 } },
       });
     } else {
-      // First wrong answer — find the other contestant for second chance
       secondChanceContestant = await prisma.quizContestant.findFirst({
         where: { show_id: buzz.contestant.show_id, id: { not: buzz.contestant_id } },
         select: { id: true, name: true, side: true },

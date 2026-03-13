@@ -234,6 +234,15 @@ export default function HostPanel() {
     await fetchShow();
   }
 
+  async function handleMarkQuestion(questionId: number, isCorrect: boolean) {
+    setBuzzWinner(null);
+    setBuzzConfirmedId(null);
+    setBuzzQuestionId(null);
+    setSecondChance(null);
+    await post(`/shows/${showId}/questions/${questionId}/mark`, { is_correct: isCorrect });
+    await fetchShow();
+  }
+
   async function handleMarkResult(buzzId: number, isCorrect: boolean) {
     // Clear immediately so the buzz panel disappears before fetchShow completes
     setBuzzWinner(null);
@@ -608,17 +617,17 @@ export default function HostPanel() {
                     </div>
 
                     {/* Options */}
-                    {q.id === buzzQuestionId && buzzConfirmedId !== null && (
+                    {q.id === buzzQuestionId && (
                       <p className="text-orange-400 text-xs mb-1.5 font-semibold">↓ Click the option the contestant answered</p>
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       {q.options.map((opt: string, i: number) => {
-                        const isClickable = q.id === buzzQuestionId && buzzConfirmedId !== null;
+                        const isClickable = q.id === buzzQuestionId;
                         const isCorrect = i === q.correct_index;
                         return (
                           <div
                             key={i}
-                            onClick={isClickable ? () => handleMarkResult(buzzConfirmedId!, i === q.correct_index) : undefined}
+                            onClick={isClickable ? () => handleMarkQuestion(q.id, i === q.correct_index) : undefined}
                             className={`flex items-center gap-2 p-2 rounded-lg text-xs transition-all ${
                               isClickable
                                 ? "cursor-pointer hover:ring-2 hover:ring-white/30 hover:brightness-125 active:scale-95"
