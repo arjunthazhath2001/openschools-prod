@@ -42,7 +42,7 @@ export default function ContestantPage() {
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
-  const [colorMode, setColorMode] = useState<"none" | "correct" | "buzzed">("none");
+  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong" | "buzzed">("none");
   const [coverVisible, setCoverVisible] = useState(true);
 
   // Timer
@@ -50,8 +50,13 @@ export default function ContestantPage() {
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastQKeyRef = useRef<string | null>(null);
   const questionRef = useRef<QuizQuestion | null>(null);
+  const buzzWinnerRef = useRef<BuzzWinner | null>(null);
+  const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const coverVisibleRef = useRef(true);
   // Track whether cover was already revealed before this render (skip animation on reconnect)
   const coverSkipTransition = useRef(false);
+  // Queue: if question_active arrives before cover_reveal, hold it here
+  const pendingQuestionRef = useRef<QuizQuestion | null>(null);
 
   function startTimer(secondsLeft = TIMER_SECONDS) {
     if (countdownRef.current) clearInterval(countdownRef.current);
@@ -71,9 +76,21 @@ export default function ContestantPage() {
 
   // Apply a question from any source (socket event or sync poll)
   function applyQuestion(q: QuizQuestion) {
+    const prevQ = questionRef.current;
+    const isNewQuestion = prevQ?.id !== q.id;
+
     questionRef.current = q;
+    buzzWinnerRef.current = null;
     setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
-    setHasBuzzed(false); setColorMode("none");
+    setHasBuzzed(false);
+
+    if (isNewQuestion) {
+      // Fresh question — clear any lingering wrong-flash and reset color
+      if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+      setColorMode("none");
+    }
+    // Same question reset (wrong answer second chance): leave colorMode alone —
+    // answer_result already fired the RED flash with its own 2-second timeout.
 
     // Calculate remaining time from activated_at so reconnects stay in sync
     let remaining = TIMER_SECONDS;
@@ -87,10 +104,6 @@ export default function ContestantPage() {
     } else {
       setTimeLeft(0);
     }
-
-    // Ensure cover is hidden (for reconnects where cover_reveal already happened)
-    setCoverVisible(false);
-    coverSkipTransition.current = true;
   }
 
   // Restore session from localStorage
@@ -126,11 +139,7 @@ export default function ContestantPage() {
     socket.on("connect", () => {
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
 
-      // Fetch contestants + show status (the server's join_show handler
-      // already pushes question_active directly to this socket, so we
-      // must NOT touch question/timer here — that caused race conditions
-      // where the fetch's clock-skew calculation or stopTimer() for BUZZED
-      // questions would override the socket handler's startTimer()).
+      // Fetch contestants + show status only — question/timer comes via socket events
       fetch(`${API}/quiz/shows/${showId}`)
         .then((r) => r.json())
         .then((show) => {
@@ -139,7 +148,21 @@ export default function ContestantPage() {
         });
     });
 
-    socket.on("cover_reveal", () => setCoverVisible(false));
+    // Skip cover animation during initial sync (reconnect after show started)
+    let initialSync = true;
+    setTimeout(() => { initialSync = false; }, 2000);
+
+    socket.on("cover_reveal", () => {
+      if (initialSync) coverSkipTransition.current = true;
+      coverVisibleRef.current = false;
+      setCoverVisible(false);
+      // If a question_active arrived while cover was still up, apply it now
+      const pending = pendingQuestionRef.current;
+      if (pending) {
+        pendingQuestionRef.current = null;
+        applyQuestion(pending);
+      }
+    });
 
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       // Deduplicate: the server sends question_active both as a room broadcast
@@ -148,6 +171,13 @@ export default function ContestantPage() {
       const key = `${q.id}_${q.activated_at}`;
       if (key === lastQKeyRef.current) return;
       lastQKeyRef.current = key;
+
+      // If cover is still up, queue the question — don't show it yet.
+      // It will be applied when cover_reveal arrives.
+      if (coverVisibleRef.current) {
+        pendingQuestionRef.current = q;
+        return;
+      }
 
       applyQuestion(q);
     });
@@ -161,7 +191,19 @@ export default function ContestantPage() {
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
+      buzzWinnerRef.current = data;
       setBuzzWinner(data); stopTimer(); setColorMode("buzzed");
+    });
+
+    socket.on("answer_result", ({ result }: { result: "correct" | "wrong" }) => {
+      if (result === "correct") {
+        setColorMode("correct");
+        stopTimer();
+      } else {
+        setColorMode("wrong");
+        if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
+        wrongTimerRef.current = setTimeout(() => setColorMode("none"), 2000);
+      }
     });
 
     socket.on("buzz_ack", ({ is_winner }: { is_winner: boolean }) => {
@@ -192,6 +234,9 @@ export default function ContestantPage() {
           (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
         );
         if (!activeQ) return;
+
+        // Don't sync questions while cover is still up
+        if (coverVisibleRef.current) return;
 
         // Only apply if this is a different question than what we're showing
         const key = `${activeQ.id}_${activeQ.activated_at}`;
@@ -245,11 +290,15 @@ export default function ContestantPage() {
   const right = contestants.find((c) => c.side === "RIGHT");
   const canBuzz = !!question && !hasBuzzed && !buzzWinner && question.status !== "REVEALED";
   const isCorrect = colorMode === "correct";
+  const isWrong   = colorMode === "wrong";
   const isBuzzed  = colorMode === "buzzed";
-  const accent      = isCorrect ? "#22c55e" : isBuzzed ? "#f97316" : "#3b82f6";
-  const accentLight = isCorrect ? "#86efac" : isBuzzed ? "#fdba74" : "#93c5fd";
+  const accent      = isCorrect ? "#22c55e" : isWrong ? "#ef4444" : isBuzzed ? "#f97316" : "#3b82f6";
+  const accentLight = isCorrect ? "#86efac" : isWrong ? "#fca5a5" : isBuzzed ? "#fdba74" : "#93c5fd";
   const accentBg = (a: number) =>
-    isCorrect ? `rgba(34,197,94,${a})` : isBuzzed ? `rgba(249,115,22,${a})` : `rgba(59,130,246,${a})`;
+    isCorrect ? `rgba(34,197,94,${a})` :
+    isWrong   ? `rgba(239,68,68,${a})` :
+    isBuzzed  ? `rgba(249,115,22,${a})` :
+    `rgba(59,130,246,${a})`;
 
   // Timer rendering
   const radius = 22;
@@ -274,6 +323,11 @@ export default function ContestantPage() {
         }
         .quiz-bg[data-mode="correct"] {
           background: linear-gradient(135deg, #021a0a, #052e0d, #0a5c1e, #064e1b, #021a0a);
+          background-size: 400% 400%;
+          animation: gradientFlow 14s ease infinite;
+        }
+        .quiz-bg[data-mode="wrong"] {
+          background: linear-gradient(135deg, #1a0202, #2e0505, #7f1d1d, #4e0606, #1a0202);
           background-size: 400% 400%;
           animation: gradientFlow 14s ease infinite;
         }

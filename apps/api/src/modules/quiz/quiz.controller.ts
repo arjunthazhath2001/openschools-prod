@@ -179,6 +179,13 @@ export const quizController = {
     }
     const { buzz, contestants, resetQuestion } = await quizService.markResult(buzzId, is_correct);
 
+    // Broadcast result so all panels flash green or red
+    getIo().to(`show:${showId}`).emit("answer_result", {
+      result: is_correct ? "correct" : "wrong",
+      contestantId: buzz.contestant_id,
+      side: (buzz.contestant as { side: string }).side,
+    });
+
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
 
     if (resetQuestion) {

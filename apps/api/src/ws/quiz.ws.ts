@@ -21,30 +21,35 @@ export function attachQuizWs(io: Server) {
           (socket as any).showId = showId;
           (socket as any).side = contestant.side;
           socket.emit("joined", { ok: true, name: contestant.name, side: contestant.side });
-          // If host already revealed the cover before this contestant joined, tell them immediately
-          if (revealedShows.has(showId)) {
-            socket.emit("cover_reveal");
-          }
-          // Push current active/buzzed question directly to this socket so they're always in sync
-          // (handles reconnects that may have missed a question_active broadcast)
+
+          // Check DB for show state — covers reconnects even after server restart
           const show = await quizService.getShow(showId);
-          const activeQ = show?.questions?.find(
-            (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
-          );
-          if (activeQ) {
-            socket.emit("question_active", {
-              question: {
-                id: activeQ.id,
-                question_text: activeQ.question_text,
-                options: activeQ.options as string[],
-                genre: activeQ.genre,
-                order_index: activeQ.order_index,
-                status: activeQ.status,
-                correct_index: activeQ.correct_index,
-                image_url: activeQ.image_url,
-                activated_at: activeQ.activated_at,
-              },
-            });
+
+          // If the show is no longer LOBBY (host already pressed spacebar), reveal cover
+          const coverRevealed = revealedShows.has(showId) || show?.status !== "LOBBY";
+          if (coverRevealed) {
+            revealedShows.add(showId); // keep in-memory set in sync
+            socket.emit("cover_reveal");
+
+            // Push current active/buzzed question so contestant is in sync
+            const activeQ = show?.questions?.find(
+              (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
+            );
+            if (activeQ) {
+              socket.emit("question_active", {
+                question: {
+                  id: activeQ.id,
+                  question_text: activeQ.question_text,
+                  options: activeQ.options as string[],
+                  genre: activeQ.genre,
+                  order_index: activeQ.order_index,
+                  status: activeQ.status,
+                  correct_index: activeQ.correct_index,
+                  image_url: activeQ.image_url,
+                  activated_at: activeQ.activated_at,
+                },
+              });
+            }
           }
         } else {
           socket.emit("joined", { ok: false, error: "Invalid session" });
@@ -55,9 +60,10 @@ export function attachQuizWs(io: Server) {
       }
     });
 
-    // ── Cover reveal (host broadcasts to all contestants) ──────────────────
+    // ── Cover reveal (host only — contestants cannot trigger this) ─────────
     socket.on("cover_reveal", ({ showId }: { showId: number }) => {
       if (!showId) return;
+      if ((socket as any).contestantId) return; // reject if sender is a contestant
       revealedShows.add(showId);
       socket.to(`show:${showId}`).emit("cover_reveal");
     });
