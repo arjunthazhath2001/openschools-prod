@@ -65,6 +65,9 @@ export default function HostPanel() {
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const coverRevealedRef = useRef(false);
+  const showRef = useRef<Show | null>(null);
+  useEffect(() => { showRef.current = show; }, [show]);
 
   // Generate form state
   const [genGenre, setGenGenre] = useState("CURRENT_AFFAIRS");
@@ -108,6 +111,29 @@ export default function HostPanel() {
     socket.on("scores_update", () => fetchShow());
 
     return () => { socket.disconnect(); };
+  }, [showId, fetchShow]);
+
+  // Spacebar → cover reveal + activate first pending question (mirrors stream widget)
+  useEffect(() => {
+    function handleSpace(e: KeyboardEvent) {
+      if (e.code !== "Space") return;
+      if (coverRevealedRef.current) return;
+      // Ignore spacebar if user is typing in an input/textarea/select
+      const tag = (e.target as HTMLElement).tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      e.preventDefault();
+      coverRevealedRef.current = true;
+      socketRef.current?.emit("cover_reveal", { showId: Number(showId) });
+      // Activate the first PENDING question
+      const currentShow = showRef.current;
+      const firstPending = currentShow?.questions.find((q) => q.status === "PENDING");
+      if (firstPending) {
+        fetch(`${API}/quiz/shows/${showId}/questions/${firstPending.id}/activate`, { method: "POST" })
+          .then(() => fetchShow());
+      }
+    }
+    window.addEventListener("keydown", handleSpace);
+    return () => window.removeEventListener("keydown", handleSpace);
   }, [showId, fetchShow]);
 
   async function post(path: string, body?: object) {

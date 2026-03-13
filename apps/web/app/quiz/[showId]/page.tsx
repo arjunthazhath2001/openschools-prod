@@ -237,6 +237,12 @@ export default function StreamWidget() {
     socketRef.current = socket;
     socket.on("connect", () => socket.emit("join_show", { showId: Number(showId) }));
 
+    // Host panel spacebar emits cover_reveal — stream widget must respond too
+    socket.on("cover_reveal", () => {
+      audioUnlockedRef.current = true;
+      setCoverVisible(false);
+    });
+
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       const prevQ = questionsRef.current.find((p) => p.id === q.id);
       const isWrongReset = prevQ?.status === "BUZZED" && buzzWinnerRef.current !== null;
