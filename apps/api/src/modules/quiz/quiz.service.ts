@@ -316,11 +316,19 @@ Output format:
 
     await prisma.quizBuzz.update({ where: { id: winningBuzz.id }, data: { is_correct: isCorrect } });
 
+    // Last question in the show is worth 10 points; all others are worth 1
+    const lastQ = await prisma.quizQuestion.findFirst({
+      where: { show_id: winningBuzz.contestant.show_id },
+      orderBy: { order_index: "desc" },
+      select: { id: true },
+    });
+    const points = lastQ?.id === questionId ? 10 : 1;
+
     let secondChanceContestant = null;
     if (isCorrect) {
       await prisma.quizContestant.update({
         where: { id: winningBuzz.contestant_id },
-        data: { score: { increment: 1 } },
+        data: { score: { increment: points } },
       });
     } else {
       secondChanceContestant = await prisma.quizContestant.findFirst({
@@ -364,9 +372,17 @@ Output format:
 
   async markSecondChanceResult(questionId: number, contestantId: number, isCorrect: boolean) {
     if (isCorrect) {
+      // Last question is worth 10 points; need show_id from question
+      const q = await prisma.quizQuestion.findUnique({ where: { id: questionId }, select: { show_id: true, order_index: true } });
+      const lastQ = q ? await prisma.quizQuestion.findFirst({
+        where: { show_id: q.show_id },
+        orderBy: { order_index: "desc" },
+        select: { id: true },
+      }) : null;
+      const points = lastQ?.id === questionId ? 10 : 1;
       await prisma.quizContestant.update({
         where: { id: contestantId },
-        data: { score: { increment: 1 } },
+        data: { score: { increment: points } },
       });
     }
     // Always reveal the question after second chance (correct or wrong)
