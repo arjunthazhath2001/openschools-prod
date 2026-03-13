@@ -112,24 +112,29 @@ export default function HostPanel() {
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
+      console.log("[host] buzz_winner received", data);
       setBuzzWinner(data);
-      setBuzzConfirmedId(null); // wait for buzz_confirmed before enabling ✓/✗
-      setBuzzQuestionId(data.questionId); // track which question was buzzed immediately (no DB lag)
+      setBuzzConfirmedId(null);
+      setBuzzQuestionId(data.questionId);
+      console.log("[host] buzzQuestionId set to", data.questionId);
       setSecondChance(null);
       fetchShow();
     });
 
     socket.on("buzz_confirmed", ({ buzzId }: { buzzId: number }) => {
+      console.log("[host] buzz_confirmed received buzzId=", buzzId);
       setBuzzConfirmedId(buzzId);
     });
 
     socket.on("buzz_cancelled", () => {
+      console.log("[host] buzz_cancelled received");
       setBuzzWinner(null);
       setBuzzConfirmedId(null);
       setBuzzQuestionId(null);
     });
 
     socket.on("second_chance_active", (data: SecondChance) => {
+      console.log("[host] second_chance_active received", data);
       setBuzzWinner(null);
       setBuzzConfirmedId(null);
       setSecondChance(data);
@@ -235,11 +240,13 @@ export default function HostPanel() {
   }
 
   async function handleMarkQuestion(questionId: number, isCorrect: boolean) {
+    console.log("[host] handleMarkQuestion called questionId=", questionId, "isCorrect=", isCorrect);
     setBuzzWinner(null);
     setBuzzConfirmedId(null);
     setBuzzQuestionId(null);
     setSecondChance(null);
-    await post(`/shows/${showId}/questions/${questionId}/mark`, { is_correct: isCorrect });
+    const result = await post(`/shows/${showId}/questions/${questionId}/mark`, { is_correct: isCorrect });
+    console.log("[host] handleMarkQuestion API result=", result);
     await fetchShow();
   }
 
