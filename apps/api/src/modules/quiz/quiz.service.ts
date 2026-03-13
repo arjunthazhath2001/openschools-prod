@@ -268,8 +268,10 @@ Output format:
       if (question.status !== "ACTIVE" || !question.activated_at) return null;
 
       const deltaMs = Date.now() - question.activated_at.getTime();
+      // Only count a previous winner if it buzzed AFTER the current activation.
+      // Prevents stale buzz records from old sessions blocking a fresh buzz.
       const existing = await tx.quizBuzz.findFirst({
-        where: { question_id: questionId, is_winner: true },
+        where: { question_id: questionId, is_winner: true, server_ts: { gte: question.activated_at } },
       });
       const isWinner = !existing;
 
