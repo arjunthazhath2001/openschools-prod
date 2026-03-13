@@ -98,34 +98,16 @@ export default function ContestantPage() {
     socket.on("connect", () => {
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
 
-      // Fix "waiting" bug: fetch current show state immediately on connect
+      // Fetch contestants + show status (the server's join_show handler
+      // already pushes question_active directly to this socket, so we
+      // must NOT touch question/timer here — that caused race conditions
+      // where the fetch's clock-skew calculation or stopTimer() for BUZZED
+      // questions would override the socket handler's startTimer()).
       fetch(`${API}/quiz/shows/${showId}`)
         .then((r) => r.json())
         .then((show) => {
           setContestants(show.contestants ?? []);
-          if (show.status === "FINISHED") { setShowEnded(true); return; }
-          const qs: QuizQuestion[] = show.questions ?? [];
-          const active = qs.find(
-            (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
-          );
-          if (active) {
-            setQuestion(active);
-            setRevealedIndex(null);
-            setHasBuzzed(false);
-            // Calculate remaining time from activated_at
-            if (active.activated_at) {
-              const elapsed = Math.floor((Date.now() - new Date(active.activated_at).getTime()) / 1000);
-              const remaining = Math.max(0, TIMER_SECONDS - elapsed);
-              if (remaining > 0) startTimer(remaining);
-            } else {
-              startTimer();
-            }
-            if (active.status === "BUZZED") {
-              // Reconstruct buzz winner from contestants if possible
-              setBuzzWinner(null);
-              stopTimer();
-            }
-          }
+          if (show.status === "FINISHED") { setShowEnded(true); }
         });
     });
 
@@ -134,10 +116,6 @@ export default function ContestantPage() {
     socket.on("question_active", ({ question: q }: { question: QuizQuestion }) => {
       setQuestion(q); setBuzzWinner(null); setRevealedIndex(null);
       setHasBuzzed(false); setColorMode("none");
-      // Always start from TIMER_SECONDS on a fresh question_active broadcast.
-      // The useEffect below handles reconnect/late-join via activated_at.
-      // Avoids client clock-skew causing the timer to start at a wrong value
-      // (e.g. contestant device ahead of server → elapsed inflated → timer = 1).
       startTimer();
     });
 
