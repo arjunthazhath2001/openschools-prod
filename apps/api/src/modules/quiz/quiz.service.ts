@@ -299,10 +299,19 @@ Output format:
   // Looks up the winning buzz by questionId. DB write completes well within
   // human reaction time (~200ms) so this will always find the record.
   async markResultByQuestion(questionId: number, isCorrect: boolean) {
-    const winningBuzz = await prisma.quizBuzz.findFirst({
+    // Buzz is written to DB asynchronously after the in-memory winner broadcast.
+    // If the host clicks before the write finishes, retry up to 3 times (300ms apart).
+    let winningBuzz = await prisma.quizBuzz.findFirst({
       where: { question_id: questionId, is_winner: true },
       include: { contestant: true },
     });
+    for (let attempt = 0; !winningBuzz && attempt < 3; attempt++) {
+      await new Promise((r) => setTimeout(r, 300));
+      winningBuzz = await prisma.quizBuzz.findFirst({
+        where: { question_id: questionId, is_winner: true },
+        include: { contestant: true },
+      });
+    }
     if (!winningBuzz) throw new Error(`No winning buzz found for question ${questionId}`);
 
     await prisma.quizBuzz.update({ where: { id: winningBuzz.id }, data: { is_correct: isCorrect } });

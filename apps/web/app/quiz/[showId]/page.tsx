@@ -208,6 +208,7 @@ export default function StreamWidget() {
   const selectedIndexRef = useRef<number | null>(null);
   const buzzWinnerRef = useRef<BuzzWinner | null>(null);
   const secondChanceRef = useRef<SecondChance | null>(null);
+  const markInFlightRef = useRef(false); // prevent double-click while fetch is in-flight
   useEffect(() => { displayIdRef.current = displayId; }, [displayId]);
   useEffect(() => { questionsRef.current = questions; }, [questions]);
   useEffect(() => { selectedIndexRef.current = selectedIndex; }, [selectedIndex]);
@@ -434,11 +435,13 @@ export default function StreamWidget() {
   function handleOptionClick(i: number) {
     if (!question) return;
     if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
+    if (markInFlightRef.current) return; // ignore double-clicks while fetch is pending
 
     const winner = buzzWinnerRef.current;
     const sc = secondChanceRef.current;
     if (!winner && !sc) return; // no buzz yet — clicking does nothing
 
+    markInFlightRef.current = true;
     const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
     if (isCorrect) {
@@ -449,20 +452,24 @@ export default function StreamWidget() {
       playWrongAnswer();
     }
 
+    const done = () => { markInFlightRef.current = false; };
+
     if (winner) {
       console.log(`[handleOptionClick] first attempt — questionId=${winner.questionId} isCorrect=${isCorrect}`);
       fetch(`${API}/quiz/shows/${showId}/questions/${winner.questionId}/mark`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_correct: isCorrect }),
-      }).catch((err) => console.error("[handleOptionClick] /mark failed:", err));
+      }).then(done).catch((err) => { console.error("[handleOptionClick] /mark failed:", err); done(); });
     } else if (sc) {
       console.log(`[handleOptionClick] second chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
       fetch(`${API}/quiz/shows/${showId}/questions/${sc.questionId}/second-chance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contestant_id: sc.contestantId, is_correct: isCorrect }),
-      }).catch((err) => console.error("[handleOptionClick] /second-chance failed:", err));
+      }).then(done).catch((err) => { console.error("[handleOptionClick] /second-chance failed:", err); done(); });
+    } else {
+      done();
     }
   }
 
