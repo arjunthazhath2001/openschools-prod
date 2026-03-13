@@ -12,45 +12,13 @@ const buzzLocks = new Map<number, number>();
 // Server-side activation timestamps — used to compute delta_ms without a DB read.
 const questionActivatedAt = new Map<number, number>();
 
-// Contestants blocked from buzzing (already used their attempt on this question activation).
-const buzzerBlocked = new Map<number, Set<number>>(); // questionId → Set<contestantId>
-
-// Questions currently in "second chance" state (first contestant answered wrong).
-const secondChanceQuestions = new Set<number>();
-
 /**
  * Called by the controller whenever a question becomes ACTIVE via fresh activation.
- * Clears all per-question state (buzz lock, blocked contestants, second-chance flag).
+ * Clears per-question buzz state.
  */
 export function setQuestionActive(questionId: number, activatedAt: number) {
   buzzLocks.delete(questionId);
   questionActivatedAt.set(questionId, activatedAt);
-  buzzerBlocked.delete(questionId);
-  secondChanceQuestions.delete(questionId);
-}
-
-/**
- * Called after the first contestant answers wrong.
- * Resets the buzz lock so the second contestant can buzz,
- * updates the activation timestamp, and blocks the first contestant.
- */
-export function resetForSecondChance(questionId: number, activatedAt: number, blockedContestantId: number) {
-  buzzLocks.delete(questionId);
-  questionActivatedAt.set(questionId, activatedAt);
-  if (!buzzerBlocked.has(questionId)) buzzerBlocked.set(questionId, new Set());
-  buzzerBlocked.get(questionId)!.add(blockedContestantId);
-  secondChanceQuestions.add(questionId);
-}
-
-/** Returns true if this question is awaiting the second contestant's buzz. */
-export function isSecondChance(questionId: number): boolean {
-  return secondChanceQuestions.has(questionId);
-}
-
-/** Called after correct answer or auto-reveal (both wrong). Clears second-chance state. */
-export function clearSecondChanceState(questionId: number) {
-  secondChanceQuestions.delete(questionId);
-  buzzerBlocked.delete(questionId);
 }
 
 export function attachQuizWs(io: Server) {
@@ -166,15 +134,6 @@ export function attachQuizWs(io: Server) {
 
       if (!contestantId || !showId || !questionId) {
         console.log(`[buzz] DROPPED — missing identity. join_show not yet processed?`);
-        return;
-      }
-
-      // ── Check if contestant already used their attempt this activation ───
-      const blocked = buzzerBlocked.get(questionId);
-      if (blocked?.has(contestantId)) {
-        console.log(`[buzz] BLOCKED — contestant ${contestantId} already had their chance for question ${questionId}`);
-        // Treat as a non-winning buzz so their UI locks (shows BUZZED!)
-        socket.emit("buzz_ack", { is_winner: false, delta_ms: 0 });
         return;
       }
 

@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { quizService } from "./quiz.service.js";
 import { getIo } from "../../ws/socket.js";
-import { setQuestionActive, resetForSecondChance, isSecondChance, clearSecondChanceState } from "../../ws/quiz.ws.js";
+import { setQuestionActive } from "../../ws/quiz.ws.js";
 
 export const quizController = {
   // ── Shows ─────────────────────────────────────────────────────────────────
@@ -181,13 +181,9 @@ export const quizController = {
     if (typeof is_correct !== "boolean") {
       res.status(400).json({ error: "is_correct (boolean) is required" }); return;
     }
-    // Need questionId + second-chance state BEFORE calling the service
-    const buzzInfo = await quizService.getBuzz(buzzId);
-    const questionId = buzzInfo.question_id;
-    const isSecond = isSecondChance(questionId);
 
-    const { buzz, contestants, resetQuestion, autoRevealQuestion } =
-      await quizService.markResult(buzzId, is_correct, isSecond);
+    const { buzz, contestants, secondChanceContestant } =
+      await quizService.markResult(buzzId, is_correct);
 
     // Broadcast result so all panels flash green or red
     getIo().to(`show:${showId}`).emit("answer_result", {
@@ -198,35 +194,47 @@ export const quizController = {
 
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
 
-    if (is_correct) {
-      // Correct answer — clear any second-chance state
-      clearSecondChanceState(questionId);
-    } else if (autoRevealQuestion) {
-      // Both contestants answered wrong — auto-reveal the correct answer
-      clearSecondChanceState(questionId);
-      getIo().to(`show:${showId}`).emit("question_revealed", {
-        questionId,
-        correct_index: autoRevealQuestion.correct_index,
-      });
-    } else if (resetQuestion) {
-      // First wrong answer — give the second contestant their chance
-      // Block the first contestant from buzzing again on this activation
-      resetForSecondChance(questionId, resetQuestion.activated_at!.getTime(), buzz.contestant_id);
-      getIo().to(`show:${showId}`).emit("question_active", {
-        question: {
-          id: resetQuestion.id,
-          question_text: resetQuestion.question_text,
-          options: resetQuestion.options,
-          genre: resetQuestion.genre,
-          order_index: resetQuestion.order_index,
-          status: resetQuestion.status,
-          correct_index: resetQuestion.correct_index,
-          image_url: resetQuestion.image_url,
-          activated_at: resetQuestion.activated_at,
-        },
+    if (!is_correct && secondChanceContestant) {
+      // First wrong answer — notify host that the other contestant gets a direct attempt
+      getIo().to(`show:${showId}`).emit("second_chance_active", {
+        questionId: buzz.question_id,
+        contestantId: secondChanceContestant.id,
+        name: secondChanceContestant.name,
+        side: secondChanceContestant.side,
       });
     }
 
     res.json({ buzz, contestants });
+  },
+
+  async markSecondChanceResult(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) {
+      res.status(400).json({ error: "Invalid id" }); return;
+    }
+    const { contestant_id, is_correct } = req.body ?? {};
+    if (typeof contestant_id !== "number" || typeof is_correct !== "boolean") {
+      res.status(400).json({ error: "contestant_id (number) and is_correct (boolean) are required" }); return;
+    }
+
+    const { question, contestants, side } =
+      await quizService.markSecondChanceResult(questionId, contestant_id, is_correct);
+
+    getIo().to(`show:${showId}`).emit("answer_result", {
+      result: is_correct ? "correct" : "wrong",
+      contestantId: contestant_id,
+      side,
+    });
+
+    getIo().to(`show:${showId}`).emit("scores_update", { contestants });
+
+    // Always reveal after second chance
+    getIo().to(`show:${showId}`).emit("question_revealed", {
+      questionId,
+      correct_index: question.correct_index,
+    });
+
+    res.json({ contestants });
   },
 };

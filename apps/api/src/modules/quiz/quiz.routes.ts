@@ -23,5 +23,6 @@ router.post("/shows/:showId/questions/:questionId/activate", quizController.acti
 router.post("/shows/:showId/questions/:questionId/reveal",   quizController.revealQuestion);
 router.post("/shows/:showId/questions/:questionId/unreveal", quizController.unrevealQuestion);
 router.post("/shows/:showId/buzzes/:buzzId/result",          quizController.markResult);
+router.post("/shows/:showId/questions/:questionId/second-chance", quizController.markSecondChanceResult);
 
 export default router;

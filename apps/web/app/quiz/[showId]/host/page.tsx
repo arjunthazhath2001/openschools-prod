@@ -19,6 +19,7 @@ type QuizQuestion = {
 };
 type Show = { id: number; title: string; status: string; host_token: string; contestants: Contestant[]; questions: QuizQuestion[] };
 type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type SecondChance = { questionId: number; contestantId: number; name: string; side: "LEFT" | "RIGHT" };
 
 const GENRES = [
   "CURRENT_AFFAIRS","SCIENCE","HISTORY","SPORTS","GEOGRAPHY",
@@ -66,6 +67,7 @@ export default function HostPanel() {
   // buzzConfirmedId is set once the server's background DB write completes.
   // The ✓/✗ buttons are only shown after this — it arrives ~20–50ms after buzz_winner.
   const [buzzConfirmedId, setBuzzConfirmedId] = useState<number | null>(null);
+  const [secondChance, setSecondChance] = useState<SecondChance | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const coverRevealedRef = useRef(false);
@@ -109,6 +111,7 @@ export default function HostPanel() {
     socket.on("buzz_winner", (data: BuzzWinner) => {
       setBuzzWinner(data);
       setBuzzConfirmedId(null); // wait for buzz_confirmed before enabling ✓/✗
+      setSecondChance(null);
       fetchShow();
     });
 
@@ -119,6 +122,12 @@ export default function HostPanel() {
     socket.on("buzz_cancelled", () => {
       setBuzzWinner(null);
       setBuzzConfirmedId(null);
+    });
+
+    socket.on("second_chance_active", (data: SecondChance) => {
+      setBuzzWinner(null);
+      setBuzzConfirmedId(null);
+      setSecondChance(data);
     });
 
     socket.on("scores_update", () => fetchShow());
@@ -224,7 +233,16 @@ export default function HostPanel() {
     // Clear immediately so the buzz panel disappears before fetchShow completes
     setBuzzWinner(null);
     setBuzzConfirmedId(null);
+    setSecondChance(null);
     await post(`/shows/${showId}/buzzes/${buzzId}/result`, { is_correct: isCorrect });
+    await fetchShow();
+  }
+
+  async function handleMarkSecondChance(questionId: number, contestantId: number, isCorrect: boolean) {
+    setSecondChance(null);
+    setBuzzWinner(null);
+    setBuzzConfirmedId(null);
+    await post(`/shows/${showId}/questions/${questionId}/second-chance`, { contestant_id: contestantId, is_correct: isCorrect });
     await fetchShow();
   }
 
@@ -337,6 +355,29 @@ export default function HostPanel() {
                 ) : buzzWinner && (
                   <p className="text-zinc-500 text-xs mt-3">Confirming…</p>
                 )}
+              </div>
+            )}
+
+            {/* Second chance panel */}
+            {secondChance && (
+              <div className="rounded-2xl bg-purple-900/20 border border-purple-600/40 p-5">
+                <h2 className="text-xs uppercase tracking-widest text-purple-400 mb-3">2nd Chance</h2>
+                <p className="font-black text-lg">{secondChance.name}</p>
+                <p className="text-zinc-400 text-sm mt-1">{secondChance.side} • no buzz needed</p>
+                <div className="flex gap-2 mt-4">
+                  <button
+                    onClick={() => handleMarkSecondChance(secondChance.questionId, secondChance.contestantId, true)}
+                    className="flex-1 py-2 rounded-lg bg-green-700 hover:bg-green-600 text-sm font-bold transition-colors"
+                  >
+                    ✓ Correct
+                  </button>
+                  <button
+                    onClick={() => handleMarkSecondChance(secondChance.questionId, secondChance.contestantId, false)}
+                    className="flex-1 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-sm font-bold transition-colors"
+                  >
+                    ✗ Wrong
+                  </button>
+                </div>
               </div>
             )}
 
