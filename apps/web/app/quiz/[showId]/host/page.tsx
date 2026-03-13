@@ -602,24 +602,36 @@ export default function HostPanel() {
                     </div>
 
                     {/* Options */}
+                    {q.status === "BUZZED" && buzzConfirmedId !== null && (
+                      <p className="text-orange-400 text-xs mb-1.5 font-semibold">↓ Click the option the contestant answered</p>
+                    )}
                     <div className="grid grid-cols-2 gap-2">
-                      {q.options.map((opt: string, i: number) => (
-                        <div
-                          key={i}
-                          className={`flex items-center gap-2 p-2 rounded-lg text-xs ${
-                            i === q.correct_index
-                              ? "bg-green-900/30 text-green-400"
-                              : "bg-zinc-900/50 text-zinc-500"
-                          }`}
-                        >
-                          <span className={`font-black w-4 h-4 rounded flex items-center justify-center flex-shrink-0 text-[10px] ${
-                            i === q.correct_index ? "bg-green-700 text-white" : "bg-zinc-700 text-zinc-400"
-                          }`}>
-                            {OPTION_LABELS[i]}
-                          </span>
-                          {opt}
-                        </div>
-                      ))}
+                      {q.options.map((opt: string, i: number) => {
+                        const isClickable = q.status === "BUZZED" && buzzConfirmedId !== null;
+                        const isCorrect = i === q.correct_index;
+                        return (
+                          <div
+                            key={i}
+                            onClick={isClickable ? () => handleMarkResult(buzzConfirmedId!, i === q.correct_index) : undefined}
+                            className={`flex items-center gap-2 p-2 rounded-lg text-xs transition-all ${
+                              isClickable
+                                ? "cursor-pointer hover:ring-2 hover:ring-white/30 hover:brightness-125 active:scale-95"
+                                : ""
+                            } ${
+                              isCorrect
+                                ? "bg-green-900/30 text-green-400"
+                                : "bg-zinc-900/50 text-zinc-500"
+                            }`}
+                          >
+                            <span className={`font-black w-4 h-4 rounded flex items-center justify-center flex-shrink-0 text-[10px] ${
+                              isCorrect ? "bg-green-700 text-white" : "bg-zinc-700 text-zinc-400"
+                            }`}>
+                              {OPTION_LABELS[i]}
+                            </span>
+                            {opt}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 ))}
