@@ -25,6 +25,7 @@ export default function ContestantPage() {
   const [showEnded, setShowEnded] = useState(false);
   // questionId to buzz against — set when question_active arrives
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
+  const [questionNumber, setQuestionNumber] = useState<number | null>(null); // order_index + 1
   // true only after server confirms join_show (contestantId is set on socket)
   const [socketReady, setSocketReady] = useState(false);
 
@@ -63,6 +64,7 @@ export default function ContestantPage() {
         );
         if (activeQ) {
           setActiveQuestionId(activeQ.id);
+          setQuestionNumber((activeQ as { order_index: number }).order_index + 1);
         }
       })
       .catch(() => {});
@@ -97,15 +99,14 @@ export default function ContestantPage() {
       console.log("[ws] pong_test received — WebSocket is working!");
     });
 
-    socket.on("question_active", ({ question }: { question: { id: number; status: string } }) => {
+    socket.on("question_active", ({ question }: { question: { id: number; status: string; order_index: number } }) => {
       console.log("[ws] question_active received. id=", question.id, "status=", question.status);
       if (question.status === "BUZZED") {
-        // Question is already buzzed (reconnect replay) — keep buzzer disabled,
-        // buzz_winner event is about to arrive with the winner data
         console.log("[ws] question is BUZZED — waiting for buzz_winner, not enabling buzzer");
         return;
       }
       setActiveQuestionId(question.id);
+      setQuestionNumber(question.order_index + 1);
       setBuzzWinner(null);
       setHasBuzzed(false);
     });
@@ -230,7 +231,12 @@ export default function ContestantPage() {
               <p className="text-zinc-500 text-sm mt-1">{(buzzWinner.delta_ms / 1000).toFixed(2)}s reaction</p>
             </>
           ) : activeQuestionId ? (
-            <p className="text-zinc-500 text-base">Question is live — buzz in!</p>
+            <>
+              {questionNumber !== null && (
+                <p className="text-zinc-400 text-sm font-bold mb-1">Q{questionNumber}</p>
+              )}
+              <p className="text-zinc-500 text-base">Question is live — buzz in!</p>
+            </>
           ) : (
             <p className="text-zinc-600 text-base">Waiting for the host…</p>
           )}
