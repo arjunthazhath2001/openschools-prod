@@ -314,6 +314,14 @@ Output format:
     return { buzz, contestants, resetQuestion };
   },
 
+  async getWinningBuzz(questionId: number) {
+    return prisma.quizBuzz.findFirst({
+      where: { question_id: questionId, is_winner: true },
+      include: { contestant: { select: { name: true, side: true } } },
+      orderBy: { server_ts: "desc" },
+    });
+  },
+
   async revealQuestion(questionId: number) {
     return prisma.quizQuestion.update({
       where: { id: questionId },

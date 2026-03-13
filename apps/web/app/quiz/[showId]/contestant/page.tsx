@@ -164,7 +164,7 @@ export default function ContestantPage() {
   const iWon = buzzWinner?.contestantId === session.id;
   const theyWon = buzzWinner && !iWon;
 
-  const bgColor = buzzWinner ? "#1a0c02" : "black";
+  const bgColor = iWon ? "#7c2d12" : buzzWinner ? "#431407" : "black";
   const btnBg = hasBuzzed || theyWon
     ? "rgba(255,255,255,0.08)"
     : canBuzz

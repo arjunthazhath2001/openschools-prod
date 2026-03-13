@@ -53,6 +53,22 @@ export function attachQuizWs(io: Server) {
                 },
               });
               console.log(`[join_show] → sent question_active id=${activeQ.id} to contestant=${contestant.id}`);
+
+              // If question is already BUZZED, replay the winner so reconnecting
+              // contestants see the locked state instead of an active buzzer
+              if (activeQ.status === "BUZZED") {
+                const winningBuzz = await quizService.getWinningBuzz(activeQ.id);
+                if (winningBuzz) {
+                  socket.emit("buzz_winner", {
+                    buzzId: winningBuzz.id,
+                    contestantId: winningBuzz.contestant_id,
+                    side: winningBuzz.contestant.side,
+                    name: winningBuzz.contestant.name,
+                    delta_ms: winningBuzz.delta_ms,
+                  });
+                  console.log(`[join_show] → replayed buzz_winner for contestant=${contestant.id}`);
+                }
+              }
             }
           } else {
             console.log(`[join_show] → show not started yet, contestant waits for host spacebar`);
