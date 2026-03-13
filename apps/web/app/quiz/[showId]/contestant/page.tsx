@@ -98,6 +98,12 @@ export default function ContestantPage() {
 
     socket.on("question_active", ({ question }: { question: { id: number; status: string } }) => {
       console.log("[ws] question_active received. id=", question.id, "status=", question.status);
+      if (question.status === "BUZZED") {
+        // Question is already buzzed (reconnect replay) — keep buzzer disabled,
+        // buzz_winner event is about to arrive with the winner data
+        console.log("[ws] question is BUZZED — waiting for buzz_winner, not enabling buzzer");
+        return;
+      }
       setActiveQuestionId(question.id);
       setBuzzWinner(null);
       setHasBuzzed(false);

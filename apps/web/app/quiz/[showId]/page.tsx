@@ -386,7 +386,7 @@ export default function StreamWidget() {
         // For ACTIVE: re-activation resets activated_at so contestants get a fresh synced timer.
         // Both cases broadcast question_active to the room — timer starts via that socket event.
         const currentQ = questionsRef.current.find((q) => q.id === displayIdRef.current);
-        if (currentQ?.status === "PENDING" || currentQ?.status === "ACTIVE") {
+        if (currentQ?.status === "PENDING" || currentQ?.status === "ACTIVE" || currentQ?.status === "BUZZED") {
           startTimer(); // start immediately on host side; contestants sync via question_active event
           fetch(`${API}/quiz/shows/${showId}/questions/${currentQ.id}/activate`, { method: "POST" });
         } else {

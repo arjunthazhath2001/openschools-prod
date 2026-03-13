@@ -252,7 +252,7 @@ Output format:
     const q = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
     // Allow re-activation of ACTIVE questions (resets activated_at so contestants get a fresh timer).
     // BUZZED and REVEALED questions cannot be re-activated this way.
-    if (q.status !== "PENDING" && q.status !== "ACTIVE") {
+    if (q.status !== "PENDING" && q.status !== "ACTIVE" && q.status !== "BUZZED") {
       throw new Error(`Cannot activate question with status ${q.status}`);
     }
     await prisma.quizShow.update({ where: { id: q.show_id }, data: { status: "ACTIVE" } });
