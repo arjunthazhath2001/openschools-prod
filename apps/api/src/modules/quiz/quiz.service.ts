@@ -262,6 +262,13 @@ Output format:
     });
   },
 
+  async getBuzz(buzzId: number) {
+    return prisma.quizBuzz.findUniqueOrThrow({
+      where: { id: buzzId },
+      select: { question_id: true, contestant_id: true },
+    });
+  },
+
   async recordBuzz(questionId: number, contestantId: number) {
     return prisma.$transaction(async (tx) => {
       const question = await tx.quizQuestion.findUnique({
@@ -288,20 +295,27 @@ Output format:
     });
   },
 
-  async markResult(buzzId: number, isCorrect: boolean) {
+  async markResult(buzzId: number, isCorrect: boolean, isSecondAttempt: boolean) {
     const buzz = await prisma.quizBuzz.update({
       where: { id: buzzId },
       data: { is_correct: isCorrect },
       include: { contestant: true },
     });
     let resetQuestion = null;
+    let autoRevealQuestion = null;
     if (isCorrect) {
       await prisma.quizContestant.update({
         where: { id: buzz.contestant_id },
         data: { score: { increment: 1 } },
       });
+    } else if (isSecondAttempt) {
+      // Both contestants answered wrong — auto-reveal the correct answer
+      autoRevealQuestion = await prisma.quizQuestion.update({
+        where: { id: buzz.question_id },
+        data: { status: "REVEALED" },
+      });
     } else {
-      // Wrong answer — reset question to ACTIVE with a fresh timestamp so the other contestant can buzz
+      // First wrong answer — reset for second contestant's chance
       resetQuestion = await prisma.quizQuestion.update({
         where: { id: buzz.question_id },
         data: { status: "ACTIVE", activated_at: new Date() },
@@ -312,7 +326,7 @@ Output format:
       select: { id: true, name: true, side: true, score: true },
       orderBy: { side: "asc" },
     });
-    return { buzz, contestants, resetQuestion };
+    return { buzz, contestants, resetQuestion, autoRevealQuestion };
   },
 
   async getWinningBuzz(questionId: number) {

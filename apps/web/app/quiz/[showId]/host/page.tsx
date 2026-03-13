@@ -221,6 +221,9 @@ export default function HostPanel() {
   }
 
   async function handleMarkResult(buzzId: number, isCorrect: boolean) {
+    // Clear immediately so the buzz panel disappears before fetchShow completes
+    setBuzzWinner(null);
+    setBuzzConfirmedId(null);
     await post(`/shows/${showId}/buzzes/${buzzId}/result`, { is_correct: isCorrect });
     await fetchShow();
   }

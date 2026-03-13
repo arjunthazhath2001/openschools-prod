@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { quizService } from "./quiz.service.js";
 import { getIo } from "../../ws/socket.js";
-import { setQuestionActive } from "../../ws/quiz.ws.js";
+import { setQuestionActive, resetForSecondChance, isSecondChance, clearSecondChanceState } from "../../ws/quiz.ws.js";
 
 export const quizController = {
   // ── Shows ─────────────────────────────────────────────────────────────────
@@ -181,7 +181,13 @@ export const quizController = {
     if (typeof is_correct !== "boolean") {
       res.status(400).json({ error: "is_correct (boolean) is required" }); return;
     }
-    const { buzz, contestants, resetQuestion } = await quizService.markResult(buzzId, is_correct);
+    // Need questionId + second-chance state BEFORE calling the service
+    const buzzInfo = await quizService.getBuzz(buzzId);
+    const questionId = buzzInfo.question_id;
+    const isSecond = isSecondChance(questionId);
+
+    const { buzz, contestants, resetQuestion, autoRevealQuestion } =
+      await quizService.markResult(buzzId, is_correct, isSecond);
 
     // Broadcast result so all panels flash green or red
     getIo().to(`show:${showId}`).emit("answer_result", {
@@ -192,9 +198,20 @@ export const quizController = {
 
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
 
-    if (resetQuestion) {
-      // Wrong answer — re-broadcast question_active so all clients reset buzz state
-      setQuestionActive(resetQuestion.id, resetQuestion.activated_at!.getTime());
+    if (is_correct) {
+      // Correct answer — clear any second-chance state
+      clearSecondChanceState(questionId);
+    } else if (autoRevealQuestion) {
+      // Both contestants answered wrong — auto-reveal the correct answer
+      clearSecondChanceState(questionId);
+      getIo().to(`show:${showId}`).emit("question_revealed", {
+        questionId,
+        correct_index: autoRevealQuestion.correct_index,
+      });
+    } else if (resetQuestion) {
+      // First wrong answer — give the second contestant their chance
+      // Block the first contestant from buzzing again on this activation
+      resetForSecondChance(questionId, resetQuestion.activated_at!.getTime(), buzz.contestant_id);
       getIo().to(`show:${showId}`).emit("question_active", {
         question: {
           id: resetQuestion.id,
