@@ -49,6 +49,22 @@ export default function ContestantPage() {
     setSession(data); setLoggingIn(false);
   }
 
+  // Fetch current show state and apply active question if any
+  function syncFromRest() {
+    fetch(`${API}/quiz/shows/${showId}`)
+      .then((r) => r.json())
+      .then((show) => {
+        if (show.status === "FINISHED") { setShowEnded(true); return; }
+        const activeQ = (show.questions ?? []).find(
+          (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
+        );
+        if (activeQ) {
+          setActiveQuestionId(activeQ.id);
+        }
+      })
+      .catch(() => {});
+  }
+
   // WebSocket — only after logged in
   useEffect(() => {
     if (!session) return;
@@ -58,6 +74,8 @@ export default function ContestantPage() {
 
     socket.on("connect", () => {
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
+      // REST fallback: if socket replay is missed for any reason, REST catches us up
+      syncFromRest();
     });
 
     socket.on("question_active", ({ question }: { question: { id: number; status: string } }) => {
@@ -83,6 +101,13 @@ export default function ContestantPage() {
     });
 
     return () => { socket.disconnect(); };
+  }, [session, showId]);
+
+  // Sync poll — safety net in case a socket event is missed
+  useEffect(() => {
+    if (!session) return;
+    const interval = setInterval(syncFromRest, 4000);
+    return () => clearInterval(interval);
   }, [session, showId]);
 
   function buzz() {
