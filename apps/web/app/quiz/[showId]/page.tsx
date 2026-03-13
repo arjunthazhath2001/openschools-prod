@@ -290,14 +290,17 @@ export default function StreamWidget() {
       }, 1500);
     });
 
-    socket.on("question_revealed", ({ questionId, correct_index }: { questionId: number; correct_index: number }) => {
+    socket.on("question_revealed", ({ questionId, correct_index, reason }: { questionId: number; correct_index: number; reason?: string }) => {
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
-      setColorMode("correct");
-      playRightAnswer();
       setRevealedIndex(correct_index);
       setBuzzWinner(null);
       setSecondChance(null);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
+      if (reason !== "double_wrong") {
+        setColorMode("correct");
+        playRightAnswer();
+      }
+      // double_wrong: colorMode stays "wrong", revealedIndex highlights the correct answer in green
     });
 
     socket.on("question_unreveal", ({ questionId }: { questionId: number }) => {
@@ -637,22 +640,27 @@ export default function StreamWidget() {
               <div className="grid grid-cols-2 gap-2 flex-shrink-0">
                 {question.options.map((opt, i) => {
                   const optSelected = selectedIndex === i;
+                  const isRevealedCorrect = revealedIndex === i;
                   const isChosen = colorMode !== "none" && selectedIndex !== null;
-                  const optDim = isChosen && !optSelected;
+                  const optDim = isChosen && !optSelected && !isRevealedCorrect;
                   return (
                     <div
                       key={i}
                       onClick={() => canSelect && handleOptionClick(i)}
                       className={`option-card${canSelect ? " can-click" : ""} rounded-xl p-3 flex items-start gap-2`}
                       style={{
-                        background: optSelected && colorMode === "correct"
+                        background: isRevealedCorrect
+                          ? "rgba(34,197,94,0.2)"
+                          : optSelected && colorMode === "correct"
                           ? "rgba(34,197,94,0.2)"
                           : optSelected && colorMode === "wrong"
                           ? "rgba(239,68,68,0.2)"
                           : optDim
                           ? "rgba(255,255,255,0.03)"
                           : "rgba(255,255,255,0.08)",
-                        border: optSelected && colorMode === "correct"
+                        border: isRevealedCorrect
+                          ? "1px solid #22c55e"
+                          : optSelected && colorMode === "correct"
                           ? "1px solid #22c55e"
                           : optSelected && colorMode === "wrong"
                           ? "1px solid rgba(239,68,68,0.6)"
@@ -660,7 +668,9 @@ export default function StreamWidget() {
                           ? "1px solid rgba(255,255,255,0.04)"
                           : `1px solid ${accentBg(0.2)}`,
                         cursor: canSelect ? "pointer" : "default",
-                        boxShadow: optSelected && colorMode === "correct"
+                        boxShadow: isRevealedCorrect
+                          ? "0 0 24px rgba(34,197,94,0.3)"
+                          : optSelected && colorMode === "correct"
                           ? "0 0 24px rgba(34,197,94,0.3)"
                           : optSelected && colorMode === "wrong"
                           ? "0 0 20px rgba(239,68,68,0.3)"
@@ -670,7 +680,8 @@ export default function StreamWidget() {
                       <span
                         className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
                         style={{
-                          background: optSelected && colorMode === "correct" ? "#22c55e"
+                          background: isRevealedCorrect ? "#22c55e"
+                            : optSelected && colorMode === "correct" ? "#22c55e"
                             : optSelected && colorMode === "wrong" ? "#ef4444"
                             : optDim ? "rgba(255,255,255,0.06)"
                             : accent,
@@ -680,7 +691,8 @@ export default function StreamWidget() {
                         {OPTION_LABELS[i]}
                       </span>
                       <span className={`text-sm leading-snug font-medium ${
-                        optDim ? "text-zinc-600"
+                        isRevealedCorrect ? "text-green-200"
+                        : optDim ? "text-zinc-600"
                         : optSelected && colorMode === "wrong" ? "text-red-200"
                         : optSelected && colorMode === "correct" ? "text-green-200"
                         : "text-zinc-200"
