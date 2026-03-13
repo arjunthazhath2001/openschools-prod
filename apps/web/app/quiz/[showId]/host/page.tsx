@@ -18,7 +18,7 @@ type QuizQuestion = {
   correct_index: number;
 };
 type Show = { id: number; title: string; status: string; host_token: string; contestants: Contestant[]; questions: QuizQuestion[] };
-type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number; questionId: number };
 type SecondChance = { questionId: number; contestantId: number; name: string; side: "LEFT" | "RIGHT" };
 
 const GENRES = [
@@ -67,6 +67,9 @@ export default function HostPanel() {
   // buzzConfirmedId is set once the server's background DB write completes.
   // The ✓/✗ buttons are only shown after this — it arrives ~20–50ms after buzz_winner.
   const [buzzConfirmedId, setBuzzConfirmedId] = useState<number | null>(null);
+  // buzzQuestionId tracks which question was buzzed — set from buzz_winner (not from DB status
+  // which may lag behind the in-memory broadcast by ~50ms).
+  const [buzzQuestionId, setBuzzQuestionId] = useState<number | null>(null);
   const [secondChance, setSecondChance] = useState<SecondChance | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -111,6 +114,7 @@ export default function HostPanel() {
     socket.on("buzz_winner", (data: BuzzWinner) => {
       setBuzzWinner(data);
       setBuzzConfirmedId(null); // wait for buzz_confirmed before enabling ✓/✗
+      setBuzzQuestionId(data.questionId); // track which question was buzzed immediately (no DB lag)
       setSecondChance(null);
       fetchShow();
     });
@@ -122,6 +126,7 @@ export default function HostPanel() {
     socket.on("buzz_cancelled", () => {
       setBuzzWinner(null);
       setBuzzConfirmedId(null);
+      setBuzzQuestionId(null);
     });
 
     socket.on("second_chance_active", (data: SecondChance) => {
@@ -233,6 +238,7 @@ export default function HostPanel() {
     // Clear immediately so the buzz panel disappears before fetchShow completes
     setBuzzWinner(null);
     setBuzzConfirmedId(null);
+    setBuzzQuestionId(null);
     setSecondChance(null);
     await post(`/shows/${showId}/buzzes/${buzzId}/result`, { is_correct: isCorrect });
     await fetchShow();
@@ -602,12 +608,12 @@ export default function HostPanel() {
                     </div>
 
                     {/* Options */}
-                    {q.status === "BUZZED" && buzzConfirmedId !== null && (
+                    {q.id === buzzQuestionId && buzzConfirmedId !== null && (
                       <p className="text-orange-400 text-xs mb-1.5 font-semibold">↓ Click the option the contestant answered</p>
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       {q.options.map((opt: string, i: number) => {
-                        const isClickable = q.status === "BUZZED" && buzzConfirmedId !== null;
+                        const isClickable = q.id === buzzQuestionId && buzzConfirmedId !== null;
                         const isCorrect = i === q.correct_index;
                         return (
                           <div

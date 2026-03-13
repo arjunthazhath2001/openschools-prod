@@ -147,12 +147,13 @@ export function attachQuizWs(io: Server) {
 
       if (isWinner) {
         // Broadcast IMMEDIATELY — no DB wait
-        console.log(`[buzz] IN-MEMORY WINNER — broadcasting buzz_winner instantly. contestantId=${contestantId}`);
+        console.log(`[buzz] IN-MEMORY WINNER — broadcasting buzz_winner instantly. contestantId=${contestantId} questionId=${questionId}`);
         io.to(`show:${showId}`).emit("buzz_winner", {
           contestantId,
           side,
           name,
           delta_ms,
+          questionId,
         });
       }
 
