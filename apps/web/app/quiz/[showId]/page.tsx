@@ -452,58 +452,6 @@ export default function StreamWidget() {
 
   return (
     <>
-      <style>{`
-        @keyframes gradientFlow {
-          0%   { background-position: 0% 50%; }
-          50%  { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-        .quiz-bg {
-          background: linear-gradient(135deg, #030a1a, #071535, #0c2470, #071535, #030a1a);
-          background-size: 400% 400%;
-          animation: gradientFlow 14s ease infinite;
-          transition: background 0.6s ease;
-        }
-        .quiz-bg[data-mode="correct"] {
-          background: linear-gradient(135deg, #021a0a, #052e0d, #0a5c1e, #064e1b, #021a0a);
-          background-size: 400% 400%;
-          animation: gradientFlow 14s ease infinite;
-        }
-        .quiz-bg[data-mode="wrong"] {
-          background: linear-gradient(135deg, #1a0202, #2e0505, #7f1d1d, #4e0606, #1a0202);
-          background-size: 400% 400%;
-          animation: gradientFlow 14s ease infinite;
-        }
-        .quiz-bg[data-mode="buzzed"] {
-          background: linear-gradient(135deg, #1a0c02, #2e1505, #7c3300, #4e1e06, #1a0c02);
-          background-size: 400% 400%;
-          animation: gradientFlow 14s ease infinite;
-        }
-
-        .option-card {
-          transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.15s ease, background 0.3s ease, border 0.3s ease, box-shadow 0.2s ease;
-        }
-        .option-card.can-click:hover {
-          transform: scale(1.04);
-          filter: brightness(1.2);
-        }
-        .option-card.can-click:active {
-          transform: scale(0.96);
-          transition: transform 0.08s ease;
-        }
-
-        .nav-btn {
-          transition: transform 0.15s ease, background 0.15s ease, filter 0.15s ease;
-        }
-        .nav-btn:not(:disabled):hover {
-          transform: scale(1.08);
-          filter: brightness(1.2);
-        }
-        .nav-btn:not(:disabled):active {
-          transform: scale(0.92);
-        }
-      `}</style>
-
       {/* Host-only ready indicator — lives in black area outside mobile frame, invisible to audience */}
       {coverVisible && (
         <div style={{

@@ -212,9 +212,6 @@ export default function ContestantPage() {
 
   return (
     <>
-      <style>{`
-        .buzz-btn:active { transform: translateY(6px) !important; box-shadow: 0 2px 0 #7f1d1d, 0 4px 8px rgba(0,0,0,0.5) !important; }
-      `}</style>
       <div
         className="min-h-screen flex flex-col items-center justify-between py-10 px-6"
         style={{ background: bgColor, transition: "background 0.4s ease" }}

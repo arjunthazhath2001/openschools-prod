@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://openschools.space",
   },
+  icons: {
+    icon: "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png",
+    apple: "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png",
+  },
 };
 
 export const viewport = {
