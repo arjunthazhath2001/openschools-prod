@@ -99,15 +99,26 @@ export function attachQuizWs(io: Server) {
       const contestantId: number | undefined = (socket as any).contestantId;
       const showId: number | undefined = (socket as any).showId;
 
-      if (!contestantId || !showId || !questionId) return;
+      console.log(`[buzz] received — contestantId=${contestantId} showId=${showId} questionId=${questionId}`);
+
+      if (!contestantId || !showId || !questionId) {
+        console.log(`[buzz] DROPPED — missing identity (contestantId=${contestantId} showId=${showId} questionId=${questionId}). join_show not yet processed?`);
+        return;
+      }
 
       try {
         const buzz = await quizService.recordBuzz(questionId, contestantId);
-        if (!buzz) return; // question not active or closed
+        if (!buzz) {
+          console.log(`[buzz] recordBuzz returned null — question not ACTIVE or already has a winner. questionId=${questionId}`);
+          return; // question not active or closed
+        }
 
         const room = `show:${showId}`;
 
+        console.log(`[buzz] recorded — buzzId=${buzz.id} is_winner=${buzz.is_winner} contestantId=${contestantId}`);
+
         if (buzz.is_winner) {
+          console.log(`[buzz] broadcasting buzz_winner to room show:${showId}`);
           io.to(room).emit("buzz_winner", {
             buzzId: buzz.id,
             contestantId: buzz.contestant_id,

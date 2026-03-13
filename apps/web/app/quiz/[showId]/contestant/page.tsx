@@ -25,6 +25,8 @@ export default function ContestantPage() {
   const [showEnded, setShowEnded] = useState(false);
   // questionId to buzz against — set when question_active arrives
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
+  // true only after server confirms join_show (contestantId is set on socket)
+  const [socketReady, setSocketReady] = useState(false);
 
   // Restore session from localStorage
   useEffect(() => {
@@ -73,9 +75,17 @@ export default function ContestantPage() {
     socketRef.current = socket;
 
     socket.on("connect", () => {
+      setSocketReady(false); // reset on every (re)connect until server confirms
       socket.emit("join_show", { showId: Number(showId), session_token: session.session_token });
       // REST fallback: if socket replay is missed for any reason, REST catches us up
       syncFromRest();
+    });
+
+    // Server emits "joined" AFTER setting contestantId on the socket.
+    // Only enable the buzzer once this is received — prevents the race condition where
+    // syncFromRest returns fast (304) and the user buzzes before join_show is processed.
+    socket.on("joined", ({ ok }: { ok: boolean }) => {
+      if (ok) setSocketReady(true);
     });
 
     socket.on("question_active", ({ question }: { question: { id: number; status: string } }) => {
@@ -160,7 +170,7 @@ export default function ContestantPage() {
   }
 
   // ── BUZZER SCREEN ───────────────────────────────────────────────────────
-  const canBuzz = !!activeQuestionId && !hasBuzzed && !buzzWinner;
+  const canBuzz = socketReady && !!activeQuestionId && !hasBuzzed && !buzzWinner;
   const iWon = buzzWinner?.contestantId === session.id;
   const theyWon = buzzWinner && !iWon;
 
