@@ -74,7 +74,9 @@ export default function ContestantPage() {
     setTimeLeft(null);
   }
 
-  // Apply a question from any source (socket event or sync poll)
+  // Apply a question from the server.
+  // Always uses activated_at math — works for both fresh activations (elapsed ≈ 0 → remaining ≈ 15)
+  // and mid-show reconnects (elapsed > 0 → correct remaining time).
   function applyQuestion(q: QuizQuestion) {
     const prevQ = questionRef.current;
     const isNewQuestion = prevQ?.id !== q.id;
@@ -92,18 +94,15 @@ export default function ContestantPage() {
     // Same question reset (wrong answer second chance): leave colorMode alone —
     // answer_result already fired the RED flash with its own 2-second timeout.
 
-    // Calculate remaining time from activated_at so reconnects stay in sync
+    // Calculate remaining time from activated_at.
+    // For fresh activations elapsed ≈ 0 so remaining ≈ TIMER_SECONDS.
+    // For reconnects elapsed reflects actual time passed, keeping timer in sync.
     let remaining = TIMER_SECONDS;
     if (q.activated_at) {
       const elapsed = (Date.now() - new Date(q.activated_at).getTime()) / 1000;
       remaining = Math.max(0, Math.round(TIMER_SECONDS - elapsed));
     }
-
-    if (remaining > 0) {
-      startTimer(remaining);
-    } else {
-      setTimeLeft(0);
-    }
+    if (remaining > 0) startTimer(remaining); else setTimeLeft(0);
   }
 
   // Restore session from localStorage
@@ -221,7 +220,10 @@ export default function ContestantPage() {
     return () => { socket.disconnect(); stopTimer(); };
   }, [session, showId]);
 
-  // Sync poll — catches missed socket events (e.g. brief disconnects)
+  // Sync poll — only updates scores and show-ended state.
+  // Questions are delivered exclusively via socket (join_show on connect covers reconnects).
+  // Applying questions here caused stale activated_at values from previous sessions
+  // to be picked up, resulting in timer = 0 on fresh page loads.
   useEffect(() => {
     if (!session) return;
     const interval = setInterval(async () => {
@@ -230,23 +232,9 @@ export default function ContestantPage() {
         if (!r.ok) return;
         const show = await r.json();
         setContestants(show.contestants ?? []);
-        if (show.status === "FINISHED") { setShowEnded(true); return; }
-
-        const activeQ = show.questions?.find(
-          (q: QuizQuestion) => q.status === "ACTIVE" || q.status === "BUZZED"
-        );
-        if (!activeQ) return;
-
-        // Don't sync questions while cover is still up
-        if (coverVisibleRef.current) return;
-
-        // Only apply if this is a different question than what we're showing
-        const key = `${activeQ.id}_${activeQ.activated_at}`;
-        if (key === lastQKeyRef.current) return;
-        lastQKeyRef.current = key;
-        applyQuestion(activeQ);
+        if (show.status === "FINISHED") { setShowEnded(true); }
       } catch {}
-    }, 3000);
+    }, 5000);
     return () => clearInterval(interval);
   }, [session, showId]);
 
