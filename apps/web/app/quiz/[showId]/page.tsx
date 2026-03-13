@@ -373,13 +373,16 @@ export default function StreamWidget() {
         setColorMode("none");
         setRevealedIndex(null);
         socketRef.current?.emit("cover_reveal", { showId: Number(showId) });
-        // Activate the displayed question so contestants receive question_active + can buzz
+        // Activate the displayed question so contestants receive question_active + can buzz.
+        // For PENDING: normal first-time activation.
+        // For ACTIVE: re-activation resets activated_at so contestants get a fresh synced timer.
+        // Both cases broadcast question_active to the room — timer starts via that socket event.
         const currentQ = questionsRef.current.find((q) => q.id === displayIdRef.current);
-        if (currentQ?.status === "PENDING") {
+        if (currentQ?.status === "PENDING" || currentQ?.status === "ACTIVE") {
+          startTimer(); // start immediately on host side; contestants sync via question_active event
           fetch(`${API}/quiz/shows/${showId}/questions/${currentQ.id}/activate`, { method: "POST" });
-          // timer starts for everyone via the question_active socket event
         } else {
-          startTimer(); // question already active/buzzed — start timer directly
+          startTimer();
         }
       }
     }
