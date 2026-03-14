@@ -212,23 +212,31 @@ interface QuestionRowProps {
   onToggle:  (id: number, current: boolean) => void;
   onApprove: (id: number, current: boolean) => void;
   onReject:  (id: number) => void;
-  onDelete:  (id: number) => void;
+  onCheck:   (id: number, checked: boolean) => void;
   toggling:  boolean;
   approving: boolean;
   rejecting: boolean;
-  deleting:  boolean;
+  checked:   boolean;
 }
 
-function QuestionRow({ q, onToggle, onApprove, onReject, onDelete, toggling, approving, rejecting, deleting }: QuestionRowProps) {
+function QuestionRow({ q, onToggle, onApprove, onReject, onCheck, toggling, approving, rejecting, checked }: QuestionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const date = new Date(q.generation_batch.generated_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 
   return (
     <>
       <tr
-        className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors cursor-pointer"
+        className={`border-b border-gray-800 hover:bg-gray-800/30 transition-colors cursor-pointer ${checked ? "bg-red-950/20" : ""}`}
         onClick={() => setExpanded((p) => !p)}
       >
+        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => onCheck(q.id, e.target.checked)}
+            className="w-3.5 h-3.5 accent-red-500 cursor-pointer"
+          />
+        </td>
         <td className="px-4 py-3 text-xs text-gray-500 font-mono">{q.id}</td>
         <td className="px-4 py-3 text-xs text-gray-500">#{q.generation_batch.id} · {date}</td>
         <td className="px-4 py-3 text-xs text-gray-400 truncate max-w-[120px]">{q.chapter.name}</td>
@@ -271,21 +279,12 @@ function QuestionRow({ q, onToggle, onApprove, onReject, onDelete, toggling, app
               }`}>
               {toggling ? "..." : q.is_active ? "Off" : "On"}
             </button>
-            <button
-              onClick={() => {
-                if (window.confirm(`Delete question #${q.id}? This cannot be undone.`)) onDelete(q.id);
-              }}
-              disabled={deleting}
-              className="text-xs px-1.5 py-0.5 rounded border border-red-900 text-red-500 hover:bg-red-950 transition-colors disabled:opacity-40"
-            >
-              {deleting ? "..." : "Delete"}
-            </button>
           </div>
         </td>
       </tr>
       {expanded && (
         <tr className="border-b border-gray-800 bg-gray-900/60">
-          <td colSpan={11} className="px-6 py-4">
+          <td colSpan={12} className="px-6 py-4">
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div>
                 <p className="text-gray-500 font-medium mb-1 uppercase tracking-widest text-xs">Question</p>
@@ -342,7 +341,8 @@ export default function QuestionsPage() {
   const [togglingQId,      setTogglingQId]      = useState<number | null>(null);
   const [approvingQId,     setApprovingQId]     = useState<number | null>(null);
   const [rejectingQId,     setRejectingQId]     = useState<number | null>(null);
-  const [deletingQId,      setDeletingQId]      = useState<number | null>(null);
+  const [selectedQIds,     setSelectedQIds]     = useState<Set<number>>(new Set());
+  const [bulkDeleting,     setBulkDeleting]     = useState(false);
   const [qFilterBatchId,   setQFilterBatchId]   = useState("");
   const [qFilterSylId,     setQFilterSylId]     = useState("");
   const [qFilterUnitId,    setQFilterUnitId]    = useState("");
@@ -410,6 +410,7 @@ export default function QuestionsPage() {
 
   function loadQuestions() {
     setLoadingQuestions(true);
+    setSelectedQIds(new Set());
     const params = new URLSearchParams();
     if (qFilterBatchId)   params.set("batch_id",   qFilterBatchId);
     if (qFilterSylId)     params.set("syllabus_id", qFilterSylId);
@@ -475,12 +476,36 @@ export default function QuestionsPage() {
     setRejectingQId(null);
   }
 
-  async function deleteQuestion(id: number) {
-    setDeletingQId(id);
-    const res = await fetch(`${API}/questions/${id}`, { method: "DELETE" });
-    if (res.ok) setQuestions((p) => p.filter((q) => q.id !== id));
-    else setError("Failed to delete question");
-    setDeletingQId(null);
+  function toggleCheckQuestion(id: number, checked: boolean) {
+    setSelectedQIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selectedQIds.size === questions.length) {
+      setSelectedQIds(new Set());
+    } else {
+      setSelectedQIds(new Set(questions.map((q) => q.id)));
+    }
+  }
+
+  async function bulkDeleteQuestions() {
+    if (selectedQIds.size === 0) return;
+    if (!window.confirm(`Delete ${selectedQIds.size} question${selectedQIds.size !== 1 ? "s" : ""}? This cannot be undone.`)) return;
+    setBulkDeleting(true);
+    const ids = Array.from(selectedQIds);
+    let failed = 0;
+    for (const id of ids) {
+      const res = await fetch(`${API}/questions/${id}`, { method: "DELETE" });
+      if (res.ok) setQuestions((p) => p.filter((q) => q.id !== id));
+      else failed++;
+    }
+    if (failed > 0) setError(`${failed} question${failed !== 1 ? "s" : ""} failed to delete`);
+    setSelectedQIds(new Set());
+    setBulkDeleting(false);
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -660,7 +685,18 @@ export default function QuestionsPage() {
             <button onClick={loadQuestions} className="text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-200 rounded-md transition-colors">
               Search
             </button>
-            <p className="text-xs text-gray-500 ml-auto">{questions.length} question{questions.length !== 1 ? "s" : ""} · click row to expand</p>
+            <div className="flex items-center gap-2 ml-auto">
+              {selectedQIds.size > 0 && (
+                <button
+                  onClick={bulkDeleteQuestions}
+                  disabled={bulkDeleting}
+                  className="text-xs px-3 py-1.5 bg-red-900 hover:bg-red-800 disabled:opacity-40 border border-red-700 text-red-200 rounded-md transition-colors"
+                >
+                  {bulkDeleting ? "Deleting..." : `Delete ${selectedQIds.size} selected`}
+                </button>
+              )}
+              <p className="text-xs text-gray-500">{questions.length} question{questions.length !== 1 ? "s" : ""} · click row to expand</p>
+            </div>
           </div>
 
           <div className="flex-1 overflow-auto">
@@ -670,6 +706,15 @@ export default function QuestionsPage() {
               <table className="w-full min-w-max">
                 <thead>
                   <tr className="border-b border-gray-800 bg-gray-800/30">
+                    <th className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={questions.length > 0 && selectedQIds.size === questions.length}
+                        onChange={toggleSelectAll}
+                        className="w-3.5 h-3.5 accent-red-500 cursor-pointer"
+                        title="Select all"
+                      />
+                    </th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">ID</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Batch</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Chapter</th>
@@ -685,8 +730,8 @@ export default function QuestionsPage() {
                 </thead>
                 <tbody>
                   {questions.map((q) => (
-                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion} onReject={rejectQuestion} onDelete={deleteQuestion}
-                      toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} deleting={deletingQId === q.id} />
+                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion} onReject={rejectQuestion} onCheck={toggleCheckQuestion}
+                      toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} checked={selectedQIds.has(q.id)} />
                   ))}
                 </tbody>
               </table>
