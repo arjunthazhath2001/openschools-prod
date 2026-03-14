@@ -39,6 +39,13 @@ function postBeacon(url: string, body: object) {
  *  - Uses navigator.sendBeacon for the final "end" call so it fires reliably
  *    even on page unload.
  */
+// SESSION TRACKING DISABLED — commenting out to reduce DB CPU load.
+// To re-enable, uncomment the component body below.
+export default function SessionTracker({ userId: propUserId }: { userId?: number | null }) {
+  return null;
+}
+
+/*
 export default function SessionTracker({ userId: propUserId }: { userId?: number | null }) {
   const [userId, setUserId] = useState<number | null>(propUserId ?? null);
 
@@ -77,7 +84,7 @@ export default function SessionTracker({ userId: propUserId }: { userId?: number
         });
         const { session_id } = (await res.json()) as { session_id: number };
         sessionIdRef.current = session_id;
-      } catch { /* ignore — non-critical */ }
+      } catch { }
       finally { startingRef.current = false; }
     }
 
@@ -97,51 +104,31 @@ export default function SessionTracker({ userId: propUserId }: { userId?: number
           headers: { "Content-Type": "application/json" },
           body:    JSON.stringify({ user_id: userId, seconds: 30 }),
         });
-      } catch { /* ignore */ }
+      } catch { }
     }
 
-    // Track any user input as "activity"
     function onActivity() { lastActivityRef.current = Date.now(); }
     window.addEventListener("mousemove", onActivity, { passive: true });
     window.addEventListener("keydown",   onActivity, { passive: true });
     window.addEventListener("click",     onActivity, { passive: true });
     window.addEventListener("scroll",    onActivity, { passive: true });
 
-    // Start the first session
     void startSession();
 
-    // Tick every 30 seconds
     intervalRef.current = setInterval(async () => {
-      // Never count time while the tab is not visible — the visibilitychange
-      // handler already ended the session; don't restart it behind the scenes.
       if (document.hidden) return;
-
       const idleMs = Date.now() - lastActivityRef.current;
-
       if (idleMs >= IDLE_TIMEOUT) {
-        // Idle too long — close the session; it will re-open on next activity
         if (sessionIdRef.current) endSession();
         return;
       }
-
-      if (!sessionIdRef.current) {
-        // Session was closed (idle) and user just became active again
-        await startSession();
-        return;
-      }
-
-      // Active session — credit 30 seconds
+      if (!sessionIdRef.current) { await startSession(); return; }
       await heartbeat();
     }, HEARTBEAT_MS);
 
-    // Pause when the tab is hidden; resume when it's visible again
     function onVisibilityChange() {
-      if (document.hidden) {
-        endSession();
-      } else {
-        lastActivityRef.current = Date.now();
-        void startSession();
-      }
+      if (document.hidden) { endSession(); }
+      else { lastActivityRef.current = Date.now(); void startSession(); }
     }
     document.addEventListener("visibilitychange", onVisibilityChange);
 
@@ -152,9 +139,10 @@ export default function SessionTracker({ userId: propUserId }: { userId?: number
       window.removeEventListener("scroll",    onActivity);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (intervalRef.current) clearInterval(intervalRef.current);
-      endSession(); // best-effort on unmount
+      endSession();
     };
   }, [userId]);
 
   return null;
 }
+*/

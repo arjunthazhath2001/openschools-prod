@@ -3,10 +3,11 @@ import { practiceController } from "./practice.controller.js";
 
 const router = Router();
 
-router.get("/sessions/active-count",                 practiceController.getActiveSessionCount);
-router.post("/sessions/start",                       practiceController.startSession);
-router.post("/sessions/:sessionId/heartbeat",        practiceController.heartbeatSession);
-router.post("/sessions/:sessionId/end",              practiceController.endSession);
+// SESSION TRACKING DISABLED — commented out to reduce DB CPU load.
+// router.get("/sessions/active-count",              practiceController.getActiveSessionCount);
+// router.post("/sessions/start",                    practiceController.startSession);
+// router.post("/sessions/:sessionId/heartbeat",     practiceController.heartbeatSession);
+// router.post("/sessions/:sessionId/end",           practiceController.endSession);
 router.get("/stats",                                 practiceController.getUserStats);
 router.get("/liked-questions",                       practiceController.getLikedQuestions);
 router.get("/my-comments",                           practiceController.getMyComments);

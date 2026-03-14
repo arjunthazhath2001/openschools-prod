@@ -94,48 +94,48 @@ export const practiceRepository = {
     return { liked, count };
   },
 
-  // ─── Active session count ─────────────────────────────────────────────────
-  getActiveSessionCount: () =>
-    prisma.practiceSession.count({
-      where: {
-        ended_at:          null,
-        last_heartbeat_at: { gte: new Date(Date.now() - 90_000) },
-      },
-    }),
+  // SESSION TRACKING DISABLED — commented out to reduce DB CPU load.
 
-  // ─── Session tracking ────────────────────────────────────────────────────
-  startSession: (user_id: number) =>
-    prisma.practiceSession.create({ data: { user_id }, select: { id: true } }),
+  // getActiveSessionCount: () =>
+  //   prisma.practiceSession.count({
+  //     where: {
+  //       ended_at:          null,
+  //       last_heartbeat_at: { gte: new Date(Date.now() - 90_000) },
+  //     },
+  //   }),
 
-  recordSessionTime: async (session_id: number, user_id: number, seconds: number, end: boolean) => {
-    if (seconds <= 0 && !end) return;
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const ops: Promise<unknown>[] = [
-      prisma.practiceSession.update({
-        where: { id: session_id },
-        data:  {
-          ...(seconds > 0 ? { total_seconds: { increment: seconds } } : {}),
-          ...(end          ? { ended_at: new Date() }                 : {}),
-        },
-      }),
-    ];
-    if (seconds > 0) {
-      ops.push(
-        prisma.userDailyStat.upsert({
-          where:  { user_id_date: { user_id, date: today } },
-          create: { user_id, date: today, total_seconds: seconds },
-          update: { total_seconds: { increment: seconds } },
-        }),
-        prisma.userOverallStat.upsert({
-          where:  { user_id },
-          create: { user_id, total_seconds: seconds },
-          update: { total_seconds: { increment: seconds } },
-        }),
-      );
-    }
-    await Promise.all(ops);
-  },
+  // startSession: (user_id: number) =>
+  //   prisma.practiceSession.create({ data: { user_id }, select: { id: true } }),
+
+  // recordSessionTime: async (session_id: number, user_id: number, seconds: number, end: boolean) => {
+  //   if (seconds <= 0 && !end) return;
+  //   const today = new Date();
+  //   today.setUTCHours(0, 0, 0, 0);
+  //   const ops: Promise<unknown>[] = [
+  //     prisma.practiceSession.update({
+  //       where: { id: session_id },
+  //       data:  {
+  //         ...(seconds > 0 ? { total_seconds: { increment: seconds } } : {}),
+  //         ...(end          ? { ended_at: new Date() }                 : {}),
+  //       },
+  //     }),
+  //   ];
+  //   if (seconds > 0) {
+  //     ops.push(
+  //       prisma.userDailyStat.upsert({
+  //         where:  { user_id_date: { user_id, date: today } },
+  //         create: { user_id, date: today, total_seconds: seconds },
+  //         update: { total_seconds: { increment: seconds } },
+  //       }),
+  //       prisma.userOverallStat.upsert({
+  //         where:  { user_id },
+  //         create: { user_id, total_seconds: seconds },
+  //         update: { total_seconds: { increment: seconds } },
+  //       }),
+  //     );
+  //   }
+  //   await Promise.all(ops);
+  // },
 
   getUserStats: async (user_id: number) => {
     const [overall, contestsWon, contestsAttended] = await Promise.all([

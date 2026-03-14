@@ -2,10 +2,11 @@ import { practiceRepository } from "./practice.repository.js";
 
 export const practiceService = {
 
-  async getActiveSessionCount() {
-    const count = await practiceRepository.getActiveSessionCount();
-    return { count };
-  },
+  // SESSION TRACKING DISABLED
+  // async getActiveSessionCount() {
+  //   const count = await practiceRepository.getActiveSessionCount();
+  //   return { count };
+  // },
 
   async getLikeCount(question_id: number) {
     const count = await practiceRepository.getLikeCount(question_id);
@@ -43,20 +44,21 @@ export const practiceService = {
     return practiceRepository.likeComment(comment_id);
   },
 
-  async startSession(user_id: number) {
-    const session = await practiceRepository.startSession(user_id);
-    return { session_id: session.id };
-  },
+  // SESSION TRACKING DISABLED
+  // async startSession(user_id: number) {
+  //   const session = await practiceRepository.startSession(user_id);
+  //   return { session_id: session.id };
+  // },
 
-  async heartbeatSession(session_id: number, user_id: number, seconds: number) {
-    await practiceRepository.recordSessionTime(session_id, user_id, seconds, false);
-    return { ok: true };
-  },
+  // async heartbeatSession(session_id: number, user_id: number, seconds: number) {
+  //   await practiceRepository.recordSessionTime(session_id, user_id, seconds, false);
+  //   return { ok: true };
+  // },
 
-  async endSession(session_id: number, user_id: number, seconds: number) {
-    await practiceRepository.recordSessionTime(session_id, user_id, seconds, true);
-    return { ok: true };
-  },
+  // async endSession(session_id: number, user_id: number, seconds: number) {
+  //   await practiceRepository.recordSessionTime(session_id, user_id, seconds, true);
+  //   return { ok: true };
+  // },
 
   async getUserStats(user_id: number) {
     return practiceRepository.getUserStats(user_id);
