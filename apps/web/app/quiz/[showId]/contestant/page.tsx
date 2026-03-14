@@ -9,6 +9,24 @@ const LOGO = "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png";
 
 type ContestantSession = { id: number; name: string; side: "LEFT" | "RIGHT"; show_id: number; session_token: string };
 type BuzzWinner = { contestantId: number; side: "LEFT" | "RIGHT"; name: string; delta_ms: number };
+type QuizQuestion = {
+  id: number;
+  question_text: string;
+  options: string[];
+  genre: string;
+  order_index: number;
+  status: string;
+  correct_index: number;
+  image_url?: string | null;
+};
+
+const OPTION_LABELS = ["A", "B", "C", "D"];
+const GENRE_LABEL: Record<string, string> = {
+  CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
+  SPORTS: "Sports", GEOGRAPHY: "Geography", GENERAL_KNOWLEDGE: "General Knowledge",
+  TECHNOLOGY: "Technology", ENTERTAINMENT: "Entertainment", LITERATURE: "Literature",
+  MATHEMATICS: "Mathematics",
+};
 
 export default function ContestantPage() {
   const { showId } = useParams<{ showId: string }>();
@@ -24,10 +42,9 @@ export default function ContestantPage() {
   const buzzrAudioRef = useRef<HTMLAudioElement | null>(null);
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
-  // questionId to buzz against — set when question_active arrives
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
-  const [questionNumber, setQuestionNumber] = useState<number | null>(null); // order_index + 1
-  // true only after server confirms join_show (contestantId is set on socket)
+  const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
+  const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
   const [socketReady, setSocketReady] = useState(false);
 
   // Restore session from localStorage
@@ -53,19 +70,17 @@ export default function ContestantPage() {
     setSession(data); setLoggingIn(false);
   }
 
-  // Fetch current show state and apply active question if any
   function syncFromRest() {
     fetch(`${API}/quiz/shows/${showId}`)
       .then((r) => r.json())
       .then((show) => {
         if (show.status === "FINISHED") { setShowEnded(true); return; }
-        // Only enable buzzer for ACTIVE questions — BUZZED questions come via buzz_winner replay
         const activeQ = (show.questions ?? []).find(
-          (q: { status: string }) => q.status === "ACTIVE"
+          (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
         );
         if (activeQ) {
-          setActiveQuestionId(activeQ.id);
-          setQuestionNumber((activeQ as { order_index: number }).order_index + 1);
+          setCurrentQuestion(activeQ as QuizQuestion);
+          setActiveQuestionId(activeQ.status === "ACTIVE" ? activeQ.id : null);
         }
       })
       .catch(() => {});
@@ -100,16 +115,18 @@ export default function ContestantPage() {
       console.log("[ws] pong_test received — WebSocket is working!");
     });
 
-    socket.on("question_active", ({ question }: { question: { id: number; status: string; order_index: number } }) => {
+    socket.on("question_active", ({ question }: { question: QuizQuestion }) => {
       console.log("[ws] question_active received. id=", question.id, "status=", question.status);
       if (question.status === "BUZZED") {
-        console.log("[ws] question is BUZZED — waiting for buzz_winner, not enabling buzzer");
+        console.log("[ws] question is BUZZED — showing question, not enabling buzzer");
+        setCurrentQuestion(question);
         return;
       }
+      setCurrentQuestion(question);
       setActiveQuestionId(question.id);
-      setQuestionNumber(question.order_index + 1);
       setBuzzWinner(null);
       setHasBuzzed(false);
+      setRevealedIndex(null);
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -125,8 +142,17 @@ export default function ContestantPage() {
       if (!is_winner) setHasBuzzed(true);
     });
 
+    socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
+      setRevealedIndex(correct_index);
+      setBuzzWinner(null);
+    });
+
+    socket.on("question_unreveal", () => {
+      setRevealedIndex(null);
+    });
+
     socket.on("answer_result", () => {
-      // Question may reset (wrong answer) — wait for next question_active to re-enable buzzer
+      // Question may reset — wait for next question_active to re-enable buzzer
     });
 
     socket.on("show_ended", () => {
@@ -200,7 +226,7 @@ export default function ContestantPage() {
   const iWon = buzzWinner?.contestantId === session.id;
   const theyWon = buzzWinner && !iWon;
 
-  const bgColor = iWon ? "#7c2d12" : buzzWinner ? "#431407" : "black";
+  const bgColor = iWon ? "#7c2d12" : theyWon ? "#431407" : "black";
   const btnBg = hasBuzzed || theyWon
     ? "rgba(255,255,255,0.08)"
     : canBuzz
@@ -211,46 +237,95 @@ export default function ContestantPage() {
   const btnShadow = canBuzz ? "0 8px 0 #991b1b, 0 12px 24px rgba(0,0,0,0.6)" : "none";
 
   return (
-    <>
-      <div
-        className="min-h-screen flex flex-col items-center justify-between py-10 px-6"
-        style={{ background: bgColor, transition: "background 0.4s ease" }}
-      >
-        {/* Top: name + side */}
-        <div className="flex items-center gap-2">
-          <img src={LOGO} alt="OpenSchools" style={{ width: 28, height: 28, objectFit: "contain" }} />
-          <span className="text-zinc-400 text-sm font-semibold">{session.name}</span>
-          <span className="text-zinc-600 text-xs ml-1">{session.side}</span>
-        </div>
+    <div
+      className="min-h-screen flex flex-col"
+      style={{ background: bgColor, transition: "background 0.4s ease" }}
+    >
+      {/* Header */}
+      <div className="flex items-center gap-2 px-5 pt-6 pb-3 flex-shrink-0">
+        <img src={LOGO} alt="OpenSchools" style={{ width: 28, height: 28, objectFit: "contain" }} />
+        <span className="text-zinc-400 text-sm font-semibold">{session.name}</span>
+        <span className="text-zinc-600 text-xs ml-1">{session.side}</span>
+      </div>
 
-        {/* Middle: status text */}
-        <div className="text-center">
-          {buzzWinner ? (
-            <>
-              <p className="text-orange-400 text-5xl font-black mb-2">🔔</p>
-              <p className="text-orange-300 text-2xl font-black">{buzzWinner.name} buzzed!</p>
-              <p className="text-zinc-500 text-sm mt-1">{(buzzWinner.delta_ms / 1000).toFixed(2)}s reaction</p>
-            </>
-          ) : activeQuestionId ? (
-            <>
-              {questionNumber !== null && (
-                <p className="text-zinc-400 text-sm font-bold mb-1">Q{questionNumber}</p>
-              )}
-              <p className="text-zinc-500 text-base">Question is live — buzz in!</p>
-            </>
-          ) : (
+      {/* Question + Options */}
+      <div className="flex-1 flex flex-col px-5 gap-3 overflow-y-auto pb-3">
+        {currentQuestion ? (
+          <>
+            {/* Q number + genre */}
+            <div className="flex items-center gap-2">
+              <span className="text-zinc-500 text-xs">Q{currentQuestion.order_index + 1}</span>
+              <span className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+                {GENRE_LABEL[currentQuestion.genre] ?? currentQuestion.genre}
+              </span>
+            </div>
+
+            {/* Question image */}
+            {currentQuestion.image_url && (
+              <div className="rounded-2xl overflow-hidden" style={{ height: 130, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <img src={currentQuestion.image_url} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} />
+              </div>
+            )}
+
+            {/* Question text */}
+            <div className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)" }}>
+              <p className="text-white text-base font-bold leading-snug text-center">
+                {currentQuestion.question_text}
+              </p>
+            </div>
+
+            {/* Options — read-only, no onClick */}
+            <div className="grid grid-cols-2 gap-2">
+              {currentQuestion.options.map((opt, i) => {
+                const isRevealed = revealedIndex === i;
+                return (
+                  <div
+                    key={i}
+                    className="rounded-xl p-3 flex items-start gap-2"
+                    style={{
+                      background: isRevealed ? "rgba(34,197,94,0.2)" : "rgba(255,255,255,0.07)",
+                      border: isRevealed ? "1px solid #22c55e" : "1px solid rgba(255,255,255,0.1)",
+                      boxShadow: isRevealed ? "0 0 20px rgba(34,197,94,0.25)" : undefined,
+                    }}
+                  >
+                    <span
+                      className="text-xs font-black w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5"
+                      style={{ background: isRevealed ? "#22c55e" : "rgba(255,255,255,0.15)", color: "white" }}
+                    >
+                      {OPTION_LABELS[i]}
+                    </span>
+                    <span className={`text-sm leading-snug font-medium ${isRevealed ? "text-green-200" : "text-zinc-300"}`}>
+                      {opt}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center">
             <p className="text-zinc-600 text-base">Waiting for the host…</p>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Bottom: BUZZ button */}
+        {/* Buzz status */}
+        {buzzWinner && (
+          <div className="text-center py-2">
+            <p className="text-orange-400 text-4xl font-black mb-1">🔔</p>
+            <p className="text-orange-300 text-xl font-black">{buzzWinner.name} buzzed!</p>
+            <p className="text-zinc-500 text-sm mt-1">{(buzzWinner.delta_ms / 1000).toFixed(2)}s reaction</p>
+          </div>
+        )}
+      </div>
+
+      {/* Buzz button — fixed at bottom */}
+      <div className="px-6 pb-10 pt-4 flex-shrink-0">
         <button
           onPointerDown={canBuzz ? buzz : undefined}
           disabled={!canBuzz}
           className="buzz-btn w-full rounded-3xl font-black text-3xl tracking-widest select-none"
           style={{
-            maxWidth: 340,
-            height: 120,
+            height: 100,
             background: btnBg,
             color: btnColor,
             border: "none",
@@ -262,6 +337,6 @@ export default function ContestantPage() {
           {btnLabel}
         </button>
       </div>
-    </>
+    </div>
   );
 }
