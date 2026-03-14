@@ -157,6 +157,13 @@ export default function StreamWidget() {
     stopQuestionSong();
   }
 
+  function stopBuzzr() {
+    if (buzzrAudioRef.current) {
+      buzzrAudioRef.current.pause();
+      buzzrAudioRef.current.currentTime = 0;
+    }
+  }
+
   // Stop question song when countdown hits 0 (timer audio plays to natural end)
   useEffect(() => { if (timeLeft === 0) stopQuestionSong(); }, [timeLeft]);
 
@@ -453,6 +460,7 @@ export default function StreamWidget() {
     if (!winner && !sc) return; // no buzz yet — clicking does nothing
 
     markInFlightRef.current = true;
+    stopBuzzr();
     const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
     if (isCorrect) {
