@@ -299,6 +299,9 @@ Output format:
   // Looks up the winning buzz by questionId. DB write completes well within
   // human reaction time (~200ms) so this will always find the record.
   async markResultByQuestion(questionId: number, isCorrect: boolean) {
+    const t0 = Date.now();
+    const ts = (label: string) => console.log(`[markResultByQuestion:${label}] +${Date.now() - t0}ms`);
+
     // Buzz is written to DB asynchronously after the in-memory winner broadcast.
     // If the host clicks before the write finishes, retry up to 3 times (300ms apart).
     // orderBy id desc = most recent winner (question may have been re-activated, creating multiple is_winner rows)
@@ -307,18 +310,22 @@ Output format:
       include: { contestant: true },
       orderBy: { id: "desc" },
     });
+    ts("findWinningBuzz(1)");
     for (let attempt = 0; !winningBuzz && attempt < 3; attempt++) {
+      console.log(`[markResultByQuestion] buzz not found yet — waiting 300ms (attempt ${attempt + 1}/3) +${Date.now() - t0}ms`);
       await new Promise((r) => setTimeout(r, 300));
       winningBuzz = await prisma.quizBuzz.findFirst({
         where: { question_id: questionId, is_winner: true },
         include: { contestant: true },
         orderBy: { id: "desc" },
       });
+      ts(`findWinningBuzz(retry${attempt + 1})`);
     }
     if (!winningBuzz) throw new Error(`No winning buzz found for question ${questionId}`);
     console.log(`[markResultByQuestion] winningBuzz id=${winningBuzz.id} contestantId=${winningBuzz.contestant_id} contestant=${winningBuzz.contestant.name} isCorrect=${isCorrect}`);
 
     await prisma.quizBuzz.update({ where: { id: winningBuzz.id }, data: { is_correct: isCorrect } });
+    ts("updateBuzz");
 
     // Last question in the show is worth 10 points; all others are worth 1
     const lastQ = await prisma.quizQuestion.findFirst({
@@ -326,6 +333,7 @@ Output format:
       orderBy: { order_index: "desc" },
       select: { id: true },
     });
+    ts("findLastQuestion");
     const points = lastQ?.id === questionId ? 10 : 1;
 
     let secondChanceContestant = null;
@@ -335,6 +343,7 @@ Output format:
         where: { id: winningBuzz.contestant_id },
         data: { score: { increment: points } },
       });
+      ts("updateScore");
       // Reveal the question immediately — keeps DB state clean and prevents
       // syncFromRest on contestant pages from finding a stale BUZZED question
       // and disabling the buzzer on the next question.
@@ -342,12 +351,14 @@ Output format:
         where: { id: questionId },
         data: { status: "REVEALED" },
       });
+      ts("revealQuestion");
       correctIndex = revealedQ.correct_index;
     } else {
       secondChanceContestant = await prisma.quizContestant.findFirst({
         where: { show_id: winningBuzz.contestant.show_id, id: { not: winningBuzz.contestant_id } },
         select: { id: true, name: true, side: true },
       });
+      ts("findSecondChance");
       console.log(`[markResultByQuestion] wrong answer — winner=${winningBuzz.contestant.name}(id=${winningBuzz.contestant_id}) secondChance=${secondChanceContestant?.name}(id=${secondChanceContestant?.id} side=${secondChanceContestant?.side})`);
     }
     const contestants = await prisma.quizContestant.findMany({
@@ -355,6 +366,7 @@ Output format:
       select: { id: true, name: true, side: true, score: true },
       orderBy: { side: "asc" },
     });
+    ts("fetchContestants — TOTAL before emit");
     return { buzz: winningBuzz, contestants, secondChanceContestant, correctIndex };
   },
 

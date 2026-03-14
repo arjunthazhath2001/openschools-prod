@@ -341,7 +341,10 @@ export default function StreamWidget() {
       setColorMode("none");
     });
 
-    socket.on("scores_update", ({ contestants: c }: { contestants: Contestant[] }) => setContestants(c));
+    socket.on("scores_update", ({ contestants: c }: { contestants: Contestant[] }) => {
+      console.log(`[scores_update] received at ${new Date().toISOString()} — scores:`, c.map((x) => `${x.name}:${x.score}`).join(", "));
+      setContestants(c);
+    });
 
     socket.on("show_ended", ({ contestants: c }: { contestants: Contestant[] }) => {
       setContestants(c);
@@ -472,6 +475,8 @@ export default function StreamWidget() {
     if (!winner && !sc) return; // no buzz yet — clicking does nothing
 
     markInFlightRef.current = true;
+    const clickT0 = Date.now();
+    console.log(`[handleOptionClick] option ${i} clicked at t=0`);
     stopBuzzr();
     const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
@@ -486,14 +491,15 @@ export default function StreamWidget() {
     const done = () => { markInFlightRef.current = false; };
 
     if (winner) {
-      console.log(`[handleOptionClick] first attempt — questionId=${winner.questionId} isCorrect=${isCorrect}`);
+      console.log(`[handleOptionClick] fetching /mark — questionId=${winner.questionId} isCorrect=${isCorrect}`);
       fetch(`${API}/quiz/shows/${showId}/questions/${winner.questionId}/mark`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_correct: isCorrect }),
-      }).then(done).catch((err) => { console.error("[handleOptionClick] /mark failed:", err); done(); });
+      }).then((r) => { console.log(`[handleOptionClick] /mark response received +${Date.now() - clickT0}ms status=${r.status}`); done(); })
+        .catch((err) => { console.error("[handleOptionClick] /mark failed:", err); done(); });
     } else if (sc) {
-      console.log(`[handleOptionClick] second chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
+      console.log(`[handleOptionClick] fetching /second-chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
       fetch(`${API}/quiz/shows/${showId}/questions/${sc.questionId}/second-chance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

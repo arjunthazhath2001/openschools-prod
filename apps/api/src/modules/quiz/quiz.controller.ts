@@ -172,9 +172,10 @@ export const quizController = {
   },
 
   async markResultByQuestion(req: Request, res: Response) {
+    const t0 = Date.now();
     const showId = Number(req.params["showId"]);
     const questionId = Number(req.params["questionId"]);
-    console.log(`[markResultByQuestion] showId=${showId} questionId=${questionId} body=`, req.body);
+    console.log(`[markResultByQuestion:controller] RECEIVED showId=${showId} questionId=${questionId} is_correct=${req.body?.is_correct}`);
     if (isNaN(showId) || isNaN(questionId)) {
       res.status(400).json({ error: "Invalid id" }); return;
     }
@@ -186,7 +187,7 @@ export const quizController = {
     const { buzz, contestants, secondChanceContestant, correctIndex } =
       await quizService.markResultByQuestion(questionId, is_correct);
 
-    console.log(`[markResultByQuestion] done — buzzId=${buzz.id} contestantId=${buzz.contestant_id} isCorrect=${is_correct} scores=`, contestants.map(c => `${c.name}:${c.score}`));
+    console.log(`[markResultByQuestion:controller] service done +${Date.now() - t0}ms — emitting scores_update now`);
 
     getIo().to(`show:${showId}`).emit("answer_result", {
       result: is_correct ? "correct" : "wrong",
