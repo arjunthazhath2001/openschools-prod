@@ -97,6 +97,29 @@ export function attachQuizWs(io: Server) {
       } else {
         // Spectator / host (no contestant identity)
         socket.emit("joined", { ok: true });
+
+        // Replay current buzz state so a reconnecting stream widget doesn't miss events.
+        // (Socket.IO rooms are cleared on disconnect — a brief reconnect will miss broadcasts.)
+        if (revealedShows.has(showId)) {
+          socket.emit("cover_reveal");
+          const show = await quizService.getShow(showId);
+          const activeQ = show?.questions?.find(
+            (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
+          );
+          if (activeQ?.status === "BUZZED") {
+            const winningBuzz = await quizService.getWinningBuzz(activeQ.id);
+            if (winningBuzz) {
+              console.log(`[join_show] → replaying buzz_winner to stream widget for questionId=${activeQ.id} winner=${winningBuzz.contestant.name}`);
+              socket.emit("buzz_winner", {
+                contestantId: winningBuzz.contestant_id,
+                side: winningBuzz.contestant.side,
+                name: winningBuzz.contestant.name,
+                delta_ms: winningBuzz.delta_ms,
+                questionId: activeQ.id,
+              });
+            }
+          }
+        }
       }
     });
 
@@ -133,21 +156,25 @@ export function attachQuizWs(io: Server) {
       console.log(`[buzz] received — contestantId=${contestantId} showId=${showId} questionId=${questionId}`);
 
       if (!contestantId || !showId || !questionId) {
-        console.log(`[buzz] DROPPED — missing identity. join_show not yet processed?`);
+        console.log(`[buzz] DROPPED — missing identity. contestantId=${contestantId} showId=${showId} questionId=${questionId}. join_show not yet processed?`);
         return;
       }
 
       // ── Synchronous winner check — guaranteed no race condition ──────────
-      const isWinner = !buzzLocks.has(questionId);
+      const existingWinner = buzzLocks.get(questionId);
+      const isWinner = existingWinner === undefined;
       if (isWinner) {
         buzzLocks.set(questionId, contestantId);
+      } else {
+        console.log(`[buzz] LOST — questionId=${questionId} already won by contestantId=${existingWinner}. loser=contestantId=${contestantId}`);
       }
 
       const delta_ms = Date.now() - (questionActivatedAt.get(questionId) ?? Date.now());
 
       if (isWinner) {
         // Broadcast IMMEDIATELY — no DB wait
-        console.log(`[buzz] IN-MEMORY WINNER — broadcasting buzz_winner instantly. contestantId=${contestantId} questionId=${questionId}`);
+        const roomSockets = io.sockets.adapter.rooms.get(`show:${showId}`);
+        console.log(`[buzz] IN-MEMORY WINNER — broadcasting buzz_winner instantly. contestantId=${contestantId} questionId=${questionId} roomSize=${roomSockets?.size ?? 0}`);
         io.to(`show:${showId}`).emit("buzz_winner", {
           contestantId,
           side,

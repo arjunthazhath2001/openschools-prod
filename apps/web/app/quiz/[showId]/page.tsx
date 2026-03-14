@@ -314,6 +314,12 @@ export default function StreamWidget() {
       startTimer();
     });
 
+    socket.on("buzz_cancelled", ({ questionId }: { questionId: number }) => {
+      console.log(`[buzz_cancelled] received — questionId=${questionId}. clearing buzz winner.`);
+      setBuzzWinner(null);
+      setColorMode("none");
+    });
+
     socket.on("scores_update", ({ contestants: c }: { contestants: Contestant[] }) => setContestants(c));
 
     socket.on("show_ended", ({ contestants: c }: { contestants: Contestant[] }) => {
