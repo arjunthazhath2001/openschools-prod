@@ -160,7 +160,8 @@ export default function StreamWidget() {
   function stopBuzzr() {
     if (buzzrAudioRef.current) {
       buzzrAudioRef.current.pause();
-      buzzrAudioRef.current.currentTime = 0;
+      buzzrAudioRef.current.src = "";   // disconnect media resource — forces full stop even if play() was still pending
+      buzzrAudioRef.current = null;     // next buzz_winner will create a fresh Audio object
     }
   }
 
@@ -190,6 +191,7 @@ export default function StreamWidget() {
 
   function playWrongAnswer() {
     stopTimer();
+    stopBuzzr();
     if (!wrongAudioRef.current) {
       wrongAudioRef.current = new Audio("/wrong-answer.mp3");
       wrongAudioRef.current.volume = 1.0;
@@ -201,6 +203,7 @@ export default function StreamWidget() {
   function playRightAnswer() {
     stopTimer();
     stopQuestionSong();
+    stopBuzzr();
     if (!rightAudioRef.current) {
       rightAudioRef.current = new Audio("/right-ans.mp3");
       rightAudioRef.current.volume = 1.0;
