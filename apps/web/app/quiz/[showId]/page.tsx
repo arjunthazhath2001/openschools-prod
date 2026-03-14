@@ -280,7 +280,14 @@ export default function StreamWidget() {
       setRevealedIndex(null);
       setSelectedIndex(null);
       setImageExpanded(false);
-      startTimer("socket:question_active");
+      // Skip startTimer if this tab's spacebar already started the timer for this same question.
+      // displayIdRef still holds the pre-setDisplayId value here (state update is async).
+      const alreadyRunning = displayIdRef.current === q.id && countdownRef.current !== null;
+      if (alreadyRunning) {
+        console.log(`[socket:question_active] qId=${q.id} — timer already running on this tab, skipping restart`);
+      } else {
+        startTimer("socket:question_active");
+      }
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
