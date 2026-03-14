@@ -39,7 +39,6 @@ export default function ContestantPage() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
-  const buzzrAudioRef = useRef<HTMLAudioElement | null>(null);
   const [hasBuzzed, setHasBuzzed] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
@@ -141,9 +140,6 @@ export default function ContestantPage() {
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
       console.log("[ws] buzz_winner received:", data);
-      if (!buzzrAudioRef.current) buzzrAudioRef.current = new Audio("/buzzr.mp3");
-      buzzrAudioRef.current.currentTime = 0;
-      buzzrAudioRef.current.play().catch(() => {});
       setBuzzWinner(data);
     });
 
