@@ -98,10 +98,12 @@ export function attachQuizWs(io: Server) {
         // Spectator / host (no contestant identity)
         socket.emit("joined", { ok: true });
 
-        // Replay current buzz state so a reconnecting stream widget doesn't miss events.
+        // Replay current buzz state so a reconnecting stream widget doesn't miss buzz events.
         // (Socket.IO rooms are cleared on disconnect — a brief reconnect will miss broadcasts.)
+        // NOTE: We intentionally do NOT replay cover_reveal here.
+        // On a socket reconnect the React component is still alive and coverVisible stays false.
+        // On a page refresh the cover must start visible — the host controls it with spacebar.
         if (revealedShows.has(showId)) {
-          socket.emit("cover_reveal");
           const show = await quizService.getShow(showId);
           const activeQ = show?.questions?.find(
             (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
