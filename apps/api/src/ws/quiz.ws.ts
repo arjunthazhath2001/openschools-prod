@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import { quizService } from "../modules/quiz/quiz.service.js";
+import { quizService, cacheBuzzWinner, evictBuzzWinner } from "../modules/quiz/quiz.service.js";
 
 // Tracks which shows have had their cover revealed (in-memory — lives for server lifetime)
 const revealedShows = new Set<number>();
@@ -18,6 +18,7 @@ const questionActivatedAt = new Map<number, number>();
  */
 export function setQuestionActive(questionId: number, activatedAt: number) {
   buzzLocks.delete(questionId);
+  evictBuzzWinner(questionId);
   questionActivatedAt.set(questionId, activatedAt);
 }
 
@@ -201,6 +202,22 @@ export function attachQuizWs(io: Server) {
           return;
         }
         if (buzz.is_winner) {
+          // Populate in-memory cache so markResultByQuestion skips the DB lookup (~600ms saved)
+          cacheBuzzWinner(questionId, {
+            id: buzz.id,
+            question_id: buzz.question_id,
+            contestant_id: buzz.contestant_id,
+            is_winner: true,
+            delta_ms: buzz.delta_ms,
+            contestant: {
+              id: buzz.contestant.id,
+              show_id: showId,
+              name: buzz.contestant.name,
+              side: buzz.contestant.side,
+              score: buzz.contestant.score,
+            },
+            question: buzz.question ? { correct_index: buzz.question.correct_index } : null,
+          });
           // Send the real DB buzz ID to the host so it can enable ✓/✗ buttons
           console.log(`[buzz] DB write done — emitting buzz_confirmed. buzzId=${buzz.id}`);
           io.to(`show:${showId}`).emit("buzz_confirmed", { buzzId: buzz.id });

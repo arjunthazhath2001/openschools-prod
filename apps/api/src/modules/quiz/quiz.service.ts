@@ -39,6 +39,27 @@ async function fetchWikipediaImage(subject: string): Promise<string | null> {
   }
 }
 
+// ── In-memory buzz winner cache ────────────────────────────────────────────
+// Populated by quiz.ws.ts after the background DB write completes.
+// Keyed by questionId. Eliminates the ~600ms findFirst query in markResultByQuestion.
+interface BuzzWinnerSnapshot {
+  id: number;
+  question_id: number;
+  contestant_id: number;
+  is_winner: true;
+  delta_ms: number;
+  contestant: { id: number; show_id: number; name: string; side: string; score: number };
+  question: { correct_index: number } | null;
+}
+const _buzzWinnerCache = new Map<number, BuzzWinnerSnapshot>();
+
+export function cacheBuzzWinner(questionId: number, entry: BuzzWinnerSnapshot) {
+  _buzzWinnerCache.set(questionId, entry);
+}
+export function evictBuzzWinner(questionId: number) {
+  _buzzWinnerCache.delete(questionId);
+}
+
 export const quizService = {
   async createShow(title: string) {
     return prisma.quizShow.create({ data: { title } });
@@ -290,7 +311,10 @@ Output format:
 
       return tx.quizBuzz.create({
         data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
-        include: { contestant: { select: { name: true, side: true } } },
+        include: {
+          contestant: { select: { id: true, show_id: true, name: true, side: true, score: true } },
+          question: { select: { correct_index: true } },
+        },
       });
     });
   },
@@ -302,23 +326,34 @@ Output format:
     const t0 = Date.now();
     const ts = (label: string) => console.log(`[markResultByQuestion:${label}] +${Date.now() - t0}ms`);
 
-    // Buzz is written to DB asynchronously after the in-memory winner broadcast.
-    // If the host clicks before the write finishes, retry up to 3 times (300ms apart).
-    let winningBuzz = await prisma.quizBuzz.findFirst({
-      where: { question_id: questionId, is_winner: true },
-      include: { contestant: true, question: { select: { correct_index: true } } },
-      orderBy: { id: "desc" },
-    });
-    ts("findWinningBuzz(1)");
-    for (let attempt = 0; !winningBuzz && attempt < 3; attempt++) {
-      console.log(`[markResultByQuestion] buzz not found yet — waiting 300ms (attempt ${attempt + 1}/3) +${Date.now() - t0}ms`);
-      await new Promise((r) => setTimeout(r, 300));
+    // Fast path: use in-memory cache populated by quiz.ws.ts after DB write completes.
+    // This eliminates the ~600ms findFirst round-trip to Neon.
+    const cached = _buzzWinnerCache.get(questionId);
+    let winningBuzz: BuzzWinnerSnapshot | Awaited<ReturnType<typeof prisma.quizBuzz.findFirst<{
+      include: { contestant: true; question: { select: { correct_index: true } } };
+    }>>> = cached ?? null;
+
+    if (cached) {
+      ts("findWinningBuzz(cache-hit)");
+    } else {
+      // Slow path: cache miss (e.g. server restarted between buzz and host click).
+      // Retry up to 3 times in case the background DB write hasn't finished yet.
       winningBuzz = await prisma.quizBuzz.findFirst({
         where: { question_id: questionId, is_winner: true },
         include: { contestant: true, question: { select: { correct_index: true } } },
         orderBy: { id: "desc" },
       });
-      ts(`findWinningBuzz(retry${attempt + 1})`);
+      ts("findWinningBuzz(db-miss-1)");
+      for (let attempt = 0; !winningBuzz && attempt < 3; attempt++) {
+        console.log(`[markResultByQuestion] buzz not found yet — waiting 300ms (attempt ${attempt + 1}/3) +${Date.now() - t0}ms`);
+        await new Promise((r) => setTimeout(r, 300));
+        winningBuzz = await prisma.quizBuzz.findFirst({
+          where: { question_id: questionId, is_winner: true },
+          include: { contestant: true, question: { select: { correct_index: true } } },
+          orderBy: { id: "desc" },
+        });
+        ts(`findWinningBuzz(db-retry${attempt + 1})`);
+      }
     }
     if (!winningBuzz) throw new Error(`No winning buzz found for question ${questionId}`);
     console.log(`[markResultByQuestion] winningBuzz id=${winningBuzz.id} contestantId=${winningBuzz.contestant_id} contestant=${winningBuzz.contestant.name} isCorrect=${isCorrect}`);
