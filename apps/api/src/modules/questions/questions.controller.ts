@@ -133,4 +133,13 @@ export const questionsController = {
     await cacheDelPattern("q:*");
     res.json(result);
   },
+
+  async deleteQuestion(req: Request, res: Response) {
+    try {
+      const { id } = questionIdParamSchema.parse(req.params);
+      await questionsService.deleteQuestion(id);
+      await cacheDelPattern("q:*");
+      res.json({ message: "Deleted" });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Delete failed" }); }
+  },
 };

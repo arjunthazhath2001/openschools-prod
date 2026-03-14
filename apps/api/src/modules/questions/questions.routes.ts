@@ -22,8 +22,9 @@ router.get("/batches",        questionsController.getBatches);
 router.patch("/batches/:id",  questionsController.updateBatch);
 
 // ─── Questions ────────────────────────────────────────────────────────────────
-router.get("/",       questionsController.getQuestions);
-router.get("/:id",    questionsController.getQuestion);
-router.patch("/:id",  questionsController.updateQuestion);
+router.get("/",         questionsController.getQuestions);
+router.get("/:id",      questionsController.getQuestion);
+router.patch("/:id",    questionsController.updateQuestion);
+router.delete("/:id",   questionsController.deleteQuestion);
 
 export default router;

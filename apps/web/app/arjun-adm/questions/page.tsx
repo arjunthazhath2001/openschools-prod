@@ -212,12 +212,14 @@ interface QuestionRowProps {
   onToggle:  (id: number, current: boolean) => void;
   onApprove: (id: number, current: boolean) => void;
   onReject:  (id: number) => void;
+  onDelete:  (id: number) => void;
   toggling:  boolean;
   approving: boolean;
   rejecting: boolean;
+  deleting:  boolean;
 }
 
-function QuestionRow({ q, onToggle, onApprove, onReject, toggling, approving, rejecting }: QuestionRowProps) {
+function QuestionRow({ q, onToggle, onApprove, onReject, onDelete, toggling, approving, rejecting, deleting }: QuestionRowProps) {
   const [expanded, setExpanded] = useState(false);
   const date = new Date(q.generation_batch.generated_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
 
@@ -268,6 +270,15 @@ function QuestionRow({ q, onToggle, onApprove, onReject, toggling, approving, re
                 q.is_active ? "border-red-800 text-red-400 hover:bg-red-950" : "border-green-800 text-green-400 hover:bg-green-950"
               }`}>
               {toggling ? "..." : q.is_active ? "Off" : "On"}
+            </button>
+            <button
+              onClick={() => {
+                if (window.confirm(`Delete question #${q.id}? This cannot be undone.`)) onDelete(q.id);
+              }}
+              disabled={deleting}
+              className="text-xs px-1.5 py-0.5 rounded border border-red-900 text-red-500 hover:bg-red-950 transition-colors disabled:opacity-40"
+            >
+              {deleting ? "..." : "Delete"}
             </button>
           </div>
         </td>
@@ -331,6 +342,7 @@ export default function QuestionsPage() {
   const [togglingQId,      setTogglingQId]      = useState<number | null>(null);
   const [approvingQId,     setApprovingQId]     = useState<number | null>(null);
   const [rejectingQId,     setRejectingQId]     = useState<number | null>(null);
+  const [deletingQId,      setDeletingQId]      = useState<number | null>(null);
   const [qFilterBatchId,   setQFilterBatchId]   = useState("");
   const [qFilterSylId,     setQFilterSylId]     = useState("");
   const [qFilterUnitId,    setQFilterUnitId]    = useState("");
@@ -461,6 +473,14 @@ export default function QuestionsPage() {
     const res = await fetch(`${API}/questions/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_approved: false, is_active: false }) });
     if (res.ok) setQuestions((p) => p.map((q) => q.id === id ? { ...q, is_approved: false, is_active: false } : q));
     setRejectingQId(null);
+  }
+
+  async function deleteQuestion(id: number) {
+    setDeletingQId(id);
+    const res = await fetch(`${API}/questions/${id}`, { method: "DELETE" });
+    if (res.ok) setQuestions((p) => p.filter((q) => q.id !== id));
+    else setError("Failed to delete question");
+    setDeletingQId(null);
   }
 
   // ─── Render ───────────────────────────────────────────────────────────────
@@ -665,8 +685,8 @@ export default function QuestionsPage() {
                 </thead>
                 <tbody>
                   {questions.map((q) => (
-                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion} onReject={rejectQuestion}
-                      toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} />
+                    <QuestionRow key={q.id} q={q} onToggle={toggleQuestion} onApprove={approveQuestion} onReject={rejectQuestion} onDelete={deleteQuestion}
+                      toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} deleting={deletingQId === q.id} />
                   ))}
                 </tbody>
               </table>

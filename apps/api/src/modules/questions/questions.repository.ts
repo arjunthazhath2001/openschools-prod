@@ -51,6 +51,19 @@ export const questionsRepository = {
 
   updateBatch: (id: number, data: any) => prisma.generationBatch.update({ where: { id }, data }),
 
+  // ─── Delete a single question (clears FK references first) ───────────────
+  deleteQuestion: async (id: number) => {
+    await prisma.marketingPaperQuestion.deleteMany({ where: { question_id: id } });
+    await prisma.questionReport.deleteMany(        { where: { question_id: id } });
+    await prisma.questionComment.deleteMany(       { where: { question_id: id } });
+    await prisma.questionLike.deleteMany(          { where: { question_id: id } });
+    await prisma.questionView.deleteMany(          { where: { question_id: id } });
+    await prisma.teacherQuestionUsage.deleteMany(  { where: { question_id: id } });
+    await prisma.contestSubmission.deleteMany(     { where: { question_id: id } });
+    await prisma.contestQuestion.deleteMany(       { where: { question_id: id } });
+    return prisma.question.delete({ where: { id } });
+  },
+
   deactivateBatchWithQuestions: (id: number) =>
     prisma.$transaction([
       prisma.question.updateMany({ where: { generation_batch_id: id }, data: { is_active: false } }),

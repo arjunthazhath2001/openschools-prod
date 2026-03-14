@@ -183,7 +183,7 @@ export const quizController = {
       res.status(400).json({ error: "is_correct (boolean) is required" }); return;
     }
 
-    const { buzz, contestants, secondChanceContestant } =
+    const { buzz, contestants, secondChanceContestant, correctIndex } =
       await quizService.markResultByQuestion(questionId, is_correct);
 
     console.log(`[markResultByQuestion] done — buzzId=${buzz.id} contestantId=${buzz.contestant_id} isCorrect=${is_correct} scores=`, contestants.map(c => `${c.name}:${c.score}`));
@@ -196,7 +196,15 @@ export const quizController = {
 
     getIo().to(`show:${showId}`).emit("scores_update", { contestants });
 
-    if (!is_correct && secondChanceContestant) {
+    if (is_correct && correctIndex !== null) {
+      // Auto-reveal so contestants' syncFromRest no longer finds this question as BUZZED
+      // reason="auto" tells the stream widget to skip duplicate sound/color (handleOptionClick already played it)
+      getIo().to(`show:${showId}`).emit("question_revealed", {
+        questionId,
+        correct_index: correctIndex,
+        reason: "auto",
+      });
+    } else if (!is_correct && secondChanceContestant) {
       getIo().to(`show:${showId}`).emit("second_chance_active", {
         questionId: buzz.question_id,
         contestantId: secondChanceContestant.id,

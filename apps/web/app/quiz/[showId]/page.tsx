@@ -244,7 +244,9 @@ export default function StreamWidget() {
     socket.on("connect", () => socket.emit("join_show", { showId: Number(showId) }));
 
     // Host panel spacebar emits cover_reveal — stream widget must respond too
+    // (Fires on OTHER stream widget tabs watching the same show; this tab dismisses via handleSpace)
     socket.on("cover_reveal", () => {
+      console.log("[cover_reveal] received from server — dismissing cover");
       audioUnlockedRef.current = true;
       setCoverVisible(false);
     });
@@ -298,9 +300,9 @@ export default function StreamWidget() {
       setBuzzWinner(null);
       setSecondChance(null);
       setQuestions((prev) => prev.map((q) => q.id === questionId ? { ...q, status: "REVEALED" } : q));
-      if (reason !== "second_chance") {
+      if (!reason) {
         // Manual reveal (A key) — set green and play sound
-        // For second_chance, handleOptionClick already set color+sound instantly; skip to avoid double-play
+        // For "second_chance" and "auto" (correct mark), handleOptionClick already set color+sound; skip double-play
         setColorMode("correct");
         playRightAnswer();
       }
@@ -391,6 +393,7 @@ export default function StreamWidget() {
     function handleSpace(e: KeyboardEvent) {
       if (e.code === "Space" && coverVisibleRef.current && dataReadyRef.current) {
         e.preventDefault();
+        console.log("[handleSpace] spacebar pressed — dismissing cover");
         coverVisibleRef.current = false; // update ref immediately — prevents double-fire if spacebar held/pressed twice
         audioUnlockedRef.current = true;
         setCoverVisible(false);

@@ -329,11 +329,20 @@ Output format:
     const points = lastQ?.id === questionId ? 10 : 1;
 
     let secondChanceContestant = null;
+    let correctIndex: number | null = null;
     if (isCorrect) {
       await prisma.quizContestant.update({
         where: { id: winningBuzz.contestant_id },
         data: { score: { increment: points } },
       });
+      // Reveal the question immediately — keeps DB state clean and prevents
+      // syncFromRest on contestant pages from finding a stale BUZZED question
+      // and disabling the buzzer on the next question.
+      const revealedQ = await prisma.quizQuestion.update({
+        where: { id: questionId },
+        data: { status: "REVEALED" },
+      });
+      correctIndex = revealedQ.correct_index;
     } else {
       secondChanceContestant = await prisma.quizContestant.findFirst({
         where: { show_id: winningBuzz.contestant.show_id, id: { not: winningBuzz.contestant_id } },
@@ -346,7 +355,7 @@ Output format:
       select: { id: true, name: true, side: true, score: true },
       orderBy: { side: "asc" },
     });
-    return { buzz: winningBuzz, contestants, secondChanceContestant };
+    return { buzz: winningBuzz, contestants, secondChanceContestant, correctIndex };
   },
 
   async markResult(buzzId: number, isCorrect: boolean) {

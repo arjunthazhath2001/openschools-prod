@@ -86,7 +86,10 @@ export default function ContestantPage() {
           console.log(`[syncFromRest] → setting activeQuestionId=${newId}${activeQ.status === "BUZZED" ? " (BUZZED → disabling buzzer)" : ""}`);
           setActiveQuestionId(newId);
         } else {
-          console.log(`[syncFromRest] → no active/buzzed question found; activeQuestionId unchanged`);
+          // No active/buzzed question — clear the buzzer so a stale activeQuestionId
+          // from a previous question doesn't leave canBuzz=true between questions.
+          console.log(`[syncFromRest] → no active/buzzed question found; clearing activeQuestionId`);
+          setActiveQuestionId(null);
         }
       })
       .catch(() => {});
@@ -152,6 +155,7 @@ export default function ContestantPage() {
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
       setRevealedIndex(correct_index);
       setBuzzWinner(null);
+      setActiveQuestionId(null); // question is done — buzzer disabled until next question_active
     });
 
     socket.on("question_unreveal", () => {
