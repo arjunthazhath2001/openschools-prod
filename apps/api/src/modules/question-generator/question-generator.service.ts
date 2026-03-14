@@ -98,6 +98,16 @@ Each object must have exactly these fields:
 MCQ ANSWER DISTRIBUTION RULE (CRITICAL):
 When generating multiple-choice questions, the correct answer MUST be distributed unpredictably across all options (A, B, C, D). Do NOT make the same option the correct answer for consecutive questions. Across a batch, correct answers must be spread roughly evenly — no single option should dominate. Actively vary which option is correct for each question.
 
+MCQ FORMATTING RULE (CRITICAL):
+When a question has multiple-choice options (A, B, C, D), you MUST place ALL options inside a fenced code block within question_text. Format exactly as:
+\`\`\`
+(A) ...
+(B) ...
+(C) ...
+(D) ...
+\`\`\`
+This ensures options render on separate lines and are clearly readable. Never write options inline as plain text outside a code block.
+
 SVG DIAGRAM RULES (apply whenever generating an SVG field):
 1. Use viewBox="0 0 480 320" — do NOT set fixed width/height attributes (use width="100%" instead).
 2. Background: transparent (no rect fill on the root <svg>).
