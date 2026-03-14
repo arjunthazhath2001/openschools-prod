@@ -1,18 +1,10 @@
 import type { ReactNode } from "react";
-import DashboardSidebar from "./components/DashboardSidebar";
-import DashboardHeader from "./components/DashboardHeader";
+import DashboardShell from "./components/DashboardShell";
+
 export const metadata = {
   title: "Dashboard — OpenSchools",
 };
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex min-h-screen" style={{ background: "var(--background)" }}>
-      <DashboardSidebar />
-      <main className="flex-1 min-w-0 flex flex-col min-h-screen">
-        <DashboardHeader />
-        {children}
-      </main>
-    </div>
-  );
+  return <DashboardShell>{children}</DashboardShell>;
 }

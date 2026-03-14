@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Menu } from "lucide-react";
 import { motion } from "framer-motion";
 import UserMenu from "../../(public)/practice/components/UserMenu";
 
-export default function DashboardHeader() {
-
+export default function DashboardHeader({ onMenuOpen }: { onMenuOpen: () => void }) {
   const [theme,   setTheme]   = useState<"dark" | "light">("dark");
   const [mounted, setMounted] = useState(false);
 
@@ -29,7 +28,16 @@ export default function DashboardHeader() {
       className="sticky top-0 z-30 border-b border-[var(--card-border)] px-4 py-2.5 flex items-center justify-between"
       style={{ background: "var(--sidebar-bg)", backdropFilter: "blur(20px)" }}
     >
-      <div />
+      {/* Left — burger menu (mobile only) */}
+      <button
+        onClick={onMenuOpen}
+        className="lg:hidden p-2 rounded-xl hover:bg-[var(--card-hover)] transition-smooth cursor-pointer"
+      >
+        <Menu size={18} className="text-[var(--foreground)]" />
+      </button>
+
+      {/* Spacer on desktop (keeps right side flush) */}
+      <div className="hidden lg:block" />
 
       {/* Right — user menu + theme toggle */}
       <div className="flex items-center gap-3">
