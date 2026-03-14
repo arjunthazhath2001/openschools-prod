@@ -58,7 +58,7 @@ function Hero() {
 
         {/* Sub-headline */}
         <p className="text-[17px] text-white/60 leading-relaxed max-w-xl">
-          Structured question bank for CBSE, ICSE, IB, IGCSE, State boards, JEE, NEET
+          AI-predicted questions for CBSE, ICSE
           and University students
         </p>
 
