@@ -171,7 +171,7 @@ export default function StreamWidget() {
 
   function startTimer(caller?: string) {
     console.log(`[startTimer] called from: ${caller ?? "unknown"} — resetting countdown + music`);
-    if (countdownRef.current) clearInterval(countdownRef.current);
+    if (countdownRef.current) { clearInterval(countdownRef.current); countdownRef.current = null; }
     setTimeLeft(TIMER_SECONDS);
     startBgMusic(caller);
     countdownRef.current = setInterval(() => {
@@ -186,7 +186,10 @@ export default function StreamWidget() {
   }
 
   function stopTimer() {
-    if (countdownRef.current) clearInterval(countdownRef.current);
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current);
+      countdownRef.current = null;
+    }
     stopBgMusic();
     setTimeLeft(null);
   }
