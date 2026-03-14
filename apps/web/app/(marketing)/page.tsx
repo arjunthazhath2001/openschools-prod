@@ -52,7 +52,7 @@ function Hero() {
           </span>
           <span className="block">
             <span className="font-normal text-white/85">banks </span>
-            <span className="font-bold text-white">is here.</span>
+            <span className="font-bold text-white">are here.</span>
           </span>
         </h1>
 
