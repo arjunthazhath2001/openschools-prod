@@ -48,7 +48,7 @@ function Hero() {
         {/* Headline — always 2 lines */}
         <h1 className="text-5xl sm:text-6xl lg:text-7xl tracking-tight leading-[1.1]">
           <span className="block font-normal text-white/85">
-            The future of question
+            AI-predicted question
           </span>
           <span className="block">
             <span className="font-normal text-white/85">banks </span>
