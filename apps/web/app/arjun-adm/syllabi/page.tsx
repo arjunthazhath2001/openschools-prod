@@ -797,7 +797,7 @@ export default function SyllabiPage() {
   async function handleDeleteUnit(id: number) {
     try {
       const res = await fetch(`${API}/academic/units/${id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
       setUnits((p) => p.filter((x) => x.id !== id));
       if (selectedSyl) {
         fetch(`${API}/academic/units/content-counts?syllabus_id=${selectedSyl.id}`)
@@ -811,7 +811,7 @@ export default function SyllabiPage() {
     setDeletingAll(true);
     try {
       const res = await fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
       setUnits([]);
       setContentCounts(null);
     } catch (e: any) { setError(e.message ?? "Failed to delete all units"); }

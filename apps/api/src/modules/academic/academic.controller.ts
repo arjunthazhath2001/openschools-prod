@@ -253,16 +253,20 @@ export const academicController = {
     res.json(result);
   },
   async deleteUnit(req: Request, res: Response) {
-    const { id } = unitIdParamSchema.parse(req.params);
-    await academicService.deleteUnit(id);
-    res.json({ success: true });
+    try {
+      const { id } = unitIdParamSchema.parse(req.params);
+      await academicService.deleteUnit(id);
+      res.json({ success: true });
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed to delete unit" }); }
   },
   async deleteAllUnits(req: Request, res: Response) {
-    const { syllabus_id } = unitQuerySchema.parse(req.query);
-    if (!syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
-    await academicService.deleteAllUnits(syllabus_id);
-    await cacheDel(`units:${syllabus_id}`);
-    res.json({ success: true });
+    try {
+      const { syllabus_id } = unitQuerySchema.parse(req.query);
+      if (!syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
+      await academicService.deleteAllUnits(syllabus_id);
+      await cacheDel(`units:${syllabus_id}`);
+      res.json({ success: true });
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed to delete units" }); }
   },
 
   // ─── Chapters ─────────────────────────────────────────────────────────────

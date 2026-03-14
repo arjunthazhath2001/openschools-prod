@@ -317,8 +317,16 @@ export const academicRepository = {
   updateUnit:      (id: number, data: any) => prisma.unit.update({ where: { id }, data }),
   findUnitByName:  (syllabus_id: number, name: string) => prisma.unit.findFirst({ where: { syllabus_id, name } }),
   deleteUnit: async (id: number) => {
-    const chapters = await prisma.chapter.findMany({ where: { unit_id: id }, select: { id: true } });
-    const chapterIds = chapters.map((c) => c.id);
+    const chapters    = await prisma.chapter.findMany({ where: { unit_id: id }, select: { id: true } });
+    const chapterIds  = chapters.map((c) => c.id);
+    if (chapterIds.length > 0) {
+      const blockingBatches = await prisma.generationBatch.count({ where: { chapter_id: { in: chapterIds } } });
+      if (blockingBatches > 0)
+        throw new Error(
+          `Cannot delete: ${blockingBatches} generation batch${blockingBatches !== 1 ? "es" : ""} reference this unit's chapters. ` +
+          `Go to Question System → Generation Batches, filter by this syllabus, and delete them first.`
+        );
+    }
     return prisma.$transaction([
       prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapterIds } } }),
       prisma.chapter.deleteMany({ where: { unit_id: id } }),
@@ -326,10 +334,18 @@ export const academicRepository = {
     ]);
   },
   deleteAllUnits: async (syllabus_id: number) => {
-    const units = await prisma.unit.findMany({ where: { syllabus_id }, select: { id: true } });
-    const unitIds = units.map((u) => u.id);
-    const chapters = await prisma.chapter.findMany({ where: { unit_id: { in: unitIds } }, select: { id: true } });
+    const units      = await prisma.unit.findMany({ where: { syllabus_id }, select: { id: true } });
+    const unitIds    = units.map((u) => u.id);
+    const chapters   = await prisma.chapter.findMany({ where: { unit_id: { in: unitIds } }, select: { id: true } });
     const chapterIds = chapters.map((c) => c.id);
+    if (chapterIds.length > 0) {
+      const blockingBatches = await prisma.generationBatch.count({ where: { chapter_id: { in: chapterIds } } });
+      if (blockingBatches > 0)
+        throw new Error(
+          `Cannot delete: ${blockingBatches} generation batch${blockingBatches !== 1 ? "es" : ""} reference chapters in this syllabus. ` +
+          `Go to Question System → Generation Batches, filter by this syllabus, and delete them first.`
+        );
+    }
     return prisma.$transaction([
       prisma.subtopic.deleteMany({ where: { chapter_id: { in: chapterIds } } }),
       prisma.chapter.deleteMany({ where: { unit_id: { in: unitIds } } }),
