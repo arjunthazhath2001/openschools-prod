@@ -67,6 +67,8 @@ export const questionsService = {
     return questionsRepository.updateBatch(id, data);
   },
 
+  deleteBatch: (id: number) => questionsRepository.deleteBatch(id),
+
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestion: (id: number) => questionsRepository.getQuestion(id),
 

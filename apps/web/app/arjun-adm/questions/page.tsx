@@ -162,14 +162,24 @@ function ModeRow({ m, onToggle, toggling, onEditStart }: ModeRowProps) {
 interface BatchRowProps {
   b: Batch;
   onToggle: (id: number, current: boolean) => void;
+  onCheck:  (id: number, checked: boolean) => void;
   toggling: boolean;
+  checked:  boolean;
 }
 
-function BatchRow({ b, onToggle, toggling }: BatchRowProps) {
+function BatchRow({ b, onToggle, onCheck, toggling, checked }: BatchRowProps) {
   const date = new Date(b.generated_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   const totalTokens = b.input_tokens + b.output_tokens;
   return (
-    <tr className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors">
+    <tr className={`border-b border-gray-800 hover:bg-gray-800/30 transition-colors ${checked ? "bg-red-950/20" : ""}`}>
+      <td className="px-3 py-3">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onCheck(b.id, e.target.checked)}
+          className="w-3.5 h-3.5 accent-red-500 cursor-pointer"
+        />
+      </td>
       <td className="px-4 py-3 text-xs text-gray-500 font-mono">{b.id}</td>
       <td className="px-4 py-3">
         <div className="text-xs text-gray-200 truncate max-w-[160px]">{b.syllabus.title}</div>
@@ -329,11 +339,14 @@ export default function QuestionsPage() {
   const [syllabi,        setSyllabi]        = useState<Syllabus[]>([]);
 
   // ─── Batches ──────────────────────────────────────────────────────────────
-  const [batches,           setBatches]          = useState<Batch[]>([]);
-  const [loadingBatches,    setLoadingBatches]   = useState(false);
-  const [togglingBatchId,   setTogglingBatchId]  = useState<number | null>(null);
-  const [batchFilterMode,   setBatchFilterMode]  = useState("");
-  const [batchFilterLoaded, setBatchFilterLoaded] = useState(false);
+  const [batches,             setBatches]            = useState<Batch[]>([]);
+  const [loadingBatches,      setLoadingBatches]     = useState(false);
+  const [togglingBatchId,     setTogglingBatchId]    = useState<number | null>(null);
+  const [batchFilterMode,     setBatchFilterMode]    = useState("");
+  const [batchFilterSylId,    setBatchFilterSylId]   = useState("");
+  const [batchFilterLoaded,   setBatchFilterLoaded]  = useState(false);
+  const [selectedBatchIds,    setSelectedBatchIds]   = useState<Set<number>>(new Set());
+  const [bulkDeletingBatches, setBulkDeletingBatches] = useState(false);
 
   // ─── Questions ────────────────────────────────────────────────────────────
   const [questions,        setQuestions]        = useState<Question[]>([]);
@@ -359,10 +372,10 @@ export default function QuestionsPage() {
       .then((r) => r.json()).then(setModes).catch(() => setError("Failed to load modes")).finally(() => setLoadingModes(false));
   }, []);
 
-  // ─── Load syllabi (for questions filter) ─────────────────────────────────
+  // ─── Load syllabi (for batches + questions filters) ──────────────────────
   useEffect(() => {
     if (syllabi.length > 0) return;
-    if (tab !== "questions") return;
+    if (tab !== "questions" && tab !== "batches") return;
     fetch(`${API}/academic/syllabi`).then((r) => r.json()).then(setSyllabi).catch(() => {});
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -376,11 +389,15 @@ export default function QuestionsPage() {
   useEffect(() => {
     if (!batchFilterLoaded) return;
     loadBatches();
-  }, [batchFilterMode]);
+  }, [batchFilterMode, batchFilterSylId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function loadBatches() {
     setLoadingBatches(true);
-    const qs = batchFilterMode ? `?mode_id=${batchFilterMode}` : "";
+    setSelectedBatchIds(new Set());
+    const params = new URLSearchParams();
+    if (batchFilterMode)  params.set("mode_id",     batchFilterMode);
+    if (batchFilterSylId) params.set("syllabus_id",  batchFilterSylId);
+    const qs = params.toString() ? `?${params.toString()}` : "";
     fetch(`${API}/questions/batches${qs}`)
       .then((r) => r.json()).then(setBatches).catch(() => setError("Failed to load batches")).finally(() => setLoadingBatches(false));
   }
@@ -452,6 +469,38 @@ export default function QuestionsPage() {
     const res = await fetch(`${API}/questions/batches/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_active: !current }) });
     if (res.ok) setBatches((p) => p.map((b) => b.id === id ? { ...b, is_active: !current } : b));
     setTogglingBatchId(null);
+  }
+
+  function toggleCheckBatch(id: number, checked: boolean) {
+    setSelectedBatchIds((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+
+  function toggleSelectAllBatches() {
+    if (selectedBatchIds.size === batches.length) {
+      setSelectedBatchIds(new Set());
+    } else {
+      setSelectedBatchIds(new Set(batches.map((b) => b.id)));
+    }
+  }
+
+  async function bulkDeleteBatches() {
+    if (selectedBatchIds.size === 0) return;
+    if (!window.confirm(`Delete ${selectedBatchIds.size} batch${selectedBatchIds.size !== 1 ? "es" : ""} and ALL their questions? This cannot be undone.`)) return;
+    setBulkDeletingBatches(true);
+    const ids = Array.from(selectedBatchIds);
+    let failed = 0;
+    for (const id of ids) {
+      const res = await fetch(`${API}/questions/batches/${id}`, { method: "DELETE" });
+      if (res.ok) setBatches((p) => p.filter((b) => b.id !== id));
+      else failed++;
+    }
+    if (failed > 0) setError(`${failed} batch${failed !== 1 ? "es" : ""} failed to delete`);
+    setSelectedBatchIds(new Set());
+    setBulkDeletingBatches(false);
   }
 
   // ─── Question actions ─────────────────────────────────────────────────────
@@ -618,14 +667,30 @@ export default function QuestionsPage() {
       {/* ─── Generation Batches Tab ─── */}
       {tab === "batches" && (
         <div className="flex flex-col flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <select value={batchFilterMode} onChange={(e) => setBatchFilterMode(e.target.value)} className={selectCls}>
-                <option value="">All modes</option>
-                {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-gray-800 flex-shrink-0">
+            <SearchableSelect
+              value={batchFilterSylId}
+              onChange={setBatchFilterSylId}
+              options={syllabi.map((s) => ({ value: s.id.toString(), label: s.title || s.container_slug }))}
+              placeholder="Search syllabus..."
+              className="w-56"
+            />
+            <select value={batchFilterMode} onChange={(e) => setBatchFilterMode(e.target.value)} className={selectCls}>
+              <option value="">All modes</option>
+              {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+            <div className="flex items-center gap-2 ml-auto">
+              {selectedBatchIds.size > 0 && (
+                <button
+                  onClick={bulkDeleteBatches}
+                  disabled={bulkDeletingBatches}
+                  className="text-xs px-3 py-1.5 bg-red-900 hover:bg-red-800 disabled:opacity-40 border border-red-700 text-red-200 rounded-md transition-colors"
+                >
+                  {bulkDeletingBatches ? "Deleting..." : `Delete ${selectedBatchIds.size} selected`}
+                </button>
+              )}
+              <p className="text-xs text-gray-500">{batches.length} batch{batches.length !== 1 ? "es" : ""}</p>
             </div>
-            <p className="text-xs text-gray-500">{batches.length} batch{batches.length !== 1 ? "es" : ""}</p>
           </div>
 
           <div className="flex-1 overflow-auto">
@@ -635,6 +700,15 @@ export default function QuestionsPage() {
               <table className="w-full min-w-max">
                 <thead>
                   <tr className="border-b border-gray-800 bg-gray-800/30">
+                    <th className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={batches.length > 0 && selectedBatchIds.size === batches.length}
+                        onChange={toggleSelectAllBatches}
+                        className="w-3.5 h-3.5 accent-red-500 cursor-pointer"
+                        title="Select all"
+                      />
+                    </th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">ID</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Syllabus</th>
                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Chapter</th>
@@ -651,7 +725,8 @@ export default function QuestionsPage() {
                 </thead>
                 <tbody>
                   {batches.map((b) => (
-                    <BatchRow key={b.id} b={b} onToggle={toggleBatch} toggling={togglingBatchId === b.id} />
+                    <BatchRow key={b.id} b={b} onToggle={toggleBatch} onCheck={toggleCheckBatch}
+                      toggling={togglingBatchId === b.id} checked={selectedBatchIds.has(b.id)} />
                   ))}
                 </tbody>
               </table>

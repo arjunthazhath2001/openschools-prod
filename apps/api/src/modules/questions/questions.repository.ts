@@ -70,6 +70,20 @@ export const questionsRepository = {
       prisma.generationBatch.update({ where: { id }, data: { is_active: false } }),
     ]),
 
+  deleteBatch: async (id: number) => {
+    // Clear all FK references on questions that belong to this batch, then delete them, then delete the batch.
+    await prisma.marketingPaperQuestion.deleteMany({ where: { question: { generation_batch_id: id } } });
+    await prisma.questionReport.deleteMany(        { where: { question: { generation_batch_id: id } } });
+    await prisma.questionComment.deleteMany(       { where: { question: { generation_batch_id: id } } });
+    await prisma.questionLike.deleteMany(          { where: { question: { generation_batch_id: id } } });
+    await prisma.questionView.deleteMany(          { where: { question: { generation_batch_id: id } } });
+    await prisma.teacherQuestionUsage.deleteMany(  { where: { question: { generation_batch_id: id } } });
+    await prisma.contestSubmission.deleteMany(     { where: { question: { generation_batch_id: id } } });
+    await prisma.contestQuestion.deleteMany(       { where: { question: { generation_batch_id: id } } });
+    await prisma.question.deleteMany(              { where: { generation_batch_id: id } });
+    return prisma.generationBatch.delete({ where: { id } });
+  },
+
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestion: (id: number) =>
     prisma.question.findFirst({

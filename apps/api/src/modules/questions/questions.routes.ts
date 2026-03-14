@@ -18,8 +18,9 @@ router.patch("/types/:id",        questionsController.updateType);
 router.delete("/types/:id",       questionsController.deleteType);
 
 // ─── Generation Batches ───────────────────────────────────────────────────────
-router.get("/batches",        questionsController.getBatches);
-router.patch("/batches/:id",  questionsController.updateBatch);
+router.get("/batches",          questionsController.getBatches);
+router.patch("/batches/:id",    questionsController.updateBatch);
+router.delete("/batches/:id",   questionsController.deleteBatch);
 
 // ─── Questions ────────────────────────────────────────────────────────────────
 router.get("/",         questionsController.getQuestions);

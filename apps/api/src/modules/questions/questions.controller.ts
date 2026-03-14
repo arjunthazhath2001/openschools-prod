@@ -105,6 +105,14 @@ export const questionsController = {
     res.json(result);
   },
 
+  async deleteBatch(req: Request, res: Response) {
+    try {
+      const { id } = batchIdParamSchema.parse(req.params);
+      await questionsService.deleteBatch(id);
+      res.json({ message: "Deleted" });
+    } catch (err: any) { res.status(500).json({ message: err?.message ?? "Delete failed" }); }
+  },
+
   // ─── Questions ────────────────────────────────────────────────────────────
   async getQuestion(req: Request, res: Response) {
     const { id } = questionIdParamSchema.parse(req.params);
