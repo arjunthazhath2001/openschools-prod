@@ -126,7 +126,8 @@ export default function StreamWidget() {
     }).catch(() => {});
   }
 
-  function startBgMusic() {
+  function startBgMusic(caller?: string) {
+    console.log(`[startBgMusic] called from: ${caller ?? "unknown"} — resetting currentTime and playing`);
     if (!bgMusicRef.current) {
       bgMusicRef.current = new Audio("/15sec-timer.mp3");
       bgMusicRef.current.volume = 0.6;
@@ -168,10 +169,11 @@ export default function StreamWidget() {
   // Stop question song when countdown hits 0 (timer audio plays to natural end)
   useEffect(() => { if (timeLeft === 0) stopQuestionSong(); }, [timeLeft]);
 
-  function startTimer() {
+  function startTimer(caller?: string) {
+    console.log(`[startTimer] called from: ${caller ?? "unknown"} — resetting countdown + music`);
     if (countdownRef.current) clearInterval(countdownRef.current);
     setTimeLeft(TIMER_SECONDS);
-    startBgMusic();
+    startBgMusic(caller);
     countdownRef.current = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev === null || prev <= 1) {
@@ -278,7 +280,7 @@ export default function StreamWidget() {
       setRevealedIndex(null);
       setSelectedIndex(null);
       setImageExpanded(false);
-      startTimer();
+      startTimer("socket:question_active");
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -323,7 +325,7 @@ export default function StreamWidget() {
       setRevealedIndex(null);
       setColorMode("none");
       setSelectedIndex(null);
-      startTimer();
+      startTimer("socket:question_unreveal");
     });
 
     socket.on("buzz_cancelled", ({ questionId }: { questionId: number }) => {
@@ -364,7 +366,7 @@ export default function StreamWidget() {
           setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
           setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
           setSelectedIndex(null);
-          if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer(); else stopTimer();
+          if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer("key:ArrowRight"); else stopTimer();
         }
       } else if (e.key === "ArrowLeft" && prevQ) {
         setDisplayId(prevQ.id);
@@ -372,7 +374,7 @@ export default function StreamWidget() {
         setRevealedIndex(prevQ.status === "REVEALED" ? prevQ.correct_index : null);
         setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
         setSelectedIndex(null);
-        if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer(); else stopTimer();
+        if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer("key:ArrowLeft"); else stopTimer();
       }
     }
     window.addEventListener("keydown", handleKey);
@@ -416,10 +418,10 @@ export default function StreamWidget() {
         // Both cases broadcast question_active to the room — timer starts via that socket event.
         const currentQ = questionsRef.current.find((q) => q.id === displayIdRef.current);
         if (currentQ?.status === "PENDING" || currentQ?.status === "ACTIVE" || currentQ?.status === "BUZZED") {
-          startTimer(); // start immediately on host side; contestants sync via question_active event
+          startTimer("key:Space(activate)"); // start immediately on host side; contestants sync via question_active event
           fetch(`${API}/quiz/shows/${showId}/questions/${currentQ.id}/activate`, { method: "POST" });
         } else {
-          startTimer();
+          startTimer("key:Space(no-active-q)");
         }
       }
     }
@@ -435,7 +437,7 @@ export default function StreamWidget() {
     setColorMode(prevQ.status === "REVEALED" ? "correct" : "none");
     setSelectedIndex(null);
     setImageExpanded(false);
-    if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer(); else stopTimer();
+    if (prevQ.status === "ACTIVE" || prevQ.status === "BUZZED") startTimer("handlePrev"); else stopTimer();
   }
 
   async function handleNext() {
@@ -449,7 +451,7 @@ export default function StreamWidget() {
       setRevealedIndex(nextQ.status === "REVEALED" ? nextQ.correct_index : null);
       setColorMode(nextQ.status === "REVEALED" ? "correct" : "none");
       setSelectedIndex(null);
-      if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer(); else stopTimer();
+      if (nextQ.status === "ACTIVE" || nextQ.status === "BUZZED") startTimer("handleNext"); else stopTimer();
     }
   }
 
