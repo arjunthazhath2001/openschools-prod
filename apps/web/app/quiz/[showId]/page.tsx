@@ -106,7 +106,6 @@ export default function StreamWidget() {
   const bgMusicRef = useRef<HTMLAudioElement | null>(null);
   const questionSongRef = useRef<HTMLAudioElement | null>(null);
   const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
-  const rightAudioRef = useRef<HTMLAudioElement | null>(null);
   const buzzrAudioRef = useRef<HTMLAudioElement | null>(null);
   const audioUnlockedRef = useRef(false);
   const dataReadyRef = useRef(false);
@@ -213,12 +212,14 @@ export default function StreamWidget() {
     stopTimer();
     stopQuestionSong();
     stopBuzzr("playRightAnswer");
-    if (!rightAudioRef.current) {
-      rightAudioRef.current = new Audio("/right-ans.mp3");
-      rightAudioRef.current.volume = 1.0;
-    }
-    rightAudioRef.current.currentTime = 0;
-    rightAudioRef.current.play().catch(() => {});
+    const audio = new Audio("/right-ans.mp3");
+    const ctx = new AudioContext();
+    const src = ctx.createMediaElementSource(audio);
+    const gain = ctx.createGain();
+    gain.gain.value = 3.0; // amplify beyond 1.0 max
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    audio.play().catch(() => {});
   }
 
   // Refs for use inside socket handlers (avoid stale closures)
