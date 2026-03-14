@@ -40,12 +40,6 @@ export default function VideoPanel({ questionNumber }: { questionNumber: number 
           <p className="text-[12px] font-semibold text-[var(--foreground)]">Watch Explanations</p>
           <p className="text-[10px] text-blue-400 font-medium">Question #{questionNumber}</p>
         </div>
-        <span
-          className="ml-auto text-[9px] font-bold px-2 py-0.5 rounded-full shrink-0 animate-pulse"
-          style={{ background: "rgba(59,130,246,0.15)", border: "1px solid rgba(59,130,246,0.35)", color: "#3b82f6" }}
-        >
-          NEW
-        </span>
       </div>
 
       {/* Language buttons */}

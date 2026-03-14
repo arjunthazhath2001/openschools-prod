@@ -236,9 +236,9 @@ function CommentForm({
             )}
             <button
               onClick={submit} disabled={submitting}
-              className="p-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 transition-smooth disabled:opacity-50 cursor-pointer"
+              className="px-3 py-1 rounded-md text-[11px] font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-smooth disabled:opacity-50 cursor-pointer"
             >
-              <Send size={12} className="text-white" />
+              Post
             </button>
           </div>
         </div>
