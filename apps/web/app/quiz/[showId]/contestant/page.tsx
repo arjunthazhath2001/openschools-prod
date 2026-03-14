@@ -153,6 +153,7 @@ export default function ContestantPage() {
     });
 
     socket.on("question_revealed", ({ correct_index }: { correct_index: number }) => {
+      console.log(`[contestant:question_revealed] received at ${new Date().toISOString()} correct_index=${correct_index}`);
       setRevealedIndex(correct_index);
       setBuzzWinner(null);
       setActiveQuestionId(null); // question is done — buzzer disabled until next question_active
@@ -163,6 +164,7 @@ export default function ContestantPage() {
     });
 
     socket.on("answer_result", ({ result }: { result: "correct" | "wrong" }) => {
+      console.log(`[contestant:answer_result] received at ${new Date().toISOString()} result=${result} — setting colorMode now`);
       setColorMode(result === "correct" ? "correct" : "wrong");
     });
 

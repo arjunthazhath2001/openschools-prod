@@ -187,7 +187,7 @@ export const quizController = {
     const { buzz, contestants, secondChanceContestant, correctIndex } =
       await quizService.markResultByQuestion(questionId, is_correct);
 
-    console.log(`[markResultByQuestion:controller] service done +${Date.now() - t0}ms — emitting scores_update now`);
+    console.log(`[markResultByQuestion:controller] service done +${Date.now() - t0}ms — emitting answer_result + scores_update + question_revealed now at ${new Date().toISOString()}`);
 
     getIo().to(`show:${showId}`).emit("answer_result", {
       result: is_correct ? "correct" : "wrong",
