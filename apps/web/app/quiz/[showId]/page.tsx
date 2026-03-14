@@ -158,11 +158,15 @@ export default function StreamWidget() {
     stopQuestionSong();
   }
 
-  function stopBuzzr() {
+  function stopBuzzr(caller?: string) {
+    console.log(`[stopBuzzr] called from: ${caller ?? "unknown"} — buzzrAudioRef.current is ${buzzrAudioRef.current ? `Audio(paused=${buzzrAudioRef.current.paused}, currentTime=${buzzrAudioRef.current.currentTime.toFixed(2)})` : "null"}`);
     if (buzzrAudioRef.current) {
       buzzrAudioRef.current.pause();
       buzzrAudioRef.current.src = "";   // disconnect media resource — forces full stop even if play() was still pending
       buzzrAudioRef.current = null;     // next buzz_winner will create a fresh Audio object
+      console.log("[stopBuzzr] buzzr paused and ref nulled");
+    } else {
+      console.warn("[stopBuzzr] buzzrAudioRef.current was already null — buzzer may still be playing from a detached Audio object");
     }
   }
 
@@ -196,7 +200,7 @@ export default function StreamWidget() {
 
   function playWrongAnswer() {
     stopTimer();
-    stopBuzzr();
+    stopBuzzr("playWrongAnswer");
     if (!wrongAudioRef.current) {
       wrongAudioRef.current = new Audio("/wrong-answer.mp3");
       wrongAudioRef.current.volume = 1.0;
@@ -208,7 +212,7 @@ export default function StreamWidget() {
   function playRightAnswer() {
     stopTimer();
     stopQuestionSong();
-    stopBuzzr();
+    stopBuzzr("playRightAnswer");
     if (!rightAudioRef.current) {
       rightAudioRef.current = new Audio("/right-ans.mp3");
       rightAudioRef.current.volume = 1.0;
@@ -298,7 +302,12 @@ export default function StreamWidget() {
       stopQuestionSong();
       if (!buzzrAudioRef.current) buzzrAudioRef.current = new Audio("/buzzr.mp3");
       buzzrAudioRef.current.currentTime = 0;
-      buzzrAudioRef.current.play().catch(() => {});
+      console.log(`[buzz_winner] starting buzzr.mp3 — contestantId=${data.contestantId}`);
+      buzzrAudioRef.current.play().then(() => {
+        console.log("[buzz_winner] buzzr.mp3 play() resolved — audio is playing");
+      }).catch((err) => {
+        console.error("[buzz_winner] buzzr.mp3 play() rejected:", err);
+      });
       setBuzzWinner(data);
       setColorMode("buzzed");
       if (wrongTimerRef.current) clearTimeout(wrongTimerRef.current);
@@ -480,7 +489,7 @@ export default function StreamWidget() {
     markInFlightRef.current = true;
     const clickT0 = Date.now();
     console.log(`[handleOptionClick] option ${i} clicked at t=0`);
-    stopBuzzr();
+    stopBuzzr("handleOptionClick");
     const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
     if (isCorrect) {
