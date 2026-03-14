@@ -37,7 +37,7 @@ router.get("/", async (_req: Request, res: Response) => {
     programs,
     semesters,
   ] = await Promise.all([
-    academicService.getSyllabi({}),
+    academicService.getSyllabi({ is_active: true }),
     academicService.getDifficultyLevels(),
     academicService.getPublicSchoolBoards(),
     geographyService.getPublicStates(),

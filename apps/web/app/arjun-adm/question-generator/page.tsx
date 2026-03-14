@@ -153,7 +153,7 @@ export default function QuestionGeneratorPage() {
   // Load static lookup data on mount
   useEffect(() => {
     Promise.all([
-      fetch(`${API}/academic/syllabi`).then((r) => r.json()),
+      fetch(`${API}/academic/syllabi?is_active=true`).then((r) => r.json()),
       fetch(`${API}/academic/difficulty-levels`).then((r) => r.json()),
       fetch(`${API}/questions/modes`).then((r) => r.json()),
     ]).then(([syls, diffs, ms]) => {

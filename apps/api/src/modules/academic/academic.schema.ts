@@ -49,6 +49,7 @@ export const syllabusQuerySchema   = z.object({
   country_id:     z.coerce.number().int().positive().optional(),
   board_id:       z.coerce.number().int().positive().optional(),
   grade_id:       z.coerce.number().int().positive().optional(),
+  is_active:      z.enum(["true", "false"]).transform((v) => v === "true").optional(),
 });
 
 // ─── Syllabus Allowed Marks ───────────────────────────────────────────────────
