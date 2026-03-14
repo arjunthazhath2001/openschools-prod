@@ -79,9 +79,14 @@ export default function ContestantPage() {
         const activeQ = (show.questions ?? []).find(
           (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
         );
+        console.log(`[syncFromRest] found activeQ=${activeQ?.id ?? "none"} status=${activeQ?.status ?? "none"}`);
         if (activeQ) {
           setCurrentQuestion(activeQ as QuizQuestion);
-          setActiveQuestionId(activeQ.status === "ACTIVE" ? activeQ.id : null);
+          const newId = activeQ.status === "ACTIVE" ? activeQ.id : null;
+          console.log(`[syncFromRest] → setting activeQuestionId=${newId}${activeQ.status === "BUZZED" ? " (BUZZED → disabling buzzer)" : ""}`);
+          setActiveQuestionId(newId);
+        } else {
+          console.log(`[syncFromRest] → no active/buzzed question found; activeQuestionId unchanged`);
         }
       })
       .catch(() => {});
@@ -170,6 +175,12 @@ export default function ContestantPage() {
     const interval = setInterval(syncFromRest, 4000);
     return () => clearInterval(interval);
   }, [session, showId]);
+
+  // Diagnostic: log whenever buzz eligibility changes
+  useEffect(() => {
+    const canBuzz = socketReady && !!activeQuestionId && !hasBuzzed && !buzzWinner;
+    console.log(`[canBuzz] ${canBuzz} — socketReady=${socketReady} activeQuestionId=${activeQuestionId} hasBuzzed=${hasBuzzed} buzzWinner=${buzzWinner?.contestantId ?? null}`);
+  }, [socketReady, activeQuestionId, hasBuzzed, buzzWinner]);
 
   function buzz() {
     if (!activeQuestionId || hasBuzzed || buzzWinner || !socketRef.current) return;

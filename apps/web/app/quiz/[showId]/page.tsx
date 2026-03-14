@@ -391,6 +391,7 @@ export default function StreamWidget() {
     function handleSpace(e: KeyboardEvent) {
       if (e.code === "Space" && coverVisibleRef.current && dataReadyRef.current) {
         e.preventDefault();
+        coverVisibleRef.current = false; // update ref immediately — prevents double-fire if spacebar held/pressed twice
         audioUnlockedRef.current = true;
         setCoverVisible(false);
         setColorMode("none");
