@@ -281,6 +281,7 @@ export default function StreamWidget() {
     });
 
     socket.on("second_chance_active", (data: SecondChance) => {
+      console.log(`[second_chance_active] received — contestantId=${data.contestantId} name=${data.name} side=${data.side} questionId=${data.questionId}`);
       // First attempt was wrong — transition to second chance state after a brief wrong flash
       setBuzzWinner(null);
       setSecondChance(data);

@@ -301,18 +301,22 @@ Output format:
   async markResultByQuestion(questionId: number, isCorrect: boolean) {
     // Buzz is written to DB asynchronously after the in-memory winner broadcast.
     // If the host clicks before the write finishes, retry up to 3 times (300ms apart).
+    // orderBy id desc = most recent winner (question may have been re-activated, creating multiple is_winner rows)
     let winningBuzz = await prisma.quizBuzz.findFirst({
       where: { question_id: questionId, is_winner: true },
       include: { contestant: true },
+      orderBy: { id: "desc" },
     });
     for (let attempt = 0; !winningBuzz && attempt < 3; attempt++) {
       await new Promise((r) => setTimeout(r, 300));
       winningBuzz = await prisma.quizBuzz.findFirst({
         where: { question_id: questionId, is_winner: true },
         include: { contestant: true },
+        orderBy: { id: "desc" },
       });
     }
     if (!winningBuzz) throw new Error(`No winning buzz found for question ${questionId}`);
+    console.log(`[markResultByQuestion] winningBuzz id=${winningBuzz.id} contestantId=${winningBuzz.contestant_id} contestant=${winningBuzz.contestant.name} isCorrect=${isCorrect}`);
 
     await prisma.quizBuzz.update({ where: { id: winningBuzz.id }, data: { is_correct: isCorrect } });
 
@@ -335,6 +339,7 @@ Output format:
         where: { show_id: winningBuzz.contestant.show_id, id: { not: winningBuzz.contestant_id } },
         select: { id: true, name: true, side: true },
       });
+      console.log(`[markResultByQuestion] wrong answer — winner=${winningBuzz.contestant.name}(id=${winningBuzz.contestant_id}) secondChance=${secondChanceContestant?.name}(id=${secondChanceContestant?.id} side=${secondChanceContestant?.side})`);
     }
     const contestants = await prisma.quizContestant.findMany({
       where: { show_id: winningBuzz.contestant.show_id },
