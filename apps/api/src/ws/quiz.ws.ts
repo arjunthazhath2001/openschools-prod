@@ -191,22 +191,25 @@ export function attachQuizWs(io: Server) {
       socket.emit("buzz_ack", { is_winner: isWinner, delta_ms });
 
       // ── Persist to DB in background (does NOT block the broadcast) ───────
-      quizService.recordBuzz(questionId, contestantId).then((buzz) => {
+      // Pass isWinner from the in-memory lock so the DB record always matches
+      // what was broadcast — prevents the race where two concurrent Neon transactions
+      // could produce a different DB winner than the in-memory winner.
+      quizService.recordBuzz(questionId, contestantId, isWinner).then((buzz) => {
         if (!buzz) {
           // Question was no longer ACTIVE in DB (stale in-memory state after server restart).
-          // If we incorrectly broadcast a winner, undo it.
           if (isWinner) {
             console.warn(`[buzz] recordBuzz returned null but we broadcast a winner — emitting buzz_cancelled. questionId=${questionId}`);
             io.to(`show:${showId}`).emit("buzz_cancelled", { questionId });
           }
           return;
         }
-        if (buzz.is_winner) {
-          // Populate in-memory cache so markResultByQuestion skips the DB lookup (~600ms saved)
+        if (isWinner) {
+          // Cache keyed by questionId — markResultByQuestion reads this to skip the DB lookup.
+          // Use contestantId (in-memory winner) not buzz.contestant_id to be explicit.
           cacheBuzzWinner(questionId, {
             id: buzz.id,
-            question_id: buzz.question_id,
-            contestant_id: buzz.contestant_id,
+            question_id: questionId,
+            contestant_id: contestantId,
             is_winner: true,
             delta_ms: buzz.delta_ms,
             contestant: {

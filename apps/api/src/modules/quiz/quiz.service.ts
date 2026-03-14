@@ -290,24 +290,29 @@ Output format:
     });
   },
 
-  async recordBuzz(questionId: number, contestantId: number) {
+  // isWinner is determined by the in-memory buzzLocks map in quiz.ws.ts (Node.js single-threaded
+  // → no race condition possible there). We pass it in so the DB record always matches what
+  // was broadcast — eliminating the previous race where two concurrent Neon transactions could
+  // produce a different DB winner than the in-memory winner.
+  async recordBuzz(questionId: number, contestantId: number, isWinner: boolean) {
     return prisma.$transaction(async (tx) => {
       const question = await tx.quizQuestion.findUnique({
         where: { id: questionId },
         select: { status: true, activated_at: true },
       });
-      if (!question || question.status !== "ACTIVE" || !question.activated_at) return null;
+      if (!question || !question.activated_at) return null;
+
+      // Winner: question must still be ACTIVE (guards against server-restart edge case).
+      // Loser: accept ACTIVE or BUZZED — the winner's transaction may have already committed.
+      if (isWinner) {
+        if (question.status !== "ACTIVE") return null;
+        // Transition to BUZZED (was ACTIVE — guaranteed since we just checked above)
+        await tx.quizQuestion.update({ where: { id: questionId }, data: { status: "BUZZED" } });
+      } else {
+        if (question.status !== "ACTIVE" && question.status !== "BUZZED") return null;
+      }
 
       const deltaMs = Date.now() - question.activated_at.getTime();
-
-      // Atomic DB-level winner lock: only the first UPDATE from ACTIVE→BUZZED succeeds.
-      // PostgreSQL row-locking ensures exactly one concurrent transaction wins,
-      // even if two buzz events arrive at the server within the same millisecond.
-      const updated = await tx.quizQuestion.updateMany({
-        where: { id: questionId, status: "ACTIVE" },
-        data: { status: "BUZZED" },
-      });
-      const isWinner = updated.count > 0;
 
       return tx.quizBuzz.create({
         data: { question_id: questionId, contestant_id: contestantId, delta_ms: deltaMs, is_winner: isWinner },
