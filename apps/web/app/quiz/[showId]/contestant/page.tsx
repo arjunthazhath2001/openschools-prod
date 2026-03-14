@@ -45,6 +45,7 @@ export default function ContestantPage() {
   const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
   const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
+  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
   const [socketReady, setSocketReady] = useState(false);
 
   // Restore session from localStorage
@@ -127,6 +128,7 @@ export default function ContestantPage() {
       setBuzzWinner(null);
       setHasBuzzed(false);
       setRevealedIndex(null);
+      setColorMode("none");
     });
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
@@ -151,8 +153,8 @@ export default function ContestantPage() {
       setRevealedIndex(null);
     });
 
-    socket.on("answer_result", () => {
-      // Question may reset — wait for next question_active to re-enable buzzer
+    socket.on("answer_result", ({ result }: { result: "correct" | "wrong" }) => {
+      setColorMode(result === "correct" ? "correct" : "wrong");
     });
 
     socket.on("show_ended", () => {
@@ -226,7 +228,9 @@ export default function ContestantPage() {
   const iWon = buzzWinner?.contestantId === session.id;
   const theyWon = buzzWinner && !iWon;
 
-  const bgColor = iWon ? "#7c2d12" : theyWon ? "#431407" : "black";
+  const bgColor = colorMode === "correct" ? "#052e16"
+    : colorMode === "wrong" ? "#450a0a"
+    : iWon ? "#7c2d12" : theyWon ? "#431407" : "black";
   const btnBg = hasBuzzed || theyWon
     ? "rgba(255,255,255,0.08)"
     : canBuzz
