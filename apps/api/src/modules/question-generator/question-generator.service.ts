@@ -61,7 +61,7 @@ function buildSystemPrompt(args: {
   showExamProbability: boolean;
 }): PromptBlocks {
   // ── Static block (cached per syllabus session) ────────────────────────────
-  const staticBlock = `You are an expert question generator for academic content.
+  const staticBlock = `You are an expert question generator for academic content. Your primary goal is to generate questions that are highly likely to appear in the actual board or competitive exam. Think like an experienced teacher who has studied 10+ years of previous year question papers — every question you generate should feel like it belongs in a real exam paper, not a textbook exercise. Prioritise question patterns, phrasing styles, and subtopics that recur across multiple years of PYQs. A student who practises your questions should feel well-prepared for the real exam.
 
 SYLLABUS: ${args.syllabusTitle}
 
