@@ -92,6 +92,9 @@ export default function HostPanel() {
   const [editUsername, setEditUsername] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [editingNameId, setEditingNameId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
+  const [savingName, setSavingName] = useState(false);
 
   const fetchShow = useCallback(() => {
     return fetch(`${API}/quiz/shows/${showId}`)
@@ -196,6 +199,20 @@ export default function HostPanel() {
     setCtName(""); setCtUsername(""); setCtPassword("");
     await fetchShow();
     setAddingContestant(false);
+  }
+
+  async function handleUpdateName(contestantId: number) {
+    if (!editName.trim()) return;
+    setSavingName(true);
+    await fetch(`${API}/quiz/shows/${showId}/contestants/${contestantId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: editName.trim() }),
+    });
+    setEditingNameId(null);
+    setEditName("");
+    await fetchShow();
+    setSavingName(false);
   }
 
   async function handleUpdateContestant(contestantId: number) {
@@ -337,14 +354,40 @@ export default function HostPanel() {
                 <p className="text-zinc-600 text-sm">No contestants yet</p>
               )}
               {show.contestants.map((c) => (
-                <div key={c.id} className={`flex items-center justify-between mb-3 p-3 rounded-xl ${
+                <div key={c.id} className={`mb-3 p-3 rounded-xl ${
                   buzzWinner?.contestantId === c.id ? "bg-orange-900/30 border border-orange-600/50" : "bg-zinc-800"
                 }`}>
-                  <div>
-                    <p className="font-bold text-sm">{c.name}</p>
-                    <p className="text-zinc-500 text-xs">{c.side}</p>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      {editingNameId === c.id ? (
+                        <input
+                          autoFocus
+                          className="bg-zinc-700 rounded px-2 py-1 text-sm text-white placeholder-zinc-400 focus:outline-none focus:ring-1 focus:ring-blue-500 w-full"
+                          value={editName}
+                          onChange={(e) => setEditName(e.target.value)}
+                          onKeyDown={(e) => { if (e.key === "Enter") handleUpdateName(c.id); if (e.key === "Escape") { setEditingNameId(null); setEditName(""); } }}
+                        />
+                      ) : (
+                        <div>
+                          <p className="font-bold text-sm">{c.name}</p>
+                          <p className="text-zinc-500 text-xs">{c.side}</p>
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                      {editingNameId === c.id ? (
+                        <>
+                          <button onClick={() => handleUpdateName(c.id)} disabled={savingName} className="text-xs px-2 py-1 rounded bg-green-700 hover:bg-green-600 disabled:opacity-40 transition-colors">{savingName ? "…" : "Save"}</button>
+                          <button onClick={() => { setEditingNameId(null); setEditName(""); }} className="text-xs px-2 py-1 rounded bg-zinc-600 hover:bg-zinc-500 transition-colors">✕</button>
+                        </>
+                      ) : (
+                        <>
+                          <button onClick={() => { setEditingNameId(c.id); setEditName(c.name); }} className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors" title="Edit name">✎</button>
+                          <p className="text-2xl font-black">{c.score}</p>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-2xl font-black">{c.score}</p>
                 </div>
               ))}
             </div>

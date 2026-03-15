@@ -65,12 +65,17 @@ export const quizController = {
   async updateContestant(req: Request, res: Response) {
     const contestantId = Number(req.params["contestantId"]);
     if (isNaN(contestantId)) { res.status(400).json({ error: "Invalid contestantId" }); return; }
-    const { username, password } = req.body ?? {};
-    if (!username || !password) {
-      res.status(400).json({ error: "username and password are required" }); return;
+    const { name, username, password } = req.body ?? {};
+    if (!name && (!username || !password)) {
+      res.status(400).json({ error: "Provide either name, or both username and password" }); return;
     }
     try {
-      const contestant = await quizService.updateContestantCredentials(contestantId, username, password);
+      let contestant;
+      if (name && !username && !password) {
+        contestant = await quizService.updateContestantName(contestantId, name);
+      } else {
+        contestant = await quizService.updateContestantCredentials(contestantId, username, password);
+      }
       res.json(contestant);
     } catch (err: any) {
       if (err?.code === "P2002") {
