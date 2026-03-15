@@ -29,6 +29,7 @@ interface Syllabus {
   container_slug: string;
   is_active: boolean;
   has_exam_tracks: boolean;
+  has_cb_questions: boolean;
   title: string;
   meta_title: string;
   meta_description: string;
@@ -712,6 +713,15 @@ export default function SyllabiPage() {
     } catch (e: any) { setError(e.message ?? "Failed"); }
   }
 
+  async function toggleCbQuestions(id: number, current: boolean) {
+    try {
+      const res = await fetch(`${API}/academic/syllabi/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ has_cb_questions: !current }) });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setSyllabi((p) => p.map((x) => x.id === id ? { ...x, has_cb_questions: !current } : x));
+      if (selectedSyl?.id === id) setSelectedSyl((s) => s ? { ...s, has_cb_questions: !current } : s);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+  }
+
   async function deleteSyllabus(id: number) {
     setDeletingId(id); setError(null); setDeleteConfirm(null);
     try {
@@ -1236,6 +1246,17 @@ export default function SyllabiPage() {
                 >
                   <span className={`w-1.5 h-1.5 rounded-full ${selectedSyl.has_exam_tracks ? "bg-violet-400" : "bg-gray-600"}`} />
                   Exam Tracks {selectedSyl.has_exam_tracks ? "ON" : "OFF"}
+                </button>
+                <button
+                  onClick={() => toggleCbQuestions(selectedSyl.id, selectedSyl.has_cb_questions)}
+                  className={`flex items-center gap-1.5 text-xs px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                    selectedSyl.has_cb_questions
+                      ? "border-emerald-600 bg-emerald-950/40 text-emerald-300"
+                      : "border-gray-700 bg-gray-800/40 text-gray-500 hover:border-gray-600"
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${selectedSyl.has_cb_questions ? "bg-emerald-400" : "bg-gray-600"}`} />
+                  CBQ {selectedSyl.has_cb_questions ? "ON" : "OFF"}
                 </button>
                 {selectedSyl.has_exam_tracks && (
                   <span className="text-xs text-gray-500">Basic / Standard filter visible to students</span>
