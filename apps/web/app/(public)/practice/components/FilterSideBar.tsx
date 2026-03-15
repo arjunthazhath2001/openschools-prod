@@ -314,7 +314,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         setChapters(data);
         // Auto-select first chapter if this load was triggered by the default auto-selection.
         // Call onChange exactly once here with syllabus + unit + chapter all resolved.
-        if (autoSelectRef.current.pendingChapter && data.length > 0) {
+        if (
+          autoSelectRef.current.pendingChapter &&
+          data.length > 0 &&
+          internalUnitId === autoSelectRef.current.autoUnitId &&
+          filtersRef.current.syllabusId === autoSelectRef.current.autoSyllabusId
+        ) {
           autoSelectRef.current.pendingChapter = false;
           onChange({
             syllabusId:    autoSelectRef.current.autoSyllabusId,
