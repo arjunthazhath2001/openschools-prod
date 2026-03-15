@@ -15,6 +15,7 @@ export interface GenerateParams {
   count:                number;
   question_type_ids?:   number[];
   exam_track?:          "BASIC" | "STANDARD" | null;
+  is_competency_based?: boolean;
 }
 
 interface GeneratedQuestion {
@@ -46,19 +47,20 @@ interface PromptBlocks {
 }
 
 function buildSystemPrompt(args: {
-  syllabusTitle:       string;
-  chapterName:         string;
-  subtopics:           { id: number; name: string }[];
-  marks:               { id: number; value: number }[];
-  types:               { id: number; name: string }[] | null;
-  difficultyLevel:     string;
-  modeName:            string;
-  count:               number;
-  kvBlock:             string;
-  guidelines:          string;
-  context:             string;
-  templates:           string;
-  showExamProbability: boolean;
+  syllabusTitle:        string;
+  chapterName:          string;
+  subtopics:            { id: number; name: string }[];
+  marks:                { id: number; value: number }[];
+  types:                { id: number; name: string }[] | null;
+  difficultyLevel:      string;
+  modeName:             string;
+  count:                number;
+  kvBlock:              string;
+  guidelines:           string;
+  context:              string;
+  templates:            string;
+  showExamProbability:  boolean;
+  isCompetencyBased:    boolean;
 }): PromptBlocks {
   // ── Static block (cached per syllabus session) ────────────────────────────
   const staticBlock = `You are an expert question generator for academic content. Your primary goal is to generate questions that are highly likely to appear in the actual board or competitive exam. Think like an experienced teacher who has studied 10+ years of previous year question papers — every question you generate should feel like it belongs in a real exam paper, not a textbook exercise. Prioritise question patterns, phrasing styles, and subtopics that recur across multiple years of PYQs. A student who practises your questions should feel well-prepared for the real exam.
@@ -129,6 +131,10 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
     ? `QUESTION TYPES (vary across these — do not repeat the same type consecutively): ${args.types.map((t) => t.name).join(", ")}`
     : `QUESTION TYPES: Unconstrained — choose the most appropriate type per question; set question_type_name to null.`;
 
+  const cbLine = args.isCompetencyBased
+    ? `COMPETENCY-BASED MODE: YES — the retrieved reference material contains competency-based question examples; use them as style and format templates. Prioritise case-based passages, assertion-reasoning, source-based integrated, and data-interpretation question formats. Avoid direct recall questions.`
+    : "";
+
   const dynamicBlock = `TOTAL QUESTIONS: EXACTLY ${args.count}. This is a hard limit — do not generate more, regardless of how many subtopics, marks, or types are listed.
 
 CHAPTER: ${args.chapterName}
@@ -138,7 +144,7 @@ ${subtopicList}
 ${typeSection}
 DIFFICULTY: ${args.difficultyLevel}
 MARKS (vary across these values — no need to cover every one): ${markList}
-MODE: ${args.modeName}
+MODE: ${args.modeName}${args.isCompetencyBased ? `\n${cbLine}` : ""}
 
 ${templateSection}
 
@@ -233,6 +239,7 @@ async function _doGenerate(params: GenerateParams) {
       // Supermemory's semantic search surfaces the right PYQ set (basic/standard)
       // while still returning shared textbook content (same for both tracks).
       const trackKeyword = params.exam_track ? ` ${params.exam_track.toLowerCase()}` : "";
+      const cbKeyword    = params.is_competency_based ? " competency based" : "";
 
       const subtopicNames = subtopics.map((s: any) => s.name).join(" ");
       const typeNames     = questionTypes?.map((t: any) => t.name).join(" ") ?? "";
@@ -244,23 +251,25 @@ async function _doGenerate(params: GenerateParams) {
       //   kind of PYQ / textbook example relevant to that specific subtopic.
       // Each mark query: all subtopics + all types → surfaces examples of exactly
       //   that mark allocation across the chapter.
+      // cbKeyword: when competency-based mode is on, appending "competency based" to
+      //   all queries ensures Supermemory's hybrid search surfaces the CB question PDFs.
       const subtopicQueries = subtopics.map((s: any) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${s.name} ${typeNames} ${markValues}${trackKeyword}`,
+          q:     `${chapter.name} ${s.name} ${typeNames} ${markValues}${trackKeyword}${cbKeyword}`,
           limit: 6,
         })
       );
       const markQueries = marks.map((m: any) =>
         (sm.search as any).memories({
           ...baseOpts,
-          q:     `${chapter.name} ${subtopicNames} ${m.value} marks ${typeNames}${trackKeyword}`,
+          q:     `${chapter.name} ${subtopicNames} ${m.value} marks ${typeNames}${trackKeyword}${cbKeyword}`,
           limit: 6,
         })
       );
       const templateQueryPromise = (sm.search as any).memories({
         ...baseOpts,
-        q:     `${chapter.name} ${subtopicNames} format table`,
+        q:     `${chapter.name} ${subtopicNames} format table${cbKeyword}`,
         limit: 4,
       });
 
@@ -307,19 +316,20 @@ async function _doGenerate(params: GenerateParams) {
       syllabus.competitive_exam_id !== null;
 
     const { staticBlock, dynamicBlock } = buildSystemPrompt({
-      syllabusTitle:  syllabus.title,
-      chapterName:    chapter.name,
+      syllabusTitle:       syllabus.title,
+      chapterName:         chapter.name,
       subtopics,
       marks,
-      types:          questionTypes,
-      difficultyLevel: difficulty.level,
-      modeName:        mode.name,
-      count:           params.count,
+      types:               questionTypes,
+      difficultyLevel:     difficulty.level,
+      modeName:            mode.name,
+      count:               params.count,
       kvBlock,
       guidelines,
       context,
       templates,
       showExamProbability,
+      isCompetencyBased:   params.is_competency_based ?? false,
     });
 
     // ── 4. Call Claude (with prompt caching on the static syllabus block) ───
@@ -422,6 +432,7 @@ async function _doGenerate(params: GenerateParams) {
                                     : null,
             question_image_url:   q.question_diagram_svg ?? null,
             answer_image_url:     q.answer_diagram_svg ?? null,
+            is_competency_based:  params.is_competency_based ?? false,
             is_approved:          false,
             is_active:            false,
           },

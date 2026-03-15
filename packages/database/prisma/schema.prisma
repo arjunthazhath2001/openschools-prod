@@ -313,6 +313,7 @@ model Syllabus {
   container_slug           String   @unique
   supermemory_api_key      String?
   has_exam_tracks          Boolean  @default(false)
+  has_cb_questions         Boolean  @default(false)
   is_active                Boolean  @default(true)
   title                    String
   meta_title               String
@@ -530,10 +531,11 @@ model Question {
   quiz_question        String         @db.Text
   quiz_expected_answer String         @db.Text
   evaluation_type      EvaluationType
-  exam_track           ExamTrack?
-  exam_probability     ExamProbability?
-  is_approved          Boolean        @default(false)
-  is_active            Boolean        @default(true)
+  exam_track              ExamTrack?
+  exam_probability        ExamProbability?
+  is_competency_based     Boolean          @default(false)
+  is_approved             Boolean          @default(false)
+  is_active               Boolean          @default(true)
 
   syllabus         Syllabus        @relation(fields: [syllabus_id], references: [id])
   chapter          Chapter         @relation(fields: [chapter_id], references: [id])
@@ -562,6 +564,7 @@ model Question {
   // Composite indexes for the most common practice-page query patterns
   @@index([chapter_id, is_approved, is_active])
   @@index([syllabus_id, is_approved, is_active])
+  @@index([syllabus_id, is_approved, is_active, is_competency_based])
   @@map("questions")
 }
 

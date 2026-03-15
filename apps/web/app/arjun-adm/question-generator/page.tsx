@@ -8,7 +8,7 @@ const selectCls = `${inputCls} cursor-pointer [color-scheme:dark]`;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface Syllabus        { id: number; title: string; container_slug: string; has_exam_tracks: boolean; }
+interface Syllabus        { id: number; title: string; container_slug: string; has_exam_tracks: boolean; has_cb_questions: boolean; }
 interface Unit            { id: number; name: string; }
 interface Chapter         { id: number; name: string; unit_id: number; }
 interface Subtopic        { id: number; name: string; chapter_id: number; }
@@ -140,8 +140,10 @@ export default function QuestionGeneratorPage() {
   const [selDiffId,            setSelDiffId]            = useState("");
   const [selModeId,            setSelModeId]            = useState("");
   const [count,                setCount]                = useState("10");
-  const [syllabusHasExamTracks, setSyllabusHasExamTracks] = useState(false);
-  const [selExamTrack,         setSelExamTrack]         = useState<"" | "BASIC" | "STANDARD">("");
+  const [syllabusHasExamTracks,  setSyllabusHasExamTracks]  = useState(false);
+  const [selExamTrack,           setSelExamTrack]           = useState<"" | "BASIC" | "STANDARD">("");
+  const [syllabusHasCbQuestions, setSyllabusHasCbQuestions] = useState(false);
+  const [selIsCompetencyBased,   setSelIsCompetencyBased]   = useState(false);
 
   // Results
   const [generating, setGenerating] = useState(false);
@@ -167,10 +169,12 @@ export default function QuestionGeneratorPage() {
 
   // Load units + question types + allowed marks when syllabus changes
   useEffect(() => {
-    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); setSelMarkIds([]); setSyllabusHasExamTracks(false); setSelExamTrack(""); return; }
+    if (!selSyllabusId) { setUnits([]); setQTypes([]); setAllowedMarks([]); setSelMarkIds([]); setSyllabusHasExamTracks(false); setSelExamTrack(""); setSyllabusHasCbQuestions(false); setSelIsCompetencyBased(false); return; }
     const found = syllabi.find((s) => s.id === Number(selSyllabusId));
     setSyllabusHasExamTracks(found?.has_exam_tracks ?? false);
     if (!found?.has_exam_tracks) setSelExamTrack("");
+    setSyllabusHasCbQuestions(found?.has_cb_questions ?? false);
+    if (!found?.has_cb_questions) setSelIsCompetencyBased(false);
     Promise.all([
       fetch(`${API}/academic/units?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
       fetch(`${API}/questions/types?syllabus_id=${selSyllabusId}`).then((r) => r.json()),
@@ -221,6 +225,7 @@ export default function QuestionGeneratorPage() {
       };
       if (selQTypeIds.length > 0) body.question_type_ids = selQTypeIds;
       if (syllabusHasExamTracks) body.exam_track = selExamTrack || null;
+      if (syllabusHasCbQuestions) body.is_competency_based = selIsCompetencyBased;
 
       const res = await fetch(`${API}/question-generator/generate`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -473,6 +478,16 @@ export default function QuestionGeneratorPage() {
                 <option value="">Both (Basic &amp; Standard)</option>
                 <option value="BASIC">Basic</option>
                 <option value="STANDARD">Standard</option>
+              </select>
+            </div>
+          )}
+
+          {syllabusHasCbQuestions && (
+            <div>
+              <label htmlFor="sel-cb" className="block text-xs text-gray-500 mb-1">Competency-Based</label>
+              <select id="sel-cb" value={selIsCompetencyBased ? "yes" : "no"} onChange={(e) => setSelIsCompetencyBased(e.target.value === "yes")} className={`${selectCls} w-full`}>
+                <option value="no">No — regular questions</option>
+                <option value="yes">Yes — competency-based</option>
               </select>
             </div>
           )}

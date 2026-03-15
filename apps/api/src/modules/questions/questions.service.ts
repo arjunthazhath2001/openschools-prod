@@ -72,7 +72,7 @@ export const questionsService = {
   // ─── Questions ────────────────────────────────────────────────────────────
   getQuestion: (id: number) => questionsRepository.getQuestion(id),
 
-  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; unit_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean; exam_track?: "BASIC" | "STANDARD" }) => {
+  getQuestions: (filters: { batch_id?: number; syllabus_id?: number; unit_id?: number; chapter_id?: number; subtopic_id?: number; mark_id?: number; difficulty_level_id?: number; question_type_id?: number; mode_id?: number; is_approved?: boolean; is_active?: boolean; exam_track?: "BASIC" | "STANDARD"; is_competency_based?: boolean }) => {
     const where: Record<string, unknown> = {};
     if (filters.batch_id            !== undefined) where.generation_batch_id = filters.batch_id;
     if (filters.syllabus_id         !== undefined) where.syllabus_id         = filters.syllabus_id;
@@ -92,6 +92,7 @@ export const questionsService = {
     if (filters.exam_track !== undefined) {
       where.OR = [{ exam_track: filters.exam_track }, { exam_track: null }];
     }
+    if (filters.is_competency_based !== undefined) where.is_competency_based = filters.is_competency_based;
     return questionsRepository.getQuestions(where);
   },
 
