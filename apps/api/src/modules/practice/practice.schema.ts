@@ -5,6 +5,7 @@ export const addCommentSchema = z.object({
   guest_name:   z.string().min(1).max(100).optional(),
   parent_id:    z.coerce.number().int().positive().optional(),
   image_url:    z.string().optional(),
+  user_id:      z.coerce.number().int().positive().optional(),
 });
 
 export const reportSchema = z.object({

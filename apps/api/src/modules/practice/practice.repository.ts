@@ -37,6 +37,7 @@ export const practiceRepository = {
     guest_name?:  string;
     parent_id?:   number;
     image_url?:   string;
+    user_id?:     number;
   }) =>
     prisma.questionComment.create({
       data: {
@@ -45,6 +46,7 @@ export const practiceRepository = {
         guest_name:   data.guest_name ?? null,
         parent_id:    data.parent_id ?? null,
         image_url:    data.image_url ?? null,
+        user_id:      data.user_id ?? null,
       },
       include: {
         user:    { select: { id: true, name: true } },

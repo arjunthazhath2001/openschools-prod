@@ -30,7 +30,7 @@ export const practiceService = {
     return { count };
   },
 
-  async addComment(question_id: number, body: { comment_text: string; guest_name?: string; parent_id?: number; image_url?: string }) {
+  async addComment(question_id: number, body: { comment_text: string; guest_name?: string; parent_id?: number; image_url?: string; user_id?: number }) {
     return practiceRepository.createComment({ question_id, ...body });
   },
 

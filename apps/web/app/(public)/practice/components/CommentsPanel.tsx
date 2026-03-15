@@ -143,10 +143,10 @@ function GifPicker({ onSelect }: { onSelect: (url: string) => void }) {
 
 /* ─── CommentForm ────────────────────────────────────────── */
 function CommentForm({
-  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…", username,
+  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…", username, userId,
 }: {
   questionId: number; parentId?: number | null;
-  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string; username?: string;
+  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string; username?: string; userId?: number | null;
 }) {
   const { isSignedIn } = useUser();
   const [text,      setText]     = useState("");
@@ -174,6 +174,7 @@ function CommentForm({
       if (username)  body.guest_name = username;
       if (parentId)  body.parent_id  = parentId;
       if (imageUrl)  body.image_url  = imageUrl;
+      if (userId)    body.user_id    = userId;
       const res = await fetch(`${API}/practice/questions/${questionId}/comments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -381,7 +382,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username, u
 }
 
 /* ─── CommentsPanel ──────────────────────────────────────── */
-export default function CommentsPanel({ questionId, username, onAuthRequired }: { questionId: number; username?: string; onAuthRequired?: () => void }) {
+export default function CommentsPanel({ questionId, username, userId, onAuthRequired }: { questionId: number; username?: string; userId?: number | null; onAuthRequired?: () => void }) {
   const { user } = useUser();
   const [comments,    setComments]    = useState<Comment[]>([]);
   const [count,       setCount]       = useState(0);
@@ -443,7 +444,7 @@ export default function CommentsPanel({ questionId, username, onAuthRequired }: 
       </AnimatePresence>
 
       <div className="space-y-3">
-        <CommentForm questionId={questionId} username={username} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
+        <CommentForm questionId={questionId} username={username} userId={userId} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
 
         {loading ? (
           <div className="py-3 flex justify-center">
