@@ -326,7 +326,9 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     // cascadeCompleteRef guards against freeUnitIdRef being set early by
     // onFreeUnitResolved (which fires before chapters load / before the cascade's
     // final onChange call), which would otherwise trigger a premature fetch.
+    console.log("[FETCH GUARD] unitId:", filters.unitId, "cascadeComplete:", cascadeCompleteRef.current, "freeUnitId:", freeUnitIdRef.current, "freeChapterId:", freeChapterIdRef.current);
     if (!filters.unitId && (!cascadeCompleteRef.current || !freeUnitIdRef.current)) {
+      console.log("[FETCH GUARD] blocked — waiting for cascade/freeUnit");
       setLoading(true);
       return;
     }
@@ -334,6 +336,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     // When "All" is selected, start from unit 1 + chapter 1 (the free starting point).
     const effectiveUnitId    = filters.unitId    ?? freeUnitIdRef.current;
     const effectiveChapterId = filters.chapterId ?? (!filters.unitId ? freeChapterIdRef.current : null);
+    console.log("[FETCH] effectiveUnitId:", effectiveUnitId, "effectiveChapterId:", effectiveChapterId, "filters:", JSON.stringify(filters));
 
     const p = new URLSearchParams();
     p.set("is_approved", "true");
@@ -347,10 +350,13 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     if (filters.difficultyId) p.set("difficulty_level_id", String(filters.difficultyId));
     if (filters.examTrack)    p.set("exam_track",          filters.examTrack);
 
+    const url = `${API}/questions?${p}`;
+    console.log("[FETCH] url:", url);
     setLoading(true);
-    fetch(`${API}/questions?${p}`)
+    fetch(url)
       .then((r) => r.json())
       .then((data: Question[]) => {
+        console.log("[FETCH] response count:", data.length);
         setQuestions(data);
         setIndex(0);
         setView("question");
@@ -468,7 +474,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         filters={filters}
         onChange={handleFiltersChange}
         onSubmit={handleSaveFilters}
-        onFreeUnitResolved={(unitId) => setFreeUnitId((prev) => prev ?? unitId)}
+        onFreeUnitResolved={(unitId) => { console.log("[FREE UNIT RESOLVED]", unitId); setFreeUnitId((prev) => prev ?? unitId); }}
         onLeaderboardClick={() => setShowAuthGate(true)}
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
