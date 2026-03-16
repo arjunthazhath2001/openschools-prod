@@ -158,7 +158,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     // Version-based filter migration: bump FILTER_VERSION whenever the default
     // pre-fill changes so returning users get the new default instead of stale
     // saved filters from a previous default (e.g. old "Class 12 Economics").
-    const FILTER_VERSION = "v4-class8-english";
+    const FILTER_VERSION = "v5-class12-english";
     try {
       if (localStorage.getItem("openschools_filter_version") !== FILTER_VERSION) {
         localStorage.removeItem("openschools_saved_filters");
@@ -188,7 +188,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         setAllPrograms(prog);
         setAllCollegeSemesters(sem);
 
-        // ── Auto-select CBSE → Class 8 → English on first visit (no saved filters) ──
+        // ── Auto-select CBSE → Class 12 → English on first visit (no saved filters) ──
         try {
           if (!localStorage.getItem("openschools_saved_filters")) {
             const bArr = b as { id: number; name: string }[];
@@ -197,19 +197,19 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
               return n >= 6 && n <= 12;
             });
-            const cbse   = bArr.find((x) => x.name.toUpperCase() === "CBSE");
-            const class8 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 8);
-            if (cbse && class8) {
+            const cbse    = bArr.find((x) => x.name.toUpperCase() === "CBSE");
+            const class12 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 12);
+            if (cbse && class12) {
               const engSyl = sArr.find((syl) =>
                 syl.board_id === cbse.id &&
-                syl.grade_id === class8.id &&
+                syl.grade_id === class12.id &&
                 syl.state_id === null &&
                 syl.subject.name.toLowerCase() === "english"
               );
               if (engSyl) {
                 setInstType("school");
                 setBoardId(cbse.id);
-                setGradeId(class8.id);
+                setGradeId(class12.id);
                 setSyllabusId(engSyl.id);
                 setHasExamTracks(engSyl.has_exam_tracks);
                 setSelectedSubjectId(engSyl.subject_id.toString());
@@ -540,12 +540,35 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   // Current subject shown in the dropdown
   const currentSubjectId = selectedSubjectId;
 
-  // ── Reset ──
+  // ── Reset — re-applies CBSE → Class 12 → English default ──
   function resetAll() {
     setInstType(""); setBoardId(null); setStateId(null); setGradeId(null);
     setCollegeInstTypeId(null); setCollegeProgramId(null); setCollegeSpecId(null); setCollegeSemesterId(null);
     setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); setCompetitiveLevelId(null); setCompetitivePaperId(null);
     setSyllabusId(null); setSelectedSubjectId(""); setHasExamTracks(false);
+
+    const cbse    = allBoards.find((x) => x.name.toUpperCase() === "CBSE");
+    const class12 = allGrades.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 12);
+    if (cbse && class12) {
+      const engSyl = allSyllabi.find((syl) =>
+        syl.board_id === cbse.id &&
+        syl.grade_id === class12.id &&
+        syl.state_id === null &&
+        syl.subject.name.toLowerCase() === "english"
+      );
+      if (engSyl) {
+        setInstType("school");
+        setBoardId(cbse.id);
+        setGradeId(class12.id);
+        setSyllabusId(engSyl.id);
+        setHasExamTracks(engSyl.has_exam_tracks);
+        setSelectedSubjectId(engSyl.subject_id.toString());
+        autoSelectRef.current.pendingUnit       = true;
+        autoSelectRef.current.autoSyllabusId    = engSyl.id;
+        autoSelectRef.current.autoSyllabusTitle = engSyl.title;
+        return;
+      }
+    }
     onChange({ syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null, subtopicId: null, markId: null, typeId: null, difficultyId: null, examTrack: null });
   }
 
@@ -590,11 +613,6 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           </span>
         </Link>
         <div className="flex items-center gap-1">
-          {activeCount > 0 && (
-            <button onClick={resetAll} className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer" title="Reset filters">
-              <RotateCcw size={14} className="text-[var(--muted)]" />
-            </button>
-          )}
           {isMobile && (
             <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-[var(--card-hover)] transition-smooth cursor-pointer">
               <X size={16} className="text-[var(--muted)]" />
