@@ -166,10 +166,12 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       }
     } catch { /* ignore */ }
 
+    console.log("[FilterSideBar] filter-init fetch START", performance.now().toFixed(0) + "ms");
     fetch(`${API}/filter-init`)
       .then((r) => r.json())
       .then(({ syllabi: s, difficulties: d, boards: b, states: st, grades: g, subjects: sub,
                competitiveExams: ce, universities: uni, institutions: inst, programs: prog, semesters: sem }) => {
+        console.log("[FilterSideBar] filter-init fetch DONE", performance.now().toFixed(0) + "ms", { syllabi: (s as Syllabus[]).length });
         setAllSyllabi(s);
         setDifficulties(d);
         setAllBoards(b);
@@ -207,6 +209,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
                 syl.subject.name.toLowerCase() === "english"
               );
               if (engSyl) {
+                console.log("[FilterSideBar] auto-select English syllabus found, id=", engSyl.id, "title=", engSyl.title, performance.now().toFixed(0) + "ms");
                 setInstType("school");
                 setBoardId(cbse.id);
                 setGradeId(class12.id);
@@ -217,6 +220,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
                 autoSelectRef.current.autoSyllabusId    = engSyl.id;
                 autoSelectRef.current.autoSyllabusTitle = engSyl.title;
                 // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
+              } else {
+                console.warn("[FilterSideBar] auto-select: English syllabus NOT found for CBSE Class 12", { cbse, class12 });
               }
             }
           }
@@ -275,11 +280,13 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
     const ac = new AbortController();
     const { signal } = ac;
+    console.log("[FilterSideBar] units/types/marks fetch START syllabusId=", syllabusId, performance.now().toFixed(0) + "ms");
     Promise.all([
       fetch(`${API}/academic/units?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
       fetch(`${API}/questions/types?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
     ]).then(([u, t, m]) => {
+      console.log("[FilterSideBar] units/types/marks fetch DONE", performance.now().toFixed(0) + "ms", { units: (u as Option[]).length });
       setUnits(u); setTypes(t); setAllowedMarks(m);
       onFreeUnitResolved?.(u[0]?.id ?? null);
       // Auto-select first unit if this load was triggered by the default auto-selection.
@@ -308,9 +315,11 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   useEffect(() => {
     if (!internalUnitId) { setChapters([]); setSubtopics([]); return; }
     const ac = new AbortController();
+    console.log("[FilterSideBar] chapters fetch START unitId=", internalUnitId, performance.now().toFixed(0) + "ms");
     fetch(`${API}/academic/chapters?unit_id=${internalUnitId}`, { signal: ac.signal })
       .then((r) => r.json())
       .then((data: Option[]) => {
+        console.log("[FilterSideBar] chapters fetch DONE", performance.now().toFixed(0) + "ms", { chapters: data.length });
         setChapters(data);
         // Auto-select first chapter if this load was triggered by the default auto-selection.
         // Call onChange exactly once here with syllabus + unit + chapter all resolved.
@@ -321,6 +330,11 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           filtersRef.current.syllabusId === autoSelectRef.current.autoSyllabusId
         ) {
           autoSelectRef.current.pendingChapter = false;
+          console.log("[FilterSideBar] cascade COMPLETE — calling onChange", performance.now().toFixed(0) + "ms", {
+            syllabusId: autoSelectRef.current.autoSyllabusId,
+            unitId: autoSelectRef.current.autoUnitId,
+            chapterId: Number(data[0]!.id),
+          });
           onChange({
             syllabusId:    autoSelectRef.current.autoSyllabusId,
             syllabusTitle: autoSelectRef.current.autoSyllabusTitle,

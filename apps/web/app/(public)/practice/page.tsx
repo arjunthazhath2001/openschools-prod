@@ -316,6 +316,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   useEffect(() => {
     // Don't fire until a syllabus is chosen — avoids fetching ALL questions on mount.
     if (!filters.syllabusId) {
+      console.log("[PracticePage] filters effect: no syllabusId yet, waiting for cascade", performance.now().toFixed(0) + "ms");
       setQuestions([]);
       setLoading(false);
       hasFetchedRef.current = false;
@@ -347,10 +348,12 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     if (filters.difficultyId) p.set("difficulty_level_id", String(filters.difficultyId));
     if (filters.examTrack)    p.set("exam_track",          filters.examTrack);
 
+    console.log("[PracticePage] questions fetch START", performance.now().toFixed(0) + "ms", Object.fromEntries(p));
     setLoading(true);
     fetch(`${API}/questions?${p}`)
       .then((r) => r.json())
       .then((data: Question[]) => {
+        console.log("[PracticePage] questions fetch DONE", performance.now().toFixed(0) + "ms", { count: data.length });
         setQuestions(data);
         setIndex(0);
         setView("question");
