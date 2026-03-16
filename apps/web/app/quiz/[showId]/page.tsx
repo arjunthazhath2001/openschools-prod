@@ -137,7 +137,6 @@ export default function StreamWidget() {
     if (!questionSongRef.current) {
       questionSongRef.current = new Audio("/question-song.mp3");
       questionSongRef.current.volume = 0.3;
-      questionSongRef.current.loop = true;
     }
     questionSongRef.current.currentTime = 0;
     questionSongRef.current.play().catch(() => {});
@@ -155,6 +154,7 @@ export default function StreamWidget() {
       bgMusicRef.current.pause();
       bgMusicRef.current.currentTime = 0;
     }
+    stopQuestionSong();
   }
 
   function stopBuzzr(caller?: string) {
@@ -169,6 +169,8 @@ export default function StreamWidget() {
     }
   }
 
+  // Stop question song when countdown hits 0 (timer audio plays to natural end)
+  useEffect(() => { if (timeLeft === 0) stopQuestionSong(); }, [timeLeft]);
 
   function startTimer(caller?: string) {
     console.log(`[startTimer] called from: ${caller ?? "unknown"} — resetting countdown + music`);
@@ -208,6 +210,7 @@ export default function StreamWidget() {
 
   function playRightAnswer() {
     stopTimer();
+    stopQuestionSong();
     stopBuzzr("playRightAnswer");
     const audio = new Audio("/right-ans.mp3");
     const ctx = new AudioContext();
@@ -297,6 +300,7 @@ export default function StreamWidget() {
 
     socket.on("buzz_winner", (data: BuzzWinner) => {
       stopTimer();
+      stopQuestionSong();
       if (!buzzrAudioRef.current) buzzrAudioRef.current = new Audio("/buzzr.mp3");
       buzzrAudioRef.current.currentTime = 0;
       console.log(`[buzz_winner] starting buzzr.mp3 — contestantId=${data.contestantId}`);
