@@ -189,6 +189,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
         setAllCollegeSemesters(sem);
 
         // ── Auto-select CBSE → Class 12 → English on first visit (no saved filters) ──
+        // ── OR restore sidebar dropdowns from saved filters (e.g. arriving via PracticeLink) ──
         try {
           if (!localStorage.getItem("openschools_saved_filters")) {
             const bArr = b as { id: number; name: string }[];
@@ -217,7 +218,29 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
                 autoSelectRef.current.autoSyllabusId    = engSyl.id;
                 autoSelectRef.current.autoSyllabusTitle = engSyl.title;
                 // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
-              } else {
+              }
+            }
+          } else {
+            // Saved filters exist — restore sidebar dropdown state so the UI reflects
+            // the current selection (e.g. when arriving via a PracticeLink on an SEO page).
+            const savedSylId = filtersRef.current.syllabusId;
+            if (savedSylId !== null) {
+              const syl = (s as Syllabus[]).find((x) => x.id === savedSylId);
+              if (syl) {
+                const type: InstitutionType =
+                  syl.competitive_exam_id      !== null ? "competitive"
+                  : syl.affiliated_university_id !== null ? "college"
+                  : "school";
+                setInstType(type);
+                if (type === "school") {
+                  if (syl.board_id) setBoardId(syl.board_id);
+                  if (syl.grade_id) setGradeId(syl.grade_id);
+                }
+                setSyllabusId(syl.id);
+                setHasExamTracks(syl.has_exam_tracks);
+                setSelectedSubjectId(syl.subject_id.toString());
+                // Set internalUnitId so units/chapters load for display — no cascade (pendingUnit stays false).
+                if (filtersRef.current.unitId) setInternalUnitId(filtersRef.current.unitId);
               }
             }
           }

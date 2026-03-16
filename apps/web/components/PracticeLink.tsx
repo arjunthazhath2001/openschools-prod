@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 // Must stay in sync with FilterSideBar.tsx FILTER_VERSION constant
-const FILTER_VERSION = "v4-class8-english";
+const FILTER_VERSION = "v5-class12-english";
 const FILTERS_KEY    = "openschools_saved_filters";
 const VERSION_KEY    = "openschools_filter_version";
 
