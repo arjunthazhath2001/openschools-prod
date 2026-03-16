@@ -102,7 +102,15 @@ export const questionsRepository = {
     prisma.question.findMany({
       where,
       orderBy: { id: "desc" },
-      include: {
+      select: {
+        id:                    true,
+        chapter_id:            true,
+        question_text:         true,
+        answer_text:           true,
+        question_image_url:    true,
+        answer_image_url:      true,
+        exam_probability:      true,
+        is_competency_based:   true,
         chapter:          { select: { name: true } },
         subtopic:         { select: { name: true } },
         generation_batch: { select: { id: true, generated_at: true } },

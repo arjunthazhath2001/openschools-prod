@@ -24,7 +24,8 @@ export type Question = {
   mark:             { value: number } | null;
   difficulty_level: { level: string } | null;
   question_type:    { name: string } | null;
-  exam_probability: "LOW" | "MEDIUM" | "HIGH" | null;
+  exam_probability:     "LOW" | "MEDIUM" | "HIGH" | null;
+  is_competency_based:  boolean;
 };
 
 type Props = {
@@ -127,6 +128,12 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
               style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.difficulty_level.level}
+            </span>
+          )}
+          {question.is_competency_based && (
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
+              style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.35)", color: "#60a5fa" }}>
+              Competency-Based
             </span>
           )}
         </div>
