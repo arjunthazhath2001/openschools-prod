@@ -116,7 +116,7 @@ export default function StreamWidget() {
     audioUnlockedRef.current = true;
     if (!bgMusicRef.current) {
       bgMusicRef.current = new Audio("/15sec-timer.mp3");
-      bgMusicRef.current.volume = 0.6;
+      bgMusicRef.current.volume = 0;
     }
     // Play then immediately pause — this unlocks the audio context
     bgMusicRef.current.play().then(() => {
@@ -129,14 +129,14 @@ export default function StreamWidget() {
     console.log(`[startBgMusic] called from: ${caller ?? "unknown"} — resetting currentTime and playing`);
     if (!bgMusicRef.current) {
       bgMusicRef.current = new Audio("/15sec-timer.mp3");
-      bgMusicRef.current.volume = 0.6;
+      bgMusicRef.current.volume = 0;
     }
     bgMusicRef.current.currentTime = 2;
     bgMusicRef.current.play().catch(() => {});
 
     if (!questionSongRef.current) {
       questionSongRef.current = new Audio("/question-song.mp3");
-      questionSongRef.current.volume = 0.3;
+      questionSongRef.current.volume = 0;
     }
     questionSongRef.current.currentTime = 0;
     questionSongRef.current.play().catch(() => {});
@@ -202,7 +202,7 @@ export default function StreamWidget() {
     stopBuzzr("playWrongAnswer");
     if (!wrongAudioRef.current) {
       wrongAudioRef.current = new Audio("/wrong-answer.mp3");
-      wrongAudioRef.current.volume = 1.0;
+      wrongAudioRef.current.volume = 0;
     }
     wrongAudioRef.current.currentTime = 0;
     wrongAudioRef.current.play().catch(() => {});
@@ -213,12 +213,7 @@ export default function StreamWidget() {
     stopQuestionSong();
     stopBuzzr("playRightAnswer");
     const audio = new Audio("/right-ans.mp3");
-    const ctx = new AudioContext();
-    const src = ctx.createMediaElementSource(audio);
-    const gain = ctx.createGain();
-    gain.gain.value = 3.0; // amplify beyond 1.0 max
-    src.connect(gain);
-    gain.connect(ctx.destination);
+    audio.volume = 0;
     audio.play().catch(() => {});
   }
 
