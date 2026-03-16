@@ -20,6 +20,7 @@ import OnboardingModal from "./components/OnboardingModal";
 import InlinePaywall from "./components/InlinePaywall";
 import PracticePageSkeleton from "./components/PracticePageSkeleton";
 import SessionTracker from "@/app/components/SessionTracker";
+import DebugOverlay from "./components/DebugOverlay";
 
 type SubscriptionStatus = {
   free_questions_used:     number;
@@ -463,6 +464,7 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   return (
     <div className="flex min-h-screen relative">
       <SessionTracker userId={dbUserId} />
+      <DebugOverlay />
 
       <FilterSidebar
         filters={filters}

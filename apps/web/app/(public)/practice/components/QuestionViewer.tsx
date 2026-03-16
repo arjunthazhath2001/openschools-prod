@@ -120,6 +120,7 @@ function MarkdownBody({ content }: { content: string }) {
         startY = e.touches[0]!.clientY;
         startScrollLeft = wrapper.scrollLeft;
         direction = null;
+        window.__debugLog?.(`touchstart x=${startX.toFixed(0)} scrollLeft=${startScrollLeft.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth}`);
       };
 
       const onTouchMove = (e: TouchEvent) => {
@@ -128,12 +129,15 @@ function MarkdownBody({ content }: { content: string }) {
 
         if (direction === null) {
           direction = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+          window.__debugLog?.(`direction=${direction} dx=${dx.toFixed(0)} dy=${dy.toFixed(0)}`);
         }
 
         if (direction === "h") {
           e.preventDefault(); // block browser navigation & parent scroll chaining
           const max = wrapper.scrollWidth - wrapper.clientWidth;
-          wrapper.scrollLeft = Math.max(0, Math.min(max, startScrollLeft - dx));
+          const next = Math.max(0, Math.min(max, startScrollLeft - dx));
+          window.__debugLog?.(`move dx=${dx.toFixed(0)} max=${max} next=${next.toFixed(0)} actual=${wrapper.scrollLeft.toFixed(0)}`);
+          wrapper.scrollLeft = next;
         }
       };
 
