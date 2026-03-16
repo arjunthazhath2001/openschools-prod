@@ -101,6 +101,15 @@ function MarkdownBody({ content }: { content: string }) {
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
   const content = view === "question" ? question.question_text : question.answer_text;
+  const [cbTooltipOpen, setCbTooltipOpen] = useState(false);
+
+  // Close CB tooltip when tapping anywhere outside it
+  useEffect(() => {
+    if (!cbTooltipOpen) return;
+    const close = () => setCbTooltipOpen(false);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [cbTooltipOpen]);
 
   return (
     <div className="space-y-3">
@@ -131,12 +140,15 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             </span>
           )}
           {question.is_competency_based && (
-            <div className="relative group">
-              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-default"
-                style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.35)", color: "#60a5fa" }}>
+            <div className="relative group inline-flex items-center">
+              <span
+                className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-default"
+                style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.35)", color: "#60a5fa" }}
+                onClick={(e) => { e.stopPropagation(); setCbTooltipOpen((v) => !v); }}
+              >
                 CB
               </span>
-              <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
+              <div className={`pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 transition-opacity duration-200 z-50 ${cbTooltipOpen ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
                 <div className="whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xl"
                   style={{ background: "var(--card-solid)", border: "1px solid rgba(59,130,246,0.4)", color: "#60a5fa" }}>
                   Competency-Based
