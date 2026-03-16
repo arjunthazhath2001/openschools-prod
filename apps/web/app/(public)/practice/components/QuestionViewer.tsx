@@ -131,10 +131,20 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             </span>
           )}
           {question.is_competency_based && (
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold"
-              style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.35)", color: "#60a5fa" }}>
-              Competency-Based
-            </span>
+            <div className="relative group">
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-default"
+                style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.35)", color: "#60a5fa" }}>
+                CB
+              </span>
+              <div className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-50">
+                <div className="whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xl"
+                  style={{ background: "var(--card-solid)", border: "1px solid rgba(59,130,246,0.4)", color: "#60a5fa" }}>
+                  Competency-Based
+                  <div className="absolute top-full left-1/2 -translate-x-1/2 w-2 h-2 rotate-45"
+                    style={{ background: "var(--card-solid)", border: "1px solid rgba(59,130,246,0.4)", borderTop: "none", borderLeft: "none" }} />
+                </div>
+              </div>
+            </div>
           )}
         </div>
 
