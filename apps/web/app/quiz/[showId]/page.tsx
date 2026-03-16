@@ -136,7 +136,7 @@ export default function StreamWidget() {
 
     if (!questionSongRef.current) {
       questionSongRef.current = new Audio("/question-song.mp3");
-      questionSongRef.current.volume = 0.3;
+      questionSongRef.current.volume = 0;
     }
     questionSongRef.current.currentTime = 0;
     questionSongRef.current.play().catch(() => {});
@@ -202,7 +202,7 @@ export default function StreamWidget() {
     stopBuzzr("playWrongAnswer");
     if (!wrongAudioRef.current) {
       wrongAudioRef.current = new Audio("/wrong-answer.mp3");
-      wrongAudioRef.current.volume = 1.0;
+      wrongAudioRef.current.volume = 0;
     }
     wrongAudioRef.current.currentTime = 0;
     wrongAudioRef.current.play().catch(() => {});
@@ -216,7 +216,7 @@ export default function StreamWidget() {
     const ctx = new AudioContext();
     const src = ctx.createMediaElementSource(audio);
     const gain = ctx.createGain();
-    gain.gain.value = 3.0; // amplify beyond 1.0 max
+    gain.gain.value = 0;
     src.connect(gain);
     gain.connect(ctx.destination);
     audio.play().catch(() => {});
@@ -301,7 +301,7 @@ export default function StreamWidget() {
     socket.on("buzz_winner", (data: BuzzWinner) => {
       stopTimer();
       stopQuestionSong();
-      if (!buzzrAudioRef.current) buzzrAudioRef.current = new Audio("/buzzr.mp3");
+      if (!buzzrAudioRef.current) { buzzrAudioRef.current = new Audio("/buzzr.mp3"); buzzrAudioRef.current.volume = 0; }
       buzzrAudioRef.current.currentTime = 0;
       console.log(`[buzz_winner] starting buzzr.mp3 — contestantId=${data.contestantId}`);
       buzzrAudioRef.current.play().then(() => {
