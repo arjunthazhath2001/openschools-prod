@@ -109,34 +109,37 @@ function MarkdownBody({ content }: { content: string }) {
 
     const cleanups: (() => void)[] = [];
 
-    for (const wrapper of wrappers) {
+    for (let wi = 0; wi < wrappers.length; wi++) {
+      const wrapper = wrappers[wi]!;
       let startX = 0;
       let startY = 0;
       let startScrollLeft = 0;
       let direction: "h" | "v" | null = null;
 
       const onTouchStart = (e: TouchEvent) => {
+        e.stopPropagation();
         startX = e.touches[0]!.clientX;
         startY = e.touches[0]!.clientY;
         startScrollLeft = wrapper.scrollLeft;
         direction = null;
-        window.__debugLog?.(`touchstart x=${startX.toFixed(0)} scrollLeft=${startScrollLeft.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth}`);
+        window.__debugLog?.(`[w${wi}] touchstart x=${startX.toFixed(0)} scrollLeft=${startScrollLeft.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth} connected=${wrapper.isConnected}`);
       };
 
       const onTouchMove = (e: TouchEvent) => {
+        e.stopPropagation();
         const dx = e.touches[0]!.clientX - startX;
         const dy = e.touches[0]!.clientY - startY;
 
         if (direction === null) {
           direction = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
-          window.__debugLog?.(`direction=${direction} dx=${dx.toFixed(0)} dy=${dy.toFixed(0)}`);
+          window.__debugLog?.(`[w${wi}] direction=${direction} dx=${dx.toFixed(0)} dy=${dy.toFixed(0)} connected=${wrapper.isConnected}`);
         }
 
         if (direction === "h") {
-          e.preventDefault(); // block browser navigation & parent scroll chaining
+          e.preventDefault();
           const max = wrapper.scrollWidth - wrapper.clientWidth;
           const next = Math.max(0, Math.min(max, startScrollLeft - dx));
-          window.__debugLog?.(`move dx=${dx.toFixed(0)} max=${max} next=${next.toFixed(0)} actual=${wrapper.scrollLeft.toFixed(0)}`);
+          window.__debugLog?.(`[w${wi}] move dx=${dx.toFixed(0)} max=${max} next=${next.toFixed(0)} actual=${wrapper.scrollLeft.toFixed(0)} connected=${wrapper.isConnected}`);
           wrapper.scrollLeft = next;
         }
       };
