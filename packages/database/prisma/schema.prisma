@@ -319,7 +319,7 @@ model Syllabus {
   meta_title               String
   meta_description         String
   content                  String   @db.Text
-  ncert_book_url           String?  @db.Text
+  ncert_books              Json?
   hero_image_url           String?  @db.Text
   created_at               DateTime @default(now())
   updated_at               DateTime @updatedAt

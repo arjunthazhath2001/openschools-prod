@@ -9,13 +9,15 @@ const btnCls   = "px-3 py-1.5 rounded-md text-xs font-medium transition-colors";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+interface NcertBook { title: string; url: string }
+
 interface SyllabusSummary {
   id:               number;
   container_slug:   string;
   title:            string;
   meta_title:       string;
   meta_description: string;
-  ncert_book_url:   string | null;
+  ncert_books:      NcertBook[] | null;
   hero_image_url:   string | null;
   content:          string;
   board?:           { name: string; slug: string } | null;
@@ -371,19 +373,25 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
   const [metaTitle,        setMetaTitle]       = useState(syllabus.meta_title       ?? "");
   const [metaDescription,  setMetaDesc]        = useState(syllabus.meta_description ?? "");
   const [content,          setContent]         = useState(syllabus.content          ?? "");
-  const [ncertUrl,         setNcertUrl]        = useState(syllabus.ncert_book_url   ?? "");
+  const [ncertBooks,       setNcertBooks]      = useState<NcertBook[]>(syllabus.ncert_books ?? []);
   const [heroUrl,          setHeroUrl]         = useState(syllabus.hero_image_url   ?? "");
   const [saving,           setSaving]          = useState(false);
   const [tab,              setTab]             = useState<"seo" | "papers" | "faqs">("seo");
 
+  const addBook    = () => setNcertBooks((p) => [...p, { title: "", url: "" }]);
+  const removeBook = (i: number) => setNcertBooks((p) => p.filter((_, idx) => idx !== i));
+  const updateBook = (i: number, field: keyof NcertBook, value: string) =>
+    setNcertBooks((p) => p.map((b, idx) => idx === i ? { ...b, [field]: value } : b));
+
   const handleSave = async () => {
     setSaving(true);
+    const validBooks = ncertBooks.filter((b) => b.url.trim());
     const body = {
       title,
       meta_title:       metaTitle,
       meta_description: metaDescription,
       content,
-      ncert_book_url:   ncertUrl.trim()  || null,
+      ncert_books:      validBooks.length > 0 ? validBooks : null,
       hero_image_url:   heroUrl.trim()   || null,
     };
     const r = await fetch(`${API}/academic/syllabi/${syllabus.id}`, {
@@ -405,7 +413,7 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ paths }),
       }).catch(() => {});
-      onSaved(body);
+      onSaved({ ...body, ncert_books: body.ncert_books ?? null });
       onClose();
     }
     setSaving(false);
@@ -469,15 +477,41 @@ function EditModal({ syllabus, onClose, onSaved }: EditModalProps) {
                 <textarea className={inputCls} rows={2} value={metaDescription} onChange={(e) => setMetaDesc(e.target.value)} />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={labelCls}>NCERT Book PDF URL</label>
-                  <input className={inputCls} placeholder="https://..." value={ncertUrl} onChange={(e) => setNcertUrl(e.target.value)} />
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className={labelCls} style={{ marginBottom: 0 }}>NCERT Book PDFs</label>
+                  <button onClick={addBook} className={`${btnCls} bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white`}>+ Add Book</button>
                 </div>
-                <div>
-                  <label className={labelCls}>Hero Image URL</label>
-                  <input className={inputCls} placeholder="https://..." value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} />
+                {ncertBooks.length === 0 && (
+                  <p className="text-xs text-gray-600 italic">No books added. Click "+ Add Book" to add one.</p>
+                )}
+                <div className="space-y-2">
+                  {ncertBooks.map((book, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_2fr_auto] gap-2 items-center">
+                      <input
+                        className={inputCls}
+                        placeholder="e.g. Accountancy Part 1"
+                        value={book.title}
+                        onChange={(e) => updateBook(i, "title", e.target.value)}
+                      />
+                      <input
+                        className={inputCls}
+                        placeholder="https://..."
+                        value={book.url}
+                        onChange={(e) => updateBook(i, "url", e.target.value)}
+                      />
+                      <button
+                        onClick={() => removeBook(i)}
+                        className={`${btnCls} bg-red-900/40 text-red-400 hover:bg-red-900/70`}
+                      >✕</button>
+                    </div>
+                  ))}
                 </div>
+              </div>
+
+              <div>
+                <label className={labelCls}>Hero Image URL</label>
+                <input className={inputCls} placeholder="https://..." value={heroUrl} onChange={(e) => setHeroUrl(e.target.value)} />
               </div>
 
               {heroUrl && (
@@ -593,7 +627,7 @@ export default function SeoPages() {
                     </td>
                     <td className="px-4 py-3 text-gray-500 font-mono">{s.container_slug}</td>
                     <td className="px-3 py-3 text-center"><Dot filled={!!s.hero_image_url} /></td>
-                    <td className="px-3 py-3 text-center"><Dot filled={!!s.ncert_book_url} /></td>
+                    <td className="px-3 py-3 text-center"><Dot filled={!!(s.ncert_books?.length)} /></td>
                     <td className="px-3 py-3 text-center"><Dot filled={s.content.length > 20} /></td>
                     <td className="px-3 py-3 text-center text-gray-400">{s.syllabus_yearly_papers.length || "—"}</td>
                     <td className="px-4 py-3 text-right">

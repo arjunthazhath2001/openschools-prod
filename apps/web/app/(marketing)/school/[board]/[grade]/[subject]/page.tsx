@@ -17,6 +17,8 @@ type Subtopic   = { id: number; name: string };
 type Chapter    = { id: number; name: string; subtopics: Subtopic[] };
 type Unit       = { id: number; name: string; chapters: Chapter[] };
 
+type NcertBook = { title: string; url: string };
+
 type SyllabusDetail = {
   id:               number;
   container_slug:   string;
@@ -24,7 +26,7 @@ type SyllabusDetail = {
   meta_title:       string;
   meta_description: string;
   content:          string;
-  ncert_book_url:   string | null;
+  ncert_books:      NcertBook[] | null;
   hero_image_url:   string | null;
   board:   { name: string; slug: string };
   grade:   { name: string; slug: string };
@@ -200,11 +202,18 @@ export default async function SchoolSubjectPage({
         </section>
 
         {/* ── NCERT Book Download ──────────────────────────── */}
-        {syllabus.ncert_book_url && (
+        {syllabus.ncert_books && syllabus.ncert_books.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-xl font-semibold text-white">Download {qualifier} NCERT Book (PDF)</h2>
-            <p className="text-sm text-gray-400">Get the official NCERT textbook for {qualifier} — free to download.</p>
-            <DownloadButton href={syllabus.ncert_book_url} label={`Download ${qualifier} NCERT Book PDF`} />
+            <h2 className="text-xl font-semibold text-white">Download {qualifier} NCERT Book{syllabus.ncert_books.length > 1 ? "s" : ""} (PDF)</h2>
+            <p className="text-sm text-gray-400">Get the official NCERT textbook{syllabus.ncert_books.length > 1 ? "s" : ""} for {qualifier} — free to download.</p>
+            <div className="flex flex-wrap gap-3">
+              {syllabus.ncert_books.map((book, i) => (
+                <div key={i} className="flex flex-col gap-1.5">
+                  {book.title && <p className="text-xs text-gray-400 font-medium">{book.title}</p>}
+                  <DownloadButton href={book.url} label={`Download ${book.title || `${qualifier} NCERT Book`} PDF`} />
+                </div>
+              ))}
+            </div>
           </section>
         )}
 
