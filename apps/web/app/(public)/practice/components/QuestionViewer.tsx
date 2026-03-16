@@ -141,11 +141,26 @@ function MarkdownBody({ content }: { content: string }) {
         }
       };
 
+      const onTouchEnd = () => {
+        if (direction !== "h") return;
+        const sl = wrapper.scrollLeft;
+        window.__debugLog?.(`touchend scrollLeft=${sl.toFixed(0)}`);
+        // Poll for 500ms to detect if browser resets scrollLeft
+        let ticks = 0;
+        const iv = setInterval(() => {
+          const cur = wrapper.scrollLeft;
+          window.__debugLog?.(`post-end +${(++ticks)*50}ms scrollLeft=${cur.toFixed(0)}`);
+          if (ticks >= 10) clearInterval(iv);
+        }, 50);
+      };
+
       wrapper.addEventListener("touchstart", onTouchStart, { passive: true });
       wrapper.addEventListener("touchmove",  onTouchMove,  { passive: false });
+      wrapper.addEventListener("touchend",   onTouchEnd,   { passive: true });
       cleanups.push(() => {
         wrapper.removeEventListener("touchstart", onTouchStart);
         wrapper.removeEventListener("touchmove",  onTouchMove);
+        wrapper.removeEventListener("touchend",   onTouchEnd);
       });
     }
 
