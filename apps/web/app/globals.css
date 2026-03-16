@@ -211,6 +211,15 @@ body {
   max-width: none !important;   /* don't let github-markdown-css squeeze it */
 }
 
+/* Prevent cells from wrapping — table grows wider than viewport and scrolls */
+.table-scroll-wrapper table th {
+  white-space: nowrap;
+}
+.table-scroll-wrapper table td {
+  white-space: nowrap;
+  min-width: 60px;
+}
+
 .markdown-body table th,
 .markdown-body table td {
   border-color: var(--card-border) !important;
