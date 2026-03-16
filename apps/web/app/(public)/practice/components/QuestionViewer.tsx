@@ -85,6 +85,7 @@ function MarkdownBody({ content }: { content: string }) {
 
   // Initial render matches SSR (tokens still in HTML); DOMPurify + math restore happens after mount.
   const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
@@ -96,7 +97,58 @@ function MarkdownBody({ content }: { content: string }) {
     setHtml(restoreMath(clean, blocks));
   }, [rawHtml, blocks]);
 
-  return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
+  // On mobile, prevent horizontal scroll chaining / browser-navigation snap-back.
+  // CSS overscroll-behavior is unreliable when a vertical-scroll parent is present,
+  // so we take full control of the touch gesture: detect horizontal intent, call
+  // preventDefault() (blocks browser navigation), and drive scrollLeft manually.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const wrappers = Array.from(container.querySelectorAll<HTMLElement>(".table-scroll-wrapper"));
+    if (!wrappers.length) return;
+
+    const cleanups: (() => void)[] = [];
+
+    for (const wrapper of wrappers) {
+      let startX = 0;
+      let startY = 0;
+      let startScrollLeft = 0;
+      let direction: "h" | "v" | null = null;
+
+      const onTouchStart = (e: TouchEvent) => {
+        startX = e.touches[0]!.clientX;
+        startY = e.touches[0]!.clientY;
+        startScrollLeft = wrapper.scrollLeft;
+        direction = null;
+      };
+
+      const onTouchMove = (e: TouchEvent) => {
+        const dx = e.touches[0]!.clientX - startX;
+        const dy = e.touches[0]!.clientY - startY;
+
+        if (direction === null) {
+          direction = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+        }
+
+        if (direction === "h") {
+          e.preventDefault(); // block browser navigation & parent scroll chaining
+          const max = wrapper.scrollWidth - wrapper.clientWidth;
+          wrapper.scrollLeft = Math.max(0, Math.min(max, startScrollLeft - dx));
+        }
+      };
+
+      wrapper.addEventListener("touchstart", onTouchStart, { passive: true });
+      wrapper.addEventListener("touchmove",  onTouchMove,  { passive: false });
+      cleanups.push(() => {
+        wrapper.removeEventListener("touchstart", onTouchStart);
+        wrapper.removeEventListener("touchmove",  onTouchMove);
+      });
+    }
+
+    return () => cleanups.forEach((c) => c());
+  }, [html]); // re-run after html updates so newly injected table wrappers get listeners
+
+  return <div ref={containerRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
