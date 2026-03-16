@@ -327,7 +327,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           autoSelectRef.current.pendingChapter &&
           data.length > 0 &&
           internalUnitId === autoSelectRef.current.autoUnitId &&
-          filtersRef.current.syllabusId === autoSelectRef.current.autoSyllabusId
+          (filtersRef.current.syllabusId === null || filtersRef.current.syllabusId === autoSelectRef.current.autoSyllabusId)
         ) {
           autoSelectRef.current.pendingChapter = false;
           console.log("[FilterSideBar] cascade COMPLETE — calling onChange", performance.now().toFixed(0) + "ms", {
