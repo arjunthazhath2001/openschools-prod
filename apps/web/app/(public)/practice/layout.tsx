@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import NoCopy from "./components/NoCopy";
 
 export const metadata: Metadata = {
   title: "Practice | OpenSchools",
@@ -9,8 +10,9 @@ export const metadata: Metadata = {
 export default function PracticeLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <NoCopy />
       <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
-      {children}
+      <div className="practice-no-copy">{children}</div>
     </>
   );
 }
