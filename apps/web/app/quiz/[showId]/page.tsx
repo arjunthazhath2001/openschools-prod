@@ -805,29 +805,6 @@ export default function StreamWidget() {
           )}
         </div>
 
-        {/* Camera placeholders — three boxes for video recordings */}
-        <div className="px-5 pb-2 flex-shrink-0">
-          <div className="flex gap-2">
-            {["LEFT", "HOST", "RIGHT"].map((label) => (
-              <div
-                key={label}
-                className="flex-1 flex flex-col items-center justify-center gap-1"
-                style={{
-                  height: 72,
-                  borderRadius: 12,
-                  border: "1.5px dashed rgba(255,255,255,0.18)",
-                  background: "rgba(0,0,0,0.25)",
-                }}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M15 10l4.55-2.27A1 1 0 0121 8.68v6.64a1 1 0 01-1.45.9L15 14" />
-                  <rect x="3" y="8" width="12" height="8" rx="2" />
-                </svg>
-                <span className="text-xs uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.2)", fontSize: 9 }}>{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
 
         {/* Navigation dock */}
         {questions.length > 0 && !showEnded && (
