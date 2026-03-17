@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -79,21 +79,76 @@ function restoreMath(html: string, blocks: string[]): string {
 }
 
 function MarkdownBody({ content }: { content: string }) {
-  // Extract math before marked so LaTeX syntax is never mangled by the Markdown parser.
   const { text: mathSafe, blocks } = useMemo(() => extractMath(content), [content]);
   const rawHtml = useMemo(() => marked(mathSafe, { async: false }) as string, [mathSafe]);
-
-  // Initial render matches SSR (tokens still in HTML); DOMPurify + math restore happens after mount.
   const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // ── DIAG: track what triggers re-renders ──────────────────────────────────
+  useEffect(() => {
+    console.log(`[MB] content changed  len=${content.length}  preview="${content.slice(0, 60).replace(/\n/g, "↵")}"`);
+  }, [content]);
 
   useEffect(() => {
-    // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
-    // so DOMPurify never strips KaTeX's generated HTML.
+    console.log(`[MB] rawHtml changed  len=${rawHtml.length}`);
+  }, [rawHtml]);
+
+  useEffect(() => {
+    console.log(`[MB] html state changed  len=${html.length}  — dangerouslySetInnerHTML will fire, scrollLeft → 0`);
+  }, [html]);
+  // ─────────────────────────────────────────────────────────────────────────
+
+  useEffect(() => {
+    console.log(`[MB] DOMPurify effect running  rawHtml.len=${rawHtml.length}`);
     const clean = DOMPurify.sanitize(rawHtml);
     setHtml(restoreMath(clean, blocks));
   }, [rawHtml, blocks]);
 
-  return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
+  // ── DIAG: attach scroll/wheel/mutation listeners after every html update ──
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    // Watch for innerHTML replacement (childList on container = whole content swap)
+    const mo = new MutationObserver((muts) => {
+      for (const m of muts) {
+        if (m.type === "childList") {
+          console.log(`[MB] MutationObserver — DOM replaced: -${m.removedNodes.length} +${m.addedNodes.length} nodes → scrollLeft reset`);
+        }
+      }
+    });
+    mo.observe(container, { childList: true });
+
+    const tables = Array.from(container.querySelectorAll<HTMLElement>("table"));
+    console.log(`[MB] found ${tables.length} table(s) after html update`);
+
+    const cleanups: (() => void)[] = [];
+    tables.forEach((table, i) => {
+      const cs = window.getComputedStyle(table);
+      console.log(
+        `[MB] table[${i}] computed overflowX=${cs.overflowX} display=${cs.display} ` +
+        `scrollW=${table.scrollWidth} clientW=${table.clientWidth} canScroll=${table.scrollWidth > table.clientWidth}`
+      );
+
+      const onScroll = () =>
+        console.log(`[MB] table[${i}] SCROLL  scrollLeft=${table.scrollLeft}  max=${table.scrollWidth - table.clientWidth}`);
+
+      const onWheel = (e: WheelEvent) =>
+        console.log(`[MB] table[${i}] WHEEL  deltaX=${e.deltaX.toFixed(1)}  deltaY=${e.deltaY.toFixed(1)}`);
+
+      table.addEventListener("scroll", onScroll, { passive: true });
+      table.addEventListener("wheel",  onWheel,  { passive: true });
+      cleanups.push(() => {
+        table.removeEventListener("scroll", onScroll);
+        table.removeEventListener("wheel",  onWheel);
+      });
+    });
+
+    return () => { mo.disconnect(); cleanups.forEach((c) => c()); };
+  }, [html]);
+  // ─────────────────────────────────────────────────────────────────────────
+
+  return <div ref={containerRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
