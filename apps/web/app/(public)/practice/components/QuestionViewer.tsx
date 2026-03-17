@@ -90,6 +90,7 @@ function MarkdownBody({ content }: { content: string }) {
   useEffect(() => {
     // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
     // so DOMPurify never strips KaTeX's generated HTML.
+    window.__debugLog?.(`DOMPurify effect re-running (rawHtml.length=${rawHtml.length})`);
     let clean = DOMPurify.sanitize(rawHtml);
     clean = clean
       .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
@@ -157,13 +158,20 @@ function MarkdownBody({ content }: { content: string }) {
         }, 50);
       };
 
+      const onScroll = () => {
+        const max = wrapper.scrollWidth - wrapper.clientWidth;
+        window.__debugLog?.(`[w${wi}] scroll scrollLeft=${wrapper.scrollLeft.toFixed(0)} max=${max.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth}`);
+      };
+
       wrapper.addEventListener("touchstart", onTouchStart, { passive: true });
       wrapper.addEventListener("touchmove",  onTouchMove,  { passive: false });
       wrapper.addEventListener("touchend",   onTouchEnd,   { passive: true });
+      wrapper.addEventListener("scroll",     onScroll,     { passive: true });
       cleanups.push(() => {
         wrapper.removeEventListener("touchstart", onTouchStart);
         wrapper.removeEventListener("touchmove",  onTouchMove);
         wrapper.removeEventListener("touchend",   onTouchEnd);
+        wrapper.removeEventListener("scroll",     onScroll);
       });
     }
 
@@ -328,7 +336,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto overflow-x-hidden p-5 space-y-4"
+            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto [overflow-x:clip] p-5 space-y-4"
           >
             <MarkdownBody content={content} />
             {(view === "question" ? question.question_image_url : question.answer_image_url) && (
