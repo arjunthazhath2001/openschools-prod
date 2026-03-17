@@ -194,34 +194,24 @@ body {
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace !important;
 }
 
-/* Scrollable wrapper injected around tables by MarkdownBody */
-.table-scroll-wrapper {
-  overflow-x: auto;
-  overscroll-behavior-x: none;
-  width: 100%;
+/* Tables scroll horizontally via github-markdown-css's own display:block + overflow:auto.
+   We just configure it correctly: enforce auto scroll, prevent cell wrapping, and stop
+   horizontal scroll from chaining up to the parent vertical scroll container. */
+.markdown-body table {
+  display: block !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
 
-/* Force tables to use natural width so the wrapper scrolls instead of squeezing columns.
-   github-markdown-css sets display:block and overflow:auto on tables which fights our
-   wrapper pattern. Reset both so the wrapper is the sole scroll container. */
-.table-scroll-wrapper table {
-  display: table !important;    /* reset github-markdown-css display:block */
-  overflow: visible !important; /* reset github-markdown-css overflow:auto  */
-  width: auto !important;       /* let table shrink-wrap to content         */
-  max-width: none !important;   /* don't let github-markdown-css squeeze it */
-}
-
-/* Prevent cells from wrapping — table grows wider than viewport and scrolls */
-.table-scroll-wrapper table th {
-  white-space: nowrap;
-}
-.table-scroll-wrapper table td {
-  white-space: nowrap;
-  min-width: 60px;
-}
-
+/* Prevent cells from wrapping so the table grows wide and the scroll kicks in */
 .markdown-body table th,
 .markdown-body table td {
+  white-space: nowrap;
+  min-width: 60px;
   border-color: var(--card-border) !important;
 }
 

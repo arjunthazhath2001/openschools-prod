@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -85,103 +85,15 @@ function MarkdownBody({ content }: { content: string }) {
 
   // Initial render matches SSR (tokens still in HTML); DOMPurify + math restore happens after mount.
   const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
-  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
     // so DOMPurify never strips KaTeX's generated HTML.
-    window.__debugLog?.(`DOMPurify effect re-running (rawHtml.length=${rawHtml.length})`);
-    console.log("[MarkdownBody] DOMPurify effect re-running — innerHTML will be replaced, scrollLeft resets to 0");
-    let clean = DOMPurify.sanitize(rawHtml);
-    clean = clean
-      .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
-      .replace(/<\/table>/g, "</table></div>");
+    const clean = DOMPurify.sanitize(rawHtml);
     setHtml(restoreMath(clean, blocks));
   }, [rawHtml, blocks]);
 
-  // On mobile, prevent horizontal scroll chaining / browser-navigation snap-back.
-  // CSS overscroll-behavior is unreliable when a vertical-scroll parent is present,
-  // so we take full control of the touch gesture: detect horizontal intent, call
-  // preventDefault() (blocks browser navigation), and drive scrollLeft manually.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const wrappers = Array.from(container.querySelectorAll<HTMLElement>(".table-scroll-wrapper"));
-    console.log(`[MarkdownBody] touch/scroll effect — found ${wrappers.length} table wrapper(s)`);
-    if (!wrappers.length) return;
-
-    const cleanups: (() => void)[] = [];
-
-    for (let wi = 0; wi < wrappers.length; wi++) {
-      const wrapper = wrappers[wi]!;
-      let startX = 0;
-      let startY = 0;
-      let startScrollLeft = 0;
-      let direction: "h" | "v" | null = null;
-
-      const onTouchStart = (e: TouchEvent) => {
-        e.stopPropagation();
-        startX = e.touches[0]!.clientX;
-        startY = e.touches[0]!.clientY;
-        startScrollLeft = wrapper.scrollLeft;
-        direction = null;
-        window.__debugLog?.(`[w${wi}] touchstart x=${startX.toFixed(0)} scrollLeft=${startScrollLeft.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth} connected=${wrapper.isConnected}`);
-      };
-
-      const onTouchMove = (e: TouchEvent) => {
-        e.stopPropagation();
-        const dx = e.touches[0]!.clientX - startX;
-        const dy = e.touches[0]!.clientY - startY;
-
-        if (direction === null) {
-          direction = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
-          window.__debugLog?.(`[w${wi}] direction=${direction} dx=${dx.toFixed(0)} dy=${dy.toFixed(0)} connected=${wrapper.isConnected}`);
-        }
-
-        if (direction === "h") {
-          e.preventDefault();
-          const max = wrapper.scrollWidth - wrapper.clientWidth;
-          const next = Math.max(0, Math.min(max, startScrollLeft - dx));
-          window.__debugLog?.(`[w${wi}] move dx=${dx.toFixed(0)} max=${max} next=${next.toFixed(0)} actual=${wrapper.scrollLeft.toFixed(0)} connected=${wrapper.isConnected}`);
-          wrapper.scrollLeft = next;
-        }
-      };
-
-      const onTouchEnd = () => {
-        if (direction !== "h") return;
-        const sl = wrapper.scrollLeft;
-        window.__debugLog?.(`touchend scrollLeft=${sl.toFixed(0)}`);
-        // Poll for 500ms to detect if browser resets scrollLeft
-        let ticks = 0;
-        const iv = setInterval(() => {
-          const cur = wrapper.scrollLeft;
-          window.__debugLog?.(`post-end +${(++ticks)*50}ms scrollLeft=${cur.toFixed(0)}`);
-          if (ticks >= 10) clearInterval(iv);
-        }, 50);
-      };
-
-      const onScroll = () => {
-        const max = wrapper.scrollWidth - wrapper.clientWidth;
-        window.__debugLog?.(`[w${wi}] scroll scrollLeft=${wrapper.scrollLeft.toFixed(0)} max=${max.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth}`);
-        console.log(`[TableWrapper w${wi}] scroll — scrollLeft=${wrapper.scrollLeft} max=${max} scrollWidth=${wrapper.scrollWidth} clientWidth=${wrapper.clientWidth}`);
-      };
-
-      wrapper.addEventListener("touchstart", onTouchStart, { passive: true });
-      wrapper.addEventListener("touchmove",  onTouchMove,  { passive: false });
-      wrapper.addEventListener("touchend",   onTouchEnd,   { passive: true });
-      wrapper.addEventListener("scroll",     onScroll,     { passive: true });
-      cleanups.push(() => {
-        wrapper.removeEventListener("touchstart", onTouchStart);
-        wrapper.removeEventListener("touchmove",  onTouchMove);
-        wrapper.removeEventListener("touchend",   onTouchEnd);
-        wrapper.removeEventListener("scroll",     onScroll);
-      });
-    }
-
-    return () => cleanups.forEach((c) => c());
-  }, [html]); // re-run after html updates so newly injected table wrappers get listeners
-
-  return <div ref={containerRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
@@ -339,7 +251,7 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2 }}
-            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto [overflow-x:clip] p-5 space-y-4"
+            className="h-[calc(100dvh-200px)] md:h-auto md:max-h-[70vh] overflow-y-auto overflow-x-hidden p-5 space-y-4"
           >
             <MarkdownBody content={content} />
             {(view === "question" ? question.question_image_url : question.answer_image_url) && (
