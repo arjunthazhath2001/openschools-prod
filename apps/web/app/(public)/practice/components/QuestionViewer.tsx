@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -82,71 +82,37 @@ function MarkdownBody({ content }: { content: string }) {
   const { text: mathSafe, blocks } = useMemo(() => extractMath(content), [content]);
   const rawHtml = useMemo(() => marked(mathSafe, { async: false }) as string, [mathSafe]);
   const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
-  const containerRef = useRef<HTMLDivElement>(null);
+  const containerRef   = useRef<HTMLDivElement>(null);
+  // Persists scroll positions across innerHTML replacements.
+  // Keyed by table index so multiple tables in one answer are each preserved.
+  const savedScrolls   = useRef<number[]>([]);
 
-  // ── DIAG: track what triggers re-renders ──────────────────────────────────
-  useEffect(() => {
-    console.log(`[MB] content changed  len=${content.length}  preview="${content.slice(0, 60).replace(/\n/g, "↵")}"`);
-  }, [content]);
-
-  useEffect(() => {
-    console.log(`[MB] rawHtml changed  len=${rawHtml.length}`);
-  }, [rawHtml]);
+  // When content changes (new question / view toggle), clear saved positions
+  // so the new content's tables start at scrollLeft = 0.
+  useEffect(() => { savedScrolls.current = []; }, [content]);
 
   useEffect(() => {
-    console.log(`[MB] html state changed  len=${html.length}  — dangerouslySetInnerHTML will fire, scrollLeft → 0`);
-  }, [html]);
-  // ─────────────────────────────────────────────────────────────────────────
-
-  useEffect(() => {
-    console.log(`[MB] DOMPurify effect running  rawHtml.len=${rawHtml.length}`);
+    // Capture every table's scrollLeft right before innerHTML is replaced.
+    const container = containerRef.current;
+    if (container) {
+      savedScrolls.current = Array.from(
+        container.querySelectorAll<HTMLElement>("table")
+      ).map((t) => t.scrollLeft);
+    }
     const clean = DOMPurify.sanitize(rawHtml);
     setHtml(restoreMath(clean, blocks));
   }, [rawHtml, blocks]);
 
-  // ── DIAG: attach scroll/wheel/mutation listeners after every html update ──
-  useEffect(() => {
+  // Runs synchronously after React commits the new DOM, BEFORE the browser
+  // paints — so the user never sees the scrollLeft snap to 0.
+  useLayoutEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
-
-    // Watch for innerHTML replacement (childList on container = whole content swap)
-    const mo = new MutationObserver((muts) => {
-      for (const m of muts) {
-        if (m.type === "childList") {
-          console.log(`[MB] MutationObserver — DOM replaced: -${m.removedNodes.length} +${m.addedNodes.length} nodes → scrollLeft reset`);
-        }
-      }
+    if (!container || savedScrolls.current.length === 0) return;
+    container.querySelectorAll<HTMLElement>("table").forEach((t, i) => {
+      const saved = savedScrolls.current[i] ?? 0;
+      if (saved > 0) t.scrollLeft = saved;
     });
-    mo.observe(container, { childList: true });
-
-    const tables = Array.from(container.querySelectorAll<HTMLElement>("table"));
-    console.log(`[MB] found ${tables.length} table(s) after html update`);
-
-    const cleanups: (() => void)[] = [];
-    tables.forEach((table, i) => {
-      const cs = window.getComputedStyle(table);
-      console.log(
-        `[MB] table[${i}] computed overflowX=${cs.overflowX} display=${cs.display} ` +
-        `scrollW=${table.scrollWidth} clientW=${table.clientWidth} canScroll=${table.scrollWidth > table.clientWidth}`
-      );
-
-      const onScroll = () =>
-        console.log(`[MB] table[${i}] SCROLL  scrollLeft=${table.scrollLeft}  max=${table.scrollWidth - table.clientWidth}`);
-
-      const onWheel = (e: WheelEvent) =>
-        console.log(`[MB] table[${i}] WHEEL  deltaX=${e.deltaX.toFixed(1)}  deltaY=${e.deltaY.toFixed(1)}`);
-
-      table.addEventListener("scroll", onScroll, { passive: true });
-      table.addEventListener("wheel",  onWheel,  { passive: true });
-      cleanups.push(() => {
-        table.removeEventListener("scroll", onScroll);
-        table.removeEventListener("wheel",  onWheel);
-      });
-    });
-
-    return () => { mo.disconnect(); cleanups.forEach((c) => c()); };
   }, [html]);
-  // ─────────────────────────────────────────────────────────────────────────
 
   return <div ref={containerRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
 }
