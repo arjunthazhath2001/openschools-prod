@@ -91,6 +91,7 @@ function MarkdownBody({ content }: { content: string }) {
     // Sanitize the marked output (tokens are plain text — safe), then restore math after sanitization
     // so DOMPurify never strips KaTeX's generated HTML.
     window.__debugLog?.(`DOMPurify effect re-running (rawHtml.length=${rawHtml.length})`);
+    console.log("[MarkdownBody] DOMPurify effect re-running — innerHTML will be replaced, scrollLeft resets to 0");
     let clean = DOMPurify.sanitize(rawHtml);
     clean = clean
       .replace(/<table/g, '<div class="table-scroll-wrapper"><table')
@@ -106,6 +107,7 @@ function MarkdownBody({ content }: { content: string }) {
     const container = containerRef.current;
     if (!container) return;
     const wrappers = Array.from(container.querySelectorAll<HTMLElement>(".table-scroll-wrapper"));
+    console.log(`[MarkdownBody] touch/scroll effect — found ${wrappers.length} table wrapper(s)`);
     if (!wrappers.length) return;
 
     const cleanups: (() => void)[] = [];
@@ -161,6 +163,7 @@ function MarkdownBody({ content }: { content: string }) {
       const onScroll = () => {
         const max = wrapper.scrollWidth - wrapper.clientWidth;
         window.__debugLog?.(`[w${wi}] scroll scrollLeft=${wrapper.scrollLeft.toFixed(0)} max=${max.toFixed(0)} scrollW=${wrapper.scrollWidth} clientW=${wrapper.clientWidth}`);
+        console.log(`[TableWrapper w${wi}] scroll — scrollLeft=${wrapper.scrollLeft} max=${max} scrollWidth=${wrapper.scrollWidth} clientWidth=${wrapper.clientWidth}`);
       };
 
       wrapper.addEventListener("touchstart", onTouchStart, { passive: true });
