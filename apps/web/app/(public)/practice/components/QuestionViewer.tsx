@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -81,57 +81,17 @@ function restoreMath(html: string, blocks: string[]): string {
 function MarkdownBody({ content }: { content: string }) {
   const { text: mathSafe, blocks } = useMemo(() => extractMath(content), [content]);
   const rawHtml = useMemo(() => marked(mathSafe, { async: false }) as string, [mathSafe]);
-  const [html, setHtml] = useState(() => restoreMath(rawHtml, blocks));
-  const containerRef  = useRef<HTMLDivElement>(null);
-  // Always reflects the live scrollLeft of each table — updated by scroll listeners.
-  const savedScrolls  = useRef<number[]>([]);
-
-  // When content changes (new question / view toggle), reset saved positions.
-  useEffect(() => {
-    savedScrolls.current = [];
-    console.log(`[MB] content changed len=${content.length} — savedScrolls reset`);
-  }, [content]);
-
-  // Re-attach scroll listeners after every html update so savedScrolls stays
-  // in sync with what the user has actually scrolled to.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const tables = Array.from(container.querySelectorAll<HTMLElement>("table"));
-    console.log(`[MB] html updated — found ${tables.length} table(s), attaching scroll listeners`);
-    tables.forEach((t, i) => {
-      const cs = window.getComputedStyle(t);
-      console.log(`[MB] table[${i}] overflowX=${cs.overflowX} display=${cs.display} scrollW=${t.scrollWidth} clientW=${t.clientWidth} canScroll=${t.scrollWidth > t.clientWidth}`);
-    });
-    const cleanups = tables.map((t, i) => {
-      const onScroll = () => {
-        savedScrolls.current[i] = t.scrollLeft;
-        console.log(`[MB] table[${i}] scrolled → scrollLeft=${t.scrollLeft}`);
-      };
-      t.addEventListener("scroll", onScroll, { passive: true });
-      return () => t.removeEventListener("scroll", onScroll);
-    });
-    return () => cleanups.forEach((c) => c());
-  }, [html]);
-
-  useEffect(() => {
-    console.log(`[MB] DOMPurify effect — html will be replaced, savedScrolls=${JSON.stringify(savedScrolls.current)}`);
-    const clean = DOMPurify.sanitize(rawHtml);
-    setHtml(restoreMath(clean, blocks));
+  const html = useMemo(() => {
+    if (typeof window === "undefined") return restoreMath(rawHtml, blocks);
+    return restoreMath(DOMPurify.sanitize(rawHtml), blocks);
   }, [rawHtml, blocks]);
-
-  // Restore scroll synchronously before the browser paints.
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const saved = savedScrolls.current;
-    console.log(`[MB] useLayoutEffect — restoring scrolls: ${JSON.stringify(saved)}`);
-    container.querySelectorAll<HTMLElement>("table").forEach((t, i) => {
-      if ((saved[i] ?? 0) > 0) t.scrollLeft = saved[i]!;
-    });
-  }, [html]);
-
-  return <div ref={containerRef} className="markdown-body" dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <div
+      suppressHydrationWarning
+      className="markdown-body"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
