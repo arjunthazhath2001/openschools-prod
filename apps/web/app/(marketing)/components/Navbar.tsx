@@ -46,7 +46,7 @@ export default function MarketingNavbar() {
         <Logo />
         <NavItems items={NAV_ITEMS} />
         <div className="relative z-20 flex items-center gap-2">
-          <a href="https://www.instagram.com/openschools.space/" target="_blank" rel="noopener noreferrer"
+          <a href="https://www.instagram.com/the_quiz_india_show/" target="_blank" rel="noopener noreferrer"
             className="p-1.5 text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
             title="Follow us on Instagram">
             <Instagram size={17} />

@@ -66,7 +66,7 @@ export default function Footer() {
             © {new Date().getFullYear()} OpenSchools.
           </p>
           <a
-            href="https://www.instagram.com/openschools.space/"
+            href="https://www.instagram.com/the_quiz_india_show/"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 w-fit mt-1 transition-colors hover:text-white"

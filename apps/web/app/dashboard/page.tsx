@@ -321,7 +321,7 @@ function ProfileCard({
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
         window.open(
-          platform === "whatsapp" ? "https://web.whatsapp.com" : "https://www.instagram.com",
+          platform === "whatsapp" ? "https://web.whatsapp.com" : "https://www.instagram.com/the_quiz_india_show/",
           "_blank",
         );
       }
