@@ -132,11 +132,13 @@ async function main() {
   const audioDelay = ((videoStart - audioStart) / 1000).toFixed(3);
   console.log(`\n🎞  Merging (audio offset: ${audioDelay}s)…`);
 
+  // Scale 480×920 → 1080×1920 (fit height, pad sides — no distortion)
   await runFfmpeg([
     "-y",
     "-i",        videoWebm,
     "-ss",       audioDelay,
     "-i",        tempAudio,
+    "-vf",       "scale=-2:1920:flags=lanczos,pad=1080:1920:(1080-iw)/2:0:black",
     "-c:v",      "libx264",
     "-preset",   "fast",
     "-pix_fmt",  "yuv420p",
