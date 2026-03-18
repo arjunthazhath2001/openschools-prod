@@ -131,8 +131,8 @@ export default function AutoplayPage() {
       }
       if (cancelledRef.current) return;
 
-      // Question done — now start timer sound + options pop-in simultaneously
-      new Audio("/5-sec-timer.mp3").play().catch(() => {});
+      // Question done — start options pop-in immediately, timer sound after 1s (at the 4-second mark)
+      setTimeout(() => new Audio("/5-sec-timer.mp3").play().catch(() => {}), 1000);
 
       const optionTimers = [0, 1, 2, 3].map((j) =>
         setTimeout(() => {
