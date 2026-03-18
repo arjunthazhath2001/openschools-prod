@@ -58,9 +58,9 @@ export default function AutoplayPage() {
   const [optionsVisible, setOptionsVisible] = useState([false, false, false, false]);
   const [correctGlow, setCorrectGlow] = useState(false);
   const [screenGreen, setScreenGreen] = useState(false);
+  const [started, setStarted] = useState(false);
 
   const cancelledRef = useRef(false);
-  const startedRef = useRef(false);
 
   useEffect(() => {
     fetch(`${API}/quiz/shows/${showId}`)
@@ -68,14 +68,11 @@ export default function AutoplayPage() {
       .then((data: ShowData) => setShow(data));
   }, [showId]);
 
-  // Auto-start when data arrives
-  useEffect(() => {
-    if (show && !startedRef.current) {
-      startedRef.current = true;
-      runSequence(show);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show]);
+  function handleStart() {
+    if (!show) return;
+    setStarted(true);
+    runSequence(show);
+  }
 
   useEffect(() => {
     return () => { cancelledRef.current = true; };
@@ -184,8 +181,38 @@ export default function AutoplayPage() {
         }}
       >
 
+        {/* ── Tap to start overlay ────────────────────────────────────────── */}
+        {!started && (
+          <div
+            onClick={handleStart}
+            style={{
+              position: "absolute", inset: 0, zIndex: 10,
+              display: "flex", flexDirection: "column",
+              alignItems: "center", justifyContent: "center",
+              cursor: "pointer", gap: 16,
+            }}
+          >
+            <img src={LOGO} alt="" style={{ width: 48, height: 48, objectFit: "contain" }} />
+            <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase" }}>
+              {show?.niche ? `${show.niche} Quiz` : "Quiz"}
+            </p>
+            {show?.hook && (
+              <p style={{ color: "#fff", fontSize: 20, fontWeight: 900, textAlign: "center", padding: "0 32px", lineHeight: 1.3 }}>
+                {show.hook}
+              </p>
+            )}
+            <div style={{
+              marginTop: 8, padding: "12px 36px", borderRadius: 50,
+              background: show ? "linear-gradient(135deg, #3b82f6, #6366f1)" : "rgba(255,255,255,0.1)",
+              color: "#fff", fontWeight: 900, fontSize: 15, letterSpacing: "0.05em",
+            }}>
+              {show ? "▶  Start" : "Loading…"}
+            </div>
+          </div>
+        )}
+
         {/* ── Question / Reveal phase ─────────────────────────────────────── */}
-        {isQuestionPhase && currentQ && (
+        {started && isQuestionPhase && currentQ && (
           <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "20px 32px 24px" }}>
 
             {/* Hook banner — static, top of every question */}
@@ -332,7 +359,7 @@ export default function AutoplayPage() {
         )}
 
         {/* ── End screen ──────────────────────────────────────────────────── */}
-        {phase === "end" && (
+        {started && phase === "end" && (
           <div style={{
             position: "absolute", inset: 0, display: "flex",
             flexDirection: "column", alignItems: "center", justifyContent: "center",
