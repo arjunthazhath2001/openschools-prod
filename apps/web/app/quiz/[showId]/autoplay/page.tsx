@@ -160,7 +160,8 @@ export default function AutoplayPage() {
     : "linear-gradient(160deg, #04082b 0%, #0f2280 45%, #04082b 100%)";
 
   return (
-    <div style={{ width: "100vw", height: "100vh", background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative" }}>
+    <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
+    <div style={{ width: 480, height: "100vh", maxHeight: 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
 
       {/* ── Start screen ──────────────────────────────────────────────────── */}
       {!started && (
@@ -185,7 +186,7 @@ export default function AutoplayPage() {
 
       {/* ── Question / Reveal phase ────────────────────────────────────────── */}
       {started && isQuestionPhase && currentQ && (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "32px 80px 28px" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "24px 28px 20px" }}>
 
           {/* Top bar: logo + hook + Q counter */}
           <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20, flexShrink: 0 }}>
@@ -218,12 +219,12 @@ export default function AutoplayPage() {
               ? "linear-gradient(135deg, rgba(2,26,10,0.9), rgba(10,80,28,0.6))"
               : "linear-gradient(135deg, rgba(10,25,80,0.9), rgba(20,52,160,0.6))",
             border: isRevealPhase ? "1px solid rgba(34,197,94,0.45)" : "1px solid rgba(99,130,255,0.45)",
-            borderRadius: 24, padding: "28px 48px",
+            borderRadius: 20, padding: "20px 24px",
             flexShrink: 0, marginBottom: 24,
             transition: "background 0.4s ease, border-color 0.4s ease",
             boxShadow: isRevealPhase ? "0 0 40px rgba(34,197,94,0.15)" : "0 0 40px rgba(59,130,246,0.15)",
           }}>
-            <p style={{ color: "#fff", fontSize: 28, fontWeight: 900, lineHeight: 1.35, textAlign: "center" }}>
+            <p style={{ color: "#fff", fontSize: 20, fontWeight: 900, lineHeight: 1.35, textAlign: "center" }}>
               {currentQ.question_text}
             </p>
           </div>
@@ -237,19 +238,19 @@ export default function AutoplayPage() {
                 <div
                   key={i}
                   style={{
-                    borderRadius: 18, padding: "18px 24px",
+                    borderRadius: 14, padding: "14px 16px",
                     display: "flex", alignItems: "center", gap: 14,
                     background: glow ? "rgba(34,197,94,0.22)" : "rgba(255,255,255,0.08)",
                     border: glow ? "1.5px solid #22c55e" : "1.5px solid rgba(255,255,255,0.14)",
                     boxShadow: glow ? "0 0 36px rgba(34,197,94,0.4)" : "none",
                     transition: "background 0.3s, border-color 0.3s, box-shadow 0.3s",
-                    animation: timerStarted && !isRevealPhase ? `optionPop 0.4s cubic-bezier(0.34,1.56,0.64,1) ${i * 120}ms both` : undefined,
+                    animation: timerStarted && !isRevealPhase ? `optionPop 0.7s cubic-bezier(0.34,1.56,0.64,1) ${i * 400}ms both` : undefined,
                   }}
                 >
                   <span style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, color: "#fff", background: glow ? "#22c55e" : "rgba(99,102,241,0.75)", boxShadow: glow ? "0 0 12px rgba(34,197,94,0.6)" : undefined }}>
                     {OPTION_LABELS[i]}
                   </span>
-                  <span style={{ fontSize: 18, fontWeight: 700, color: glow ? "#86efac" : "rgba(255,255,255,0.9)", lineHeight: 1.25 }}>
+                  <span style={{ fontSize: 15, fontWeight: 700, color: glow ? "#86efac" : "rgba(255,255,255,0.9)", lineHeight: 1.25 }}>
                     {opt}
                   </span>
                 </div>
@@ -300,10 +301,11 @@ export default function AutoplayPage() {
       <style>{`
         @keyframes optionPop {
           0%   { transform: scale(1); }
-          40%  { transform: scale(1.06); }
+          45%  { transform: scale(1.08); }
           100% { transform: scale(1); }
         }
       `}</style>
+    </div>
     </div>
   );
 }
