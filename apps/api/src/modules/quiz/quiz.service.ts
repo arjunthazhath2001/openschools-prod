@@ -355,30 +355,9 @@ Output format:
       };
     });
 
-    // Generate ElevenLabs audio for hook + each question (only in reel/niche mode)
-    let hookAudioUrl: string | null = null;
-    const audioUrls: (string | null)[] = shuffled.map(() => null);
-
+    // Save hook + generate hook audio immediately (questions get audio on activate)
     if (niche && hook) {
-      const audioJobs: Promise<void>[] = [];
-
-      audioJobs.push(
-        generateAndSaveAudio(hook).then((url) => { hookAudioUrl = url; }).catch(() => {})
-      );
-
-      for (let i = 0; i < shuffled.length; i++) {
-        const idx = i;
-        const spokenText = `Question ${idx + 1}. ${shuffled[idx]!.question_text}`;
-        audioJobs.push(
-          generateAndSaveAudio(spokenText).then((url) => { audioUrls[idx] = url; }).catch(() => {})
-        );
-      }
-
-      await Promise.all(audioJobs);
-    }
-
-    // Update show with hook data (only in reel mode)
-    if (niche && hook) {
+      const hookAudioUrl = await generateAndSaveAudio(hook).catch(() => null);
       await prisma.quizShow.update({
         where: { id: showId },
         data: {
@@ -398,7 +377,7 @@ Output format:
     let nextIndex = (existing?.order_index ?? -1) + 1;
 
     return prisma.$transaction(
-      shuffled.map((q, i) =>
+      shuffled.map((q) =>
         prisma.quizQuestion.create({
           data: {
             show_id: showId,
@@ -408,11 +387,45 @@ Output format:
             options: q.options,
             correct_index: q.correct_index,
             image_url: q.image_url,
-            audio_url: audioUrls[i] ?? undefined,
           },
         })
       )
     );
+  },
+
+  async generateAudioForShow(showId: number) {
+    const show = await prisma.quizShow.findUniqueOrThrow({
+      where: { id: showId },
+      include: { questions: { orderBy: { order_index: "asc" } } },
+    });
+
+    const jobs: Promise<void>[] = [];
+
+    // Hook audio
+    if (show.hook) {
+      jobs.push(
+        generateAndSaveAudio(show.hook)
+          .then((url) => prisma.quizShow.update({ where: { id: showId }, data: { hook_audio_url: url } }).then(() => {}))
+          .catch(() => {})
+      );
+    }
+
+    // Question audio
+    for (const q of show.questions) {
+      const spokenText = `Question ${q.order_index + 1}. ${q.question_text}`;
+      jobs.push(
+        generateAndSaveAudio(spokenText)
+          .then((url) => prisma.quizQuestion.update({ where: { id: q.id }, data: { audio_url: url } }).then(() => {}))
+          .catch(() => {})
+      );
+    }
+
+    await Promise.all(jobs);
+
+    return prisma.quizShow.findUniqueOrThrow({
+      where: { id: showId },
+      include: { questions: { orderBy: { order_index: "asc" } } },
+    });
   },
 
   async deleteQuestion(questionId: number) {
@@ -428,6 +441,16 @@ Output format:
     if (q.status !== "PENDING" && q.status !== "ACTIVE" && q.status !== "BUZZED") {
       throw new Error(`Cannot activate question with status ${q.status}`);
     }
+
+    // Generate audio on first activation (only if not already generated)
+    if (!q.audio_url) {
+      const spokenText = `Question ${q.order_index + 1}. ${q.question_text}`;
+      const audioUrl = await generateAndSaveAudio(spokenText).catch(() => null);
+      if (audioUrl) {
+        await prisma.quizQuestion.update({ where: { id: questionId }, data: { audio_url: audioUrl } });
+      }
+    }
+
     await prisma.quizShow.update({ where: { id: q.show_id }, data: { status: "ACTIVE" } });
     return prisma.quizQuestion.update({
       where: { id: questionId },

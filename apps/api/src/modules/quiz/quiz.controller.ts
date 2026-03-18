@@ -114,6 +114,13 @@ export const quizController = {
     res.json(questions);
   },
 
+  async generateAudio(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const show = await quizService.generateAudioForShow(showId);
+    res.json(show);
+  },
+
   async deleteQuestion(req: Request, res: Response) {
     const questionId = Number(req.params["questionId"]);
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }
