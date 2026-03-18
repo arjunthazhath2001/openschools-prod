@@ -28,6 +28,7 @@ const corsOptions: cors.CorsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json());
 app.use("/audio", express.static(path.join(process.cwd(), "public", "audio")));
+app.use("/images", express.static(path.join(process.cwd(), "public", "images")));
 
 // Rate limiting — applied before any route handlers
 app.use(generalLimiter);

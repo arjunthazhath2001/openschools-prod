@@ -111,6 +111,8 @@ export default function HostPanel() {
   const [generating, setGenerating] = useState(false);
   const [generatingAudio, setGeneratingAudio] = useState(false);
   const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
+  const [recordStatus, setRecordStatus] = useState<"idle" | "recording" | "done" | "error">("idle");
+  const recordPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Generate form state
   const [genCount, setGenCount] = useState(5);
@@ -190,6 +192,33 @@ export default function HostPanel() {
     await fetchShow();
   }
 
+  async function handleRecord() {
+    const RECORDER = `http://localhost:4545`;
+    try {
+      const res = await fetch(`${RECORDER}/record/${showId}`);
+      if (!res.ok) {
+        const err = await res.json();
+        alert(err.error ?? "Recorder error");
+        return;
+      }
+      setRecordStatus("recording");
+      recordPollRef.current = setInterval(async () => {
+        try {
+          const s = await fetch(`${RECORDER}/status/${showId}`).then((r) => r.json());
+          if (s.status === "done" || s.status === "error") {
+            clearInterval(recordPollRef.current!);
+            recordPollRef.current = null;
+            setRecordStatus(s.status);
+            if (s.status === "done") alert(`✅ Reel saved!\n${s.file}`);
+            else alert("❌ Recording failed — check the terminal running record-server.mjs");
+          }
+        } catch { /* server may not be reachable yet */ }
+      }, 2000);
+    } catch {
+      alert("❌ Could not reach recorder.\nRun:  node scripts/record-server.mjs");
+    }
+  }
+
   async function handleDeleteQuestion(questionId: number) {
     await del(`/shows/${showId}/questions/${questionId}`);
     await fetchShow();
@@ -225,6 +254,21 @@ export default function HostPanel() {
             >
               ▶ Autoplay ↗
             </a>
+            <button
+              onClick={handleRecord}
+              disabled={recordStatus === "recording"}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 ${
+                recordStatus === "recording" ? "bg-red-900 text-red-300 animate-pulse" :
+                recordStatus === "done"      ? "bg-green-900 text-green-300" :
+                recordStatus === "error"     ? "bg-red-900 text-red-300" :
+                "bg-rose-700 hover:bg-rose-600 text-white"
+              }`}
+            >
+              {recordStatus === "recording" ? "● Recording…" :
+               recordStatus === "done"      ? "✓ Saved" :
+               recordStatus === "error"     ? "✗ Failed" :
+               "🎬 Record Reel"}
+            </button>
             <a
               href={`/quiz/${showId}`}
               target="_blank"

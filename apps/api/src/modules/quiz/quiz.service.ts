@@ -39,6 +39,27 @@ async function generateAndSaveAudio(text: string): Promise<string> {
   return `${baseUrl}/audio/quiz/${filename}`;
 }
 
+// Generates a funny cartoon image via Pollinations.ai (free, no API key).
+// Downloads and hosts the image on our own server for reliable reel recording.
+async function fetchPollinationsImage(subject: string): Promise<string | null> {
+  try {
+    const seed = Math.floor(Math.random() * 99999);
+    const prompt = `funny cartoon illustration of ${subject}, vibrant colors, humorous, social media quiz style, no text`;
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&nologo=true&seed=${seed}&model=flux`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!res.ok) return null;
+    const buffer = Buffer.from(await res.arrayBuffer());
+    const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`;
+    const imgDir = path.join(process.cwd(), "public", "images", "quiz");
+    await fs.mkdir(imgDir, { recursive: true });
+    await fs.writeFile(path.join(imgDir, filename), buffer);
+    const baseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+    return `${baseUrl}/images/quiz/${filename}`;
+  } catch {
+    return null;
+  }
+}
+
 // Uses Wikipedia's search API so fuzzy / slightly-off names still find the right page.
 // Flow: search by subject name → get canonical page title → fetch thumbnail via pageimages.
 async function fetchWikipediaImage(subject: string): Promise<string | null> {
@@ -338,11 +359,17 @@ Output format:
       parsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
     }
 
-    // Fetch Wikipedia images in parallel
+    // Fetch images in parallel:
+    // - Niche/reel mode → Pollinations.ai (funny AI-generated cartoon)
+    // - Legacy mode     → Wikipedia (factual/encyclopedic)
     const withImages = await Promise.all(
       parsed.map(async (q) => ({
         ...q,
-        image_url: q.image_subject ? await fetchWikipediaImage(q.image_subject) : null,
+        image_url: q.image_subject
+          ? (niche
+              ? await fetchPollinationsImage(q.image_subject)
+              : await fetchWikipediaImage(q.image_subject))
+          : null,
       }))
     );
 
