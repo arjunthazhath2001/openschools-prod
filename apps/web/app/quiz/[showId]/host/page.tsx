@@ -160,9 +160,10 @@ export default function HostPanel() {
 
   async function handleGenerateAudio() {
     setGeneratingAudio(true);
-    await post(`/shows/${showId}/generate-audio`);
+    const result = await post(`/shows/${showId}/generate-audio`);
     await fetchShow();
     setGeneratingAudio(false);
+    if (result) alert("✅ Audio generated for all questions! Open Autoplay now.");
   }
 
   async function handleGenerate() {
