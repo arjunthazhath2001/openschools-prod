@@ -17,16 +17,9 @@ async function generateAndSaveAudio(text: string): Promise<string> {
     outputFormat: "mp3_44100_128",
   } as any);
 
-  const chunks: Uint8Array[] = [];
-  const reader = (stream as ReadableStream<Uint8Array>).getReader();
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream as AsyncIterable<Buffer>) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   const buffer = Buffer.concat(chunks);
 
