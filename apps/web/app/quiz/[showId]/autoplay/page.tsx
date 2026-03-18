@@ -25,7 +25,7 @@ type ShowData = {
   questions: QuizQuestion[];
 };
 
-type Phase = "idle" | "hook" | "question" | "reveal" | "end";
+type Phase = "question" | "reveal" | "end";
 
 function playChime() {
   try {
@@ -52,22 +52,34 @@ export default function AutoplayPage() {
   const { showId } = useParams<{ showId: string }>();
 
   const [show, setShow] = useState<ShowData | null>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
+  const [phase, setPhase] = useState<Phase>("question");
   const [qIndex, setQIndex] = useState(0);
   const [timeLeft, setTimeLeft] = useState(5);
   const [optionsVisible, setOptionsVisible] = useState([false, false, false, false]);
   const [correctGlow, setCorrectGlow] = useState(false);
   const [screenGreen, setScreenGreen] = useState(false);
-  const [started, setStarted] = useState(false);
 
   const cancelledRef = useRef(false);
+  const startedRef = useRef(false);
 
-  // Fetch show data
   useEffect(() => {
     fetch(`${API}/quiz/shows/${showId}`)
       .then((r) => r.json())
       .then((data: ShowData) => setShow(data));
   }, [showId]);
+
+  // Auto-start when data arrives
+  useEffect(() => {
+    if (show && !startedRef.current) {
+      startedRef.current = true;
+      runSequence(show);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show]);
+
+  useEffect(() => {
+    return () => { cancelledRef.current = true; };
+  }, []);
 
   function sleep(ms: number) {
     return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -79,7 +91,6 @@ export default function AutoplayPage() {
       audio.onended = () => resolve();
       audio.onerror = () => resolve();
       audio.play().catch(() => resolve());
-      // Safety: always resolve after 12 seconds
       setTimeout(resolve, 12000);
     });
   }
@@ -87,18 +98,12 @@ export default function AutoplayPage() {
   async function runSequence(showData: ShowData) {
     cancelledRef.current = false;
 
-    // ── Hook phase ───────────────────────────────────────────────────────────
-    setPhase("hook");
-    setScreenGreen(false);
-
+    // Play hook audio silently before Q1 (no separate screen)
     if (showData.hook_audio_url) {
       await playAudio(showData.hook_audio_url);
-    } else {
-      await sleep(3000);
+      await sleep(600);
     }
-    await sleep(1200);
 
-    // ── Questions ────────────────────────────────────────────────────────────
     for (let i = 0; i < showData.questions.length; i++) {
       if (cancelledRef.current) return;
 
@@ -110,12 +115,10 @@ export default function AutoplayPage() {
       setTimeLeft(5);
       setPhase("question");
 
-      // Play question audio (fire and forget — runs concurrently with timer)
       if (q.audio_url) {
         new Audio(q.audio_url).play().catch(() => {});
       }
 
-      // Stagger options pop-in: A at 0.6s, B at 1.1s, C at 1.6s, D at 2.1s
       const optionTimers = [0, 1, 2, 3].map((j) =>
         setTimeout(() => {
           if (cancelledRef.current) return;
@@ -127,7 +130,6 @@ export default function AutoplayPage() {
         }, 600 + j * 500)
       );
 
-      // 5-second countdown
       for (let t = 5; t >= 1; t--) {
         if (cancelledRef.current) { optionTimers.forEach(clearTimeout); return; }
         setTimeLeft(t);
@@ -136,7 +138,6 @@ export default function AutoplayPage() {
       optionTimers.forEach(clearTimeout);
       setTimeLeft(0);
 
-      // ── Reveal ─────────────────────────────────────────────────────────────
       if (cancelledRef.current) return;
       setOptionsVisible([true, true, true, true]);
       setCorrectGlow(true);
@@ -151,21 +152,10 @@ export default function AutoplayPage() {
     if (!cancelledRef.current) setPhase("end");
   }
 
-  function handleStart() {
-    if (!show) return;
-    setStarted(true);
-    runSequence(show);
-  }
-
-  useEffect(() => {
-    return () => { cancelledRef.current = true; };
-  }, []);
-
   const currentQ = show?.questions[qIndex] ?? null;
   const isRevealPhase = phase === "reveal";
   const isQuestionPhase = phase === "question" || phase === "reveal";
 
-  // Timer ring
   const TIMER_TOTAL = 5;
   const radius = 22;
   const circ = 2 * Math.PI * radius;
@@ -174,11 +164,7 @@ export default function AutoplayPage() {
   const timerColor = timeLeft > 3 ? "#22c55e" : timeLeft > 1 ? "#f59e0b" : "#ef4444";
 
   return (
-    <div
-      className="min-h-screen flex items-center justify-center"
-      style={{ background: "#000" }}
-    >
-      {/* Portrait frame — 390px, same as stream widget */}
+    <div className="min-h-screen flex items-center justify-center" style={{ background: "#000" }}>
       <div
         style={{
           width: 390,
@@ -195,93 +181,38 @@ export default function AutoplayPage() {
         }}
       >
 
-        {/* ── Idle / Start screen ─────────────────────────────────────────── */}
-        {!started && (
-          <div
-            style={{
-              position: "absolute", inset: 0, display: "flex",
-              flexDirection: "column", alignItems: "center", justifyContent: "center",
-              gap: 24, padding: 32,
-            }}
-          >
-            <img src={LOGO} alt="" style={{ width: 56, height: 56, objectFit: "contain" }} />
-            <div style={{ textAlign: "center" }}>
-              <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, letterSpacing: "0.15em", textTransform: "uppercase", marginBottom: 8 }}>
-                {show?.niche ? `${show.niche} Quiz` : "Quiz Reel"}
-              </p>
-              {show?.hook && (
-                <p style={{ color: "#fff", fontSize: 18, fontWeight: 900, lineHeight: 1.3, maxWidth: 280 }}>
+        {/* ── Question / Reveal phase ─────────────────────────────────────── */}
+        {isQuestionPhase && currentQ && (
+          <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "20px 20px 20px" }}>
+
+            {/* Hook banner — static, top of every question */}
+            {show?.hook && (
+              <div style={{
+                background: "rgba(99,102,241,0.15)",
+                border: "1px solid rgba(99,102,241,0.35)",
+                borderRadius: 14,
+                padding: "10px 14px",
+                marginBottom: 14,
+                flexShrink: 0,
+              }}>
+                <p style={{
+                  color: "#fff",
+                  fontSize: 14,
+                  fontWeight: 900,
+                  lineHeight: 1.3,
+                  textAlign: "center",
+                  letterSpacing: "0.01em",
+                }}>
                   {show.hook}
                 </p>
-              )}
-            </div>
-            <button
-              onClick={handleStart}
-              disabled={!show}
-              style={{
-                padding: "14px 40px", borderRadius: 50,
-                background: show ? "linear-gradient(135deg, #3b82f6, #6366f1)" : "rgba(255,255,255,0.1)",
-                color: "#fff", fontWeight: 900, fontSize: 16,
-                border: "none", cursor: show ? "pointer" : "not-allowed",
-                boxShadow: show ? "0 4px 24px rgba(99,102,241,0.5)" : "none",
-                letterSpacing: "0.05em",
-              }}
-            >
-              {show ? "▶  Start" : "Loading…"}
-            </button>
-          </div>
-        )}
+              </div>
+            )}
 
-        {/* ── Hook phase ──────────────────────────────────────────────────── */}
-        {started && phase === "hook" && (
-          <div
-            style={{
-              position: "absolute", inset: 0, display: "flex",
-              flexDirection: "column", alignItems: "center", justifyContent: "center",
-              padding: "48px 32px", gap: 20,
-            }}
-          >
-            <img src={LOGO} alt="" style={{ width: 44, height: 44, objectFit: "contain", opacity: 0.85 }} />
-            <div
-              style={{
-                background: "rgba(255,255,255,0.05)",
-                border: "1px solid rgba(255,255,255,0.12)",
-                borderRadius: 20, padding: "28px 24px",
-                textAlign: "center",
-              }}
-            >
-              <p
-                style={{
-                  color: "#fff", fontSize: 26, fontWeight: 900, lineHeight: 1.25,
-                  textShadow: "0 0 40px rgba(99,102,241,0.6)",
-                  animation: "hookPulse 1.8s ease-in-out infinite",
-                }}
-              >
-                {show?.hook ?? "Get ready!"}
-              </p>
-            </div>
-            <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 13, letterSpacing: "0.1em" }}>
-              {show?.questions.length ?? 5} questions • 5 seconds each
-            </p>
-          </div>
-        )}
-
-        {/* ── Question / Reveal phase ─────────────────────────────────────── */}
-        {started && isQuestionPhase && currentQ && (
-          <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "16px 20px 20px" }}>
-
-            {/* Logo + hook bar */}
-            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexShrink: 0 }}>
-              <img src={LOGO} alt="" style={{ width: 30, height: 30, objectFit: "contain" }} />
-              <p style={{
-                color: "rgba(255,255,255,0.55)", fontSize: 11, fontWeight: 700,
-                letterSpacing: "0.05em", flex: 1,
-                overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-              }}>
-                {show?.hook ?? ""}
-              </p>
+            {/* Logo + Q counter */}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexShrink: 0 }}>
+              <img src={LOGO} alt="" style={{ width: 26, height: 26, objectFit: "contain", opacity: 0.7 }} />
               <span style={{
-                fontSize: 10, fontWeight: 800, color: "rgba(255,255,255,0.3)",
+                fontSize: 11, fontWeight: 800, color: "rgba(255,255,255,0.35)",
                 letterSpacing: "0.12em", textTransform: "uppercase",
               }}>
                 Q{qIndex + 1}/{show?.questions.length ?? 5}
@@ -292,7 +223,7 @@ export default function AutoplayPage() {
             {currentQ.image_url && (
               <div style={{
                 borderRadius: 16, overflow: "hidden", flexShrink: 0,
-                height: 140, background: "rgba(0,0,0,0.4)",
+                height: 130, background: "rgba(0,0,0,0.4)",
                 display: "flex", alignItems: "center", justifyContent: "center",
                 marginBottom: 12,
               }}>
@@ -301,21 +232,16 @@ export default function AutoplayPage() {
             )}
 
             {/* Question text */}
-            <div
-              style={{
-                background: isRevealPhase
-                  ? "linear-gradient(135deg, rgba(2,26,10,0.92) 0%, rgba(10,92,30,0.55) 100%)"
-                  : "linear-gradient(135deg, rgba(7,21,53,0.92) 0%, rgba(12,36,112,0.55) 100%)",
-                border: isRevealPhase ? "1px solid rgba(34,197,94,0.4)" : "1px solid rgba(59,130,246,0.3)",
-                borderRadius: 18, padding: "18px 16px",
-                flexShrink: 0, marginBottom: 14,
-                transition: "background 0.4s ease, border-color 0.4s ease",
-              }}
-            >
-              <p style={{
-                color: "#fff", fontSize: 17, fontWeight: 900,
-                lineHeight: 1.35, textAlign: "center",
-              }}>
+            <div style={{
+              background: isRevealPhase
+                ? "linear-gradient(135deg, rgba(2,26,10,0.92) 0%, rgba(10,92,30,0.55) 100%)"
+                : "linear-gradient(135deg, rgba(7,21,53,0.92) 0%, rgba(12,36,112,0.55) 100%)",
+              border: isRevealPhase ? "1px solid rgba(34,197,94,0.4)" : "1px solid rgba(59,130,246,0.3)",
+              borderRadius: 18, padding: "18px 16px",
+              flexShrink: 0, marginBottom: 14,
+              transition: "background 0.4s ease, border-color 0.4s ease",
+            }}>
+              <p style={{ color: "#fff", fontSize: 17, fontWeight: 900, lineHeight: 1.35, textAlign: "center" }}>
                 {currentQ.question_text}
               </p>
             </div>
@@ -326,19 +252,14 @@ export default function AutoplayPage() {
                 const isCorrect = i === currentQ.correct_index;
                 const visible = optionsVisible[i];
                 const glow = isRevealPhase && isCorrect && correctGlow;
-
                 return (
                   <div
                     key={i}
                     style={{
                       borderRadius: 14, padding: "12px 10px",
                       display: "flex", alignItems: "center", gap: 8,
-                      background: glow
-                        ? "rgba(34,197,94,0.25)"
-                        : "rgba(255,255,255,0.07)",
-                      border: glow
-                        ? "1px solid #22c55e"
-                        : "1px solid rgba(255,255,255,0.1)",
+                      background: glow ? "rgba(34,197,94,0.25)" : "rgba(255,255,255,0.07)",
+                      border: glow ? "1px solid #22c55e" : "1px solid rgba(255,255,255,0.1)",
                       boxShadow: glow ? "0 0 28px rgba(34,197,94,0.45)" : undefined,
                       opacity: visible ? 1 : 0,
                       transform: visible ? "scale(1)" : "scale(0.55)",
@@ -394,13 +315,8 @@ export default function AutoplayPage() {
                       style={{ transition: "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
                     />
                   </svg>
-                  <div style={{
-                    position: "absolute", inset: 0, display: "flex",
-                    alignItems: "center", justifyContent: "center",
-                  }}>
-                    <span style={{ color: timerColor, fontSize: 18, fontWeight: 900, lineHeight: 1 }}>
-                      {timeLeft}
-                    </span>
+                  <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <span style={{ color: timerColor, fontSize: 18, fontWeight: 900, lineHeight: 1 }}>{timeLeft}</span>
                   </div>
                 </div>
               )}
@@ -409,33 +325,31 @@ export default function AutoplayPage() {
         )}
 
         {/* ── End screen ──────────────────────────────────────────────────── */}
-        {started && phase === "end" && (
+        {phase === "end" && (
           <div style={{
             position: "absolute", inset: 0, display: "flex",
             flexDirection: "column", alignItems: "center", justifyContent: "center",
             gap: 20, padding: 32,
           }}>
             <span style={{ fontSize: 56 }}>🎉</span>
-            <p style={{ color: "#fff", fontSize: 22, fontWeight: 900, textAlign: "center" }}>
-              That's a wrap!
-            </p>
-            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, textAlign: "center" }}>
-              Follow for more quizzes
-            </p>
+            <p style={{ color: "#fff", fontSize: 22, fontWeight: 900, textAlign: "center" }}>That&apos;s a wrap!</p>
+            <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, textAlign: "center" }}>Follow for more quizzes</p>
+          </div>
+        )}
+
+        {/* Loading */}
+        {!show && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 14 }}>Loading…</p>
           </div>
         )}
       </div>
 
-      {/* CSS animations */}
       <style>{`
         @keyframes optionPop {
           0% { opacity: 0; transform: scale(0.5); }
           65% { transform: scale(1.08); }
           100% { opacity: 1; transform: scale(1); }
-        }
-        @keyframes hookPulse {
-          0%, 100% { opacity: 1; transform: scale(1); }
-          50% { opacity: 0.85; transform: scale(1.02); }
         }
       `}</style>
     </div>
