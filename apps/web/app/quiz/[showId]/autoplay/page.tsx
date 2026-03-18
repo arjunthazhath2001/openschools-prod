@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
 const LOGO = "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png";
@@ -50,6 +50,8 @@ function playChime() {
 
 export default function AutoplayPage() {
   const { showId } = useParams<{ showId: string }>();
+  const searchParams = useSearchParams();
+  const autostart = searchParams.get("autostart") === "1";
 
   const [show, setShow] = useState<ShowData | null>(null);
   const [phase, setPhase] = useState<Phase>("question");
@@ -61,12 +63,23 @@ export default function AutoplayPage() {
   const [started, setStarted] = useState(false);
 
   const cancelledRef = useRef(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
     fetch(`${API}/quiz/shows/${showId}`)
       .then((r) => r.json())
       .then((data: ShowData) => setShow(data));
   }, [showId]);
+
+  // Auto-start for Playwright (no user gesture needed, audio won't play but visuals will)
+  useEffect(() => {
+    if (autostart && show && !startedRef.current) {
+      startedRef.current = true;
+      setStarted(true);
+      runSequence(show);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, autostart]);
 
   function handleStart() {
     if (!show) return;
@@ -112,11 +125,13 @@ export default function AutoplayPage() {
       setTimeLeft(5);
       setPhase("question");
 
+      // Read the question first, then start timer
       if (q.audio_url) {
-        new Audio(q.audio_url).play().catch(() => {});
+        await playAudio(q.audio_url);
       }
+      if (cancelledRef.current) return;
 
-      // Play countdown timer sound
+      // Question done — now start timer sound + options pop-in simultaneously
       new Audio("/5-sec-timer.mp3").play().catch(() => {});
 
       const optionTimers = [0, 1, 2, 3].map((j) =>
