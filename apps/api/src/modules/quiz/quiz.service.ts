@@ -39,27 +39,6 @@ async function generateAndSaveAudio(text: string): Promise<string> {
   return `${baseUrl}/audio/quiz/${filename}`;
 }
 
-// Generates a funny cartoon image via Pollinations.ai (free, no API key).
-// Downloads and hosts the image on our own server for reliable reel recording.
-async function fetchPollinationsImage(subject: string): Promise<string | null> {
-  try {
-    const seed = Math.floor(Math.random() * 99999);
-    const prompt = `funny cartoon illustration of ${subject}, vibrant colors, humorous, social media quiz style, no text`;
-    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&nologo=true&seed=${seed}&model=flux`;
-    const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) return null;
-    const buffer = Buffer.from(await res.arrayBuffer());
-    const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`;
-    const imgDir = path.join(process.cwd(), "public", "images", "quiz");
-    await fs.mkdir(imgDir, { recursive: true });
-    await fs.writeFile(path.join(imgDir, filename), buffer);
-    const baseUrl = process.env.API_BASE_URL || "http://localhost:5000";
-    return `${baseUrl}/images/quiz/${filename}`;
-  } catch {
-    return null;
-  }
-}
-
 // Uses Wikipedia's search API so fuzzy / slightly-off names still find the right page.
 // Flow: search by subject name → get canonical page title → fetch thumbnail via pageimages.
 async function fetchWikipediaImage(subject: string): Promise<string | null> {
@@ -89,6 +68,34 @@ async function fetchWikipediaImage(subject: string): Promise<string | null> {
     const pages = imgData.query?.pages ?? {};
     const page = Object.values(pages)[0];
     return page?.thumbnail?.source ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Searches Wikimedia Commons (the media repository) by scene description.
+// Returns a real photograph — far more reliable than Wikipedia article thumbnails.
+async function fetchWikimediaCommonsImage(subject: string): Promise<string | null> {
+  const UA = "OpenSchools-Quiz/1.0 (arjun@openschools.space)";
+  try {
+    const url =
+      `https://commons.wikimedia.org/w/api.php?action=query` +
+      `&generator=search&gsrsearch=${encodeURIComponent(subject)}&gsrlimit=10` +
+      `&gsrnamespace=6` + // namespace 6 = File:
+      `&prop=imageinfo&iiprop=url|mime&iiurlwidth=500` +
+      `&format=json&origin=*`;
+    const res = await fetch(url, { headers: { "User-Agent": UA } });
+    if (!res.ok) return null;
+    const data = await res.json() as {
+      query?: { pages?: Record<string, { imageinfo?: { thumburl: string; mime: string }[] }> };
+    };
+    const pages = data.query?.pages ?? {};
+    // Only JPEG/PNG — skip SVG, OGG, PDF, WebP, etc.
+    const candidates = Object.values(pages).filter((p) => {
+      const mime = p.imageinfo?.[0]?.mime ?? "";
+      return mime === "image/jpeg" || mime === "image/png";
+    });
+    return candidates[0]?.imageinfo?.[0]?.thumburl ?? null;
   } catch {
     return null;
   }
@@ -222,7 +229,7 @@ export const quizService = {
       const topicLine = topicHint ? ` Focus specifically on: ${topicHint}.` : "";
       const imageMode = isImageBased
         ? "ALL questions must be visual identification: show a famous person/animal/object and ask the viewer to identify it. The image_subject must be the exact person/thing being identified."
-        : `Include "image_subject" for each question — a Wikipedia search term for an ATMOSPHERIC image related to the topic, but NOT the answer itself.`;
+        : `Include "image_subject" for EVERY question — a short Wikimedia Commons search phrase describing a real-world SCENE or SITUATION related to the topic (e.g. "dogs playing in park", "couple cooking together", "crowd watching football match"). Use 2-4 descriptive words that would match real candid photographs. Do NOT use the answer itself or any option text.`;
 
       const reelPrompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${niche}".
 
@@ -360,14 +367,14 @@ Output format:
     }
 
     // Fetch images in parallel:
-    // - Niche/reel mode → Pollinations.ai (funny AI-generated cartoon)
-    // - Legacy mode     → Wikipedia (factual/encyclopedic)
+    // - Niche/reel mode → Wikimedia Commons (real scene photos, large pool, always finds something)
+    // - Legacy mode     → Wikipedia article thumbnails (factual/encyclopedic)
     const withImages = await Promise.all(
       parsed.map(async (q) => ({
         ...q,
         image_url: q.image_subject
           ? (niche
-              ? await fetchPollinationsImage(q.image_subject)
+              ? await fetchWikimediaCommonsImage(q.image_subject)
               : await fetchWikipediaImage(q.image_subject))
           : null,
       }))
