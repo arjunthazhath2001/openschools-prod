@@ -9,24 +9,31 @@ import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 async function generateAndSaveAudio(text: string): Promise<string> {
-  const elevenlabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY! });
+  console.log(`[audio] generating for: "${text.slice(0, 60)}..."`);
+  const apiKey = process.env.ELEVENLABS_API_KEY;
   const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "6F5Zhi321D3Oq7v1oNT4";
+  console.log(`[audio] key present: ${!!apiKey}, voiceId: ${VOICE_ID}`);
+
+  const elevenlabs = new ElevenLabsClient({ apiKey: apiKey! });
   const stream = await elevenlabs.textToSpeech.convert(VOICE_ID, {
     text,
     modelId: "eleven_multilingual_v2",
     outputFormat: "mp3_44100_128",
   } as any);
+  console.log(`[audio] stream received, type: ${stream?.constructor?.name}`);
 
   const chunks: Buffer[] = [];
   for await (const chunk of stream as AsyncIterable<Buffer>) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   const buffer = Buffer.concat(chunks);
+  console.log(`[audio] buffer size: ${buffer.length} bytes`);
 
   const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
   const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
   await fs.mkdir(audioDir, { recursive: true });
   await fs.writeFile(path.join(audioDir, filename), buffer);
+  console.log(`[audio] saved: ${audioDir}/${filename}`);
 
   const baseUrl = process.env.API_BASE_URL || "http://localhost:5000";
   return `${baseUrl}/audio/quiz/${filename}`;
@@ -410,7 +417,7 @@ Output format:
       jobs.push(
         generateAndSaveAudio(show.hook)
           .then((url) => prisma.quizShow.update({ where: { id: showId }, data: { hook_audio_url: url } }).then(() => {}))
-          .catch(() => {})
+          .catch((e) => console.error("[audio] hook failed:", e))
       );
     }
 
@@ -420,7 +427,7 @@ Output format:
       jobs.push(
         generateAndSaveAudio(spokenText)
           .then((url) => prisma.quizQuestion.update({ where: { id: q.id }, data: { audio_url: url } }).then(() => {}))
-          .catch(() => {})
+          .catch((e) => console.error(`[audio] Q${q.order_index + 1} failed:`, e))
       );
     }
 
