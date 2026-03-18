@@ -109,6 +109,7 @@ export default function HostPanel() {
   const [show, setShow] = useState<Show | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
 
   // Generate form state
   const [genCount, setGenCount] = useState(5);
@@ -158,12 +159,13 @@ export default function HostPanel() {
 
   async function handleGenerate() {
     setGenerating(true);
-    await post(`/shows/${showId}/questions/generate`, {
+    const result = await post(`/shows/${showId}/questions/generate`, {
       count: genCount,
       topic_hint: genTopic || undefined,
       niche: effectiveNiche || undefined,
       is_image_based: effectiveNiche ? genImageBased : undefined,
     });
+    if (result?.tokens) setLastTokens(result.tokens);
     setGenTopic("");
     await fetchShow();
     setGenerating(false);
@@ -322,9 +324,14 @@ export default function HostPanel() {
               }`}
             >
               {generating
-                ? (effectiveNiche ? "Generating + recording voices…" : "Generating…")
+                ? (effectiveNiche ? "Generating + recording hook…" : "Generating…")
                 : (effectiveNiche ? `Generate Reel (${effectiveNiche})` : "Generate Questions")}
             </button>
+            {lastTokens && (
+              <p className="text-zinc-500 text-xs mt-2 text-right">
+                Last call — in: <span className="text-zinc-300">{lastTokens.input.toLocaleString()}</span> · out: <span className="text-zinc-300">{lastTokens.output.toLocaleString()}</span> tokens
+              </p>
+            )}
           </div>
 
           {/* Question list */}

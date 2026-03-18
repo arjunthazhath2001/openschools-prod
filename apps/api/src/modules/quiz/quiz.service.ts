@@ -194,6 +194,7 @@ export const quizService = {
 
     let hook: string | null = null;
     let parsed: { question_text: string; options: string[]; correct_index: number; image_subject?: string }[];
+    let tokenUsage = { input: 0, output: 0 };
 
     if (niche) {
       // ── Reel mode: curiosity-triggering questions + hook ──────────────────
@@ -272,6 +273,10 @@ Return ONLY valid JSON (no markdown, no extra text):
         messages: [{ role: "user", content: reelPrompt }],
       });
 
+      tokenUsage = {
+        input: (msg.usage.cache_read_input_tokens ?? 0) + (msg.usage.cache_creation_input_tokens ?? 0) + msg.usage.input_tokens,
+        output: msg.usage.output_tokens,
+      };
       const raw = (msg.content[0] as { type: string; text: string }).text.trim();
       const jsonStart = raw.indexOf("{");
       const jsonEnd = raw.lastIndexOf("}") + 1;
@@ -323,6 +328,10 @@ Output format:
         messages: [{ role: "user", content: prompt }],
       });
 
+      tokenUsage = {
+        input: (message.usage.cache_read_input_tokens ?? 0) + (message.usage.cache_creation_input_tokens ?? 0) + message.usage.input_tokens,
+        output: message.usage.output_tokens,
+      };
       const raw = (message.content[0] as { type: string; text: string }).text.trim();
       const jsonStart = raw.indexOf("[");
       const jsonEnd = raw.lastIndexOf("]") + 1;
@@ -376,7 +385,7 @@ Output format:
     });
     let nextIndex = (existing?.order_index ?? -1) + 1;
 
-    return prisma.$transaction(
+    const questions = await prisma.$transaction(
       shuffled.map((q) =>
         prisma.quizQuestion.create({
           data: {
@@ -391,6 +400,8 @@ Output format:
         })
       )
     );
+
+    return { questions, tokens: tokenUsage };
   },
 
   async generateAudioForShow(showId: number) {
