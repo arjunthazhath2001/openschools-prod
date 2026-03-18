@@ -18,10 +18,6 @@ type QuizQuestion = {
 };
 type Show = { id: number; title: string; status: string; questions: QuizQuestion[] };
 
-const GENRES = [
-  "CURRENT_AFFAIRS","SCIENCE","HISTORY","SPORTS","GEOGRAPHY",
-  "GENERAL_KNOWLEDGE","TECHNOLOGY","ENTERTAINMENT","LITERATURE","MATHEMATICS",
-];
 const GENRE_LABEL: Record<string, string> = {
   CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
   SPORTS: "Sports", GEOGRAPHY: "Geography", GENERAL_KNOWLEDGE: "General Knowledge",
@@ -94,10 +90,9 @@ export default function HostPanel() {
   const [generating, setGenerating] = useState(false);
 
   // Generate form state
-  const [genGenre, setGenGenre] = useState("CURRENT_AFFAIRS");
   const [genCount, setGenCount] = useState(5);
   const [genTopic, setGenTopic] = useState("");
-  const [genNiche, setGenNiche] = useState("");
+  const [genNiche, setGenNiche] = useState(NICHE_GROUPS[0]!.niches[0]!);
   const [genImageBased, setGenImageBased] = useState(false);
 
   const fetchShow = useCallback(() => {
@@ -139,7 +134,6 @@ export default function HostPanel() {
   async function handleGenerate() {
     setGenerating(true);
     await post(`/shows/${showId}/questions/generate`, {
-      genre: genGenre,
       count: genCount,
       topic_hint: genTopic || undefined,
       niche: genNiche || undefined,
@@ -218,17 +212,11 @@ export default function HostPanel() {
           <div className="rounded-2xl bg-zinc-900 p-5">
             <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Generate Questions</h2>
 
-            {/* Row 1: Genre + Count */}
+            {/* Row 1: Count */}
             <div className="flex gap-3 mb-3">
-              <select
-                className="flex-1 bg-zinc-800 rounded-lg px-3 py-2 text-sm border border-zinc-700 focus:outline-none focus:border-zinc-500"
-                value={genGenre}
-                onChange={(e) => setGenGenre(e.target.value)}
-              >
-                {GENRES.map((g) => (
-                  <option key={g} value={g}>{GENRE_LABEL[g]}</option>
-                ))}
-              </select>
+              <label className="flex items-center gap-2 text-sm text-zinc-400">
+                Questions:
+              </label>
               <select
                 className="w-20 bg-zinc-800 rounded-lg px-3 py-2 text-sm border border-zinc-700 focus:outline-none focus:border-zinc-500"
                 value={genCount}
