@@ -16,7 +16,7 @@ type QuizQuestion = {
   image_url?: string | null;
   correct_index: number;
 };
-type Show = { id: number; title: string; status: string; questions: QuizQuestion[] };
+type Show = { id: number; title: string; status: string; niche: string | null; hook: string | null; questions: QuizQuestion[] };
 
 const GENRE_LABEL: Record<string, string> = {
   CURRENT_AFFAIRS: "Current Affairs", SCIENCE: "Science", HISTORY: "History",
@@ -348,7 +348,7 @@ export default function HostPanel() {
               <h2 className="text-xs uppercase tracking-widest text-zinc-500">
                 Questions ({show.questions.length})
               </h2>
-              {show.questions.length > 0 && (show as any).niche && (
+              {show.questions.length > 0 && (
                 <button
                   onClick={handleGenerateAudio}
                   disabled={generatingAudio}
