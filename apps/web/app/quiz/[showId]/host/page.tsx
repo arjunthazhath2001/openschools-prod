@@ -109,6 +109,7 @@ export default function HostPanel() {
   const [show, setShow] = useState<Show | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [generatingAudio, setGeneratingAudio] = useState(false);
   const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
 
   // Generate form state
@@ -155,6 +156,13 @@ export default function HostPanel() {
   async function del(path: string) {
     const r = await fetch(`${API}/quiz${path}`, { method: "DELETE" });
     if (!r.ok) { const err = await r.json(); alert(err.error ?? "Delete failed"); }
+  }
+
+  async function handleGenerateAudio() {
+    setGeneratingAudio(true);
+    await post(`/shows/${showId}/generate-audio`);
+    await fetchShow();
+    setGeneratingAudio(false);
   }
 
   async function handleGenerate() {
@@ -336,9 +344,20 @@ export default function HostPanel() {
 
           {/* Question list */}
           <div className="rounded-2xl bg-zinc-900 p-5">
-            <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">
-              Questions ({show.questions.length})
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xs uppercase tracking-widest text-zinc-500">
+                Questions ({show.questions.length})
+              </h2>
+              {show.questions.length > 0 && (show as any).niche && (
+                <button
+                  onClick={handleGenerateAudio}
+                  disabled={generatingAudio}
+                  className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                >
+                  {generatingAudio ? "Recording voices…" : "🎙 Generate Audio for All"}
+                </button>
+              )}
+            </div>
             {show.questions.length === 0 && (
               <p className="text-zinc-600 text-sm">Generate questions above to get started.</p>
             )}
