@@ -120,16 +120,15 @@ export default function AutoplayPage() {
       if (q.audio_url) await playAudio(q.audio_url);
       if (cancelledRef.current) return;
 
-      // Question read — now start timer + trigger options pop animation
+      // Question read — start timer immediately (circle drains via CSS animation)
       setTimerStarted(true);
-      setTimeout(() => { const t = new Audio("/5-sec-timer.mp3"); t.volume = 0.5; t.play().catch(() => {}); }, 1000);
+      const sfx = new Audio("/5-sec-timer.mp3"); sfx.volume = 0.5; sfx.play().catch(() => {});
 
-      for (let t = 5; t >= 1; t--) {
+      for (let t = 4; t >= 0; t--) {
+        await sleep(1000);
         if (cancelledRef.current) return;
         setTimeLeft(t);
-        await sleep(1000);
       }
-      setTimeLeft(0);
 
       if (cancelledRef.current) return;
       setCorrectGlow(true);
@@ -149,10 +148,8 @@ export default function AutoplayPage() {
   const isRevealPhase = phase === "reveal";
   const isQuestionPhase = phase === "question" || phase === "reveal";
 
-  const TIMER_TOTAL = 5;
   const radius = 36;
-  const circ = 2 * Math.PI * radius;
-  const timerOffset = circ * (1 - timeLeft / TIMER_TOTAL);
+  const circ = 2 * Math.PI * radius; // 226.19
   const timerColor = timeLeft > 3 ? "#22c55e" : timeLeft > 1 ? "#f59e0b" : "#ef4444";
 
   const bg = screenGreen
@@ -272,8 +269,10 @@ export default function AutoplayPage() {
                 <svg width="90" height="90" style={{ transform: "rotate(-90deg)" }}>
                   <circle cx="45" cy="45" r={radius} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="5" />
                   <circle cx="45" cy="45" r={radius} fill="none" stroke={timerColor} strokeWidth="5" strokeLinecap="round"
-                    strokeDasharray={circ} strokeDashoffset={timerOffset}
-                    style={{ transition: "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
+                    strokeDasharray={circ} strokeDashoffset={0}
+                    style={timerStarted
+                      ? { animation: "timerDrain 5s linear forwards", transition: "stroke 0.3s ease" }
+                      : {}}
                   />
                 </svg>
                 <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -305,6 +304,10 @@ export default function AutoplayPage() {
           0%   { transform: scale(1); }
           45%  { transform: scale(1.08); }
           100% { transform: scale(1); }
+        }
+        @keyframes timerDrain {
+          from { stroke-dashoffset: 0; }
+          to   { stroke-dashoffset: ${circ.toFixed(2)}; }
         }
       `}</style>
     </div>
