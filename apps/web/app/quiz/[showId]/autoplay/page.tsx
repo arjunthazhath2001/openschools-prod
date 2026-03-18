@@ -210,7 +210,12 @@ export default function AutoplayPage() {
 
             {/* Logo + Q counter */}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexShrink: 0 }}>
-              <img src={LOGO} alt="" style={{ width: 26, height: 26, objectFit: "contain", opacity: 0.7 }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                <img src={LOGO} alt="" style={{ width: 28, height: 28, objectFit: "contain" }} />
+                <span style={{ color: "#fff", fontSize: 13, fontWeight: 900, letterSpacing: "0.02em" }}>
+                  OpenSchools
+                </span>
+              </div>
               <span style={{
                 fontSize: 11, fontWeight: 800, color: "rgba(255,255,255,0.35)",
                 letterSpacing: "0.12em", textTransform: "uppercase",
