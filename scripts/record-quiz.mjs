@@ -1,17 +1,18 @@
 /**
  * record-quiz.mjs
- * Records a quiz autoplay reel as MP4 with audio.
+ * Records a quiz autoplay reel as MP4 with full audio.
  *
- * One-time setup (run once):
- *   pnpm add -D playwright
- *   npx playwright install chromium
- *   winget install ffmpeg          ← or download from https://ffmpeg.org/download.html
+ * How it works:
+ *   - Playwright recordVideo  → perfect 480×920 viewport capture (no browser chrome)
+ *   - ffmpeg WASAPI loopback  → captures ALL system audio (TTS, timer, chime, everything)
+ *   - Both run simultaneously, then merged with a measured sync offset
+ *
+ * One-time setup:
+ *   pnpm add -D playwright && pnpm exec playwright install chromium
+ *   winget install ffmpeg   (open a NEW terminal after installing)
  *
  * Usage:
  *   node scripts/record-quiz.mjs <showId>
- *   node scripts/record-quiz.mjs 1
- *
- * Output: ~/Desktop/quiz-reels/quiz-show-<id>-<timestamp>.mp4
  */
 
 import { chromium } from "playwright";
@@ -19,27 +20,13 @@ import { spawn } from "child_process";
 import path from "path";
 import os from "os";
 import fs from "fs";
-import https from "https";
-import http from "http";
 
-const SHOW_ID = process.argv[2] ?? "1";
-const WEB_URL = "https://openschools.space";
-const QUIZ_URL = `${WEB_URL}/quiz/${SHOW_ID}/autoplay?autostart=1`;
+const SHOW_ID   = process.argv[2] ?? "1";
+const QUIZ_URL  = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
 const OUTPUT_DIR = path.join(os.homedir(), "Desktop", "quiz-reels");
-const TEMP_DIR = path.join(OUTPUT_DIR, ".tmp");
+const TEMP_DIR   = path.join(OUTPUT_DIR, ".tmp");
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
-
-function downloadFile(url, dest) {
-  return new Promise((resolve, reject) => {
-    const proto = url.startsWith("https") ? https : http;
-    const file = fs.createWriteStream(dest);
-    proto.get(url, (res) => {
-      res.pipe(file);
-      file.on("finish", () => { file.close(); resolve(); });
-    }).on("error", reject);
-  });
-}
 
 function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
@@ -47,8 +34,8 @@ function runFfmpeg(args) {
     proc.on("error", (err) =>
       reject(new Error(
         `Cannot run ffmpeg: ${err.message}\n` +
-        `Install it with:  winget install ffmpeg\n` +
-        `(or download from https://ffmpeg.org/download.html)`
+        `Make sure ffmpeg is installed (winget install ffmpeg) and\n` +
+        `you opened a NEW terminal after installing.`
       ))
     );
     proc.on("close", (code) => {
@@ -58,117 +45,111 @@ function runFfmpeg(args) {
   });
 }
 
+function startFfmpegAudio(dest) {
+  // WASAPI loopback — captures all system audio output on Windows 10/11
+  // No extra software needed (no VB-Cable, no Stereo Mix)
+  const proc = spawn("ffmpeg", [
+    "-y",
+    "-f", "wasapi", "-loopback", "-i", "",
+    "-ar", "44100",
+    "-c:a", "pcm_s16le",
+    dest,
+  ], { stdio: ["pipe", "inherit", "inherit"] });
+
+  proc.on("error", (err) => {
+    console.error("\n❌  Audio capture failed:", err.message);
+    console.error("   If WASAPI loopback fails, enable 'Stereo Mix' in Windows Sound settings.\n");
+  });
+
+  return proc;
+}
+
+function stopProcess(proc) {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => { proc.kill(); resolve(); }, 8000);
+    proc.on("close", () => { clearTimeout(timeout); resolve(); });
+    try { proc.stdin.write("q"); proc.stdin.end(); } catch { proc.kill(); }
+  });
+}
+
 // ─── main ─────────────────────────────────────────────────────────────────────
 
 async function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  fs.mkdirSync(TEMP_DIR, { recursive: true });
+  fs.mkdirSync(TEMP_DIR,   { recursive: true });
 
-  const timestamp = Date.now();
+  const timestamp  = Date.now();
   const outputFile = path.join(OUTPUT_DIR, `quiz-show-${SHOW_ID}-${timestamp}.mp4`);
-  const videoWebm  = path.join(TEMP_DIR,  `video-${timestamp}.webm`);
+  const tempAudio  = path.join(TEMP_DIR,   `audio-${timestamp}.wav`);
 
   console.log(`\n📹  Show ${SHOW_ID}  →  quiz-show-${SHOW_ID}-${timestamp}.mp4`);
   console.log(`    Folder: ${OUTPUT_DIR}\n`);
 
-  // ── Launch browser ──────────────────────────────────────────────────────────
-  const browser = await chromium.launch({ headless: false });
+  // 1. Start audio capture first (WASAPI loopback)
+  console.log("🎙  Starting audio capture (WASAPI loopback)…");
+  const audioProc = startFfmpegAudio(tempAudio);
+  const audioStart = Date.now();
 
-  // recordVideo captures the viewport (480×920) — no browser chrome, no DPI issues
+  // Give ffmpeg ~600ms to initialise its capture stream before the browser opens
+  await new Promise((r) => setTimeout(r, 600));
+
+  // 2. Start Playwright video capture
+  console.log("🎬  Starting video capture…\n");
+  const browser = await chromium.launch({ headless: false });
   const context = await browser.newContext({
     viewport: { width: 480, height: 920 },
     recordVideo: { dir: TEMP_DIR, size: { width: 480, height: 920 } },
   });
-
-  const videoStartAt = Date.now(); // aligns with the first recorded frame
-  const audioEvents  = [];         // [{ url, relMs }]
+  const videoStart = Date.now();
 
   const page = await context.newPage();
-
-  // Track every audio file the browser fetches → records when it starts playing
-  page.on("response", (res) => {
-    const url = res.url();
-    if (url.includes(".mp3") || url.includes("/audio/quiz/")) {
-      const relMs = Date.now() - videoStartAt;
-      console.log(`  🔊  +${(relMs / 1000).toFixed(1)}s  ${url.split("/").pop()}`);
-      audioEvents.push({ url, relMs });
-    }
-  });
-
   await page.goto(QUIZ_URL);
+
   console.log("⏳  Quiz running…\n");
 
-  // Wait until the very moment "That's a wrap" text appears, then stop immediately
+  // 3. Wait for "That's a wrap" — stop recording before that screen appears
   await page.waitForSelector("text=That's a wrap", { timeout: 300_000 });
-  console.log("\n✋  End detected — saving recording…");
+  console.log("\n✋  End detected — stopping…");
 
-  await context.close(); // finalises the WebM
+  // 4. Stop both recordings
+  await Promise.all([
+    stopProcess(audioProc),
+    context.close(),   // finalises the WebM
+  ]);
   await browser.close();
 
-  // ── Locate the WebM Playwright saved ───────────────────────────────────────
+  // 5. Find the WebM Playwright saved
   const webmFiles = fs
     .readdirSync(TEMP_DIR)
     .filter((f) => f.endsWith(".webm"))
     .map((f) => ({ f, mt: fs.statSync(path.join(TEMP_DIR, f)).mtimeMs }))
     .sort((a, b) => b.mt - a.mt);
 
-  if (!webmFiles.length) throw new Error("No WebM video file found in temp dir.");
-  fs.renameSync(path.join(TEMP_DIR, webmFiles[0].f), videoWebm);
+  if (!webmFiles.length) throw new Error("No video file found in temp dir.");
+  const videoWebm = path.join(TEMP_DIR, webmFiles[0].f);
 
-  // ── Compose MP4 ─────────────────────────────────────────────────────────────
-  if (!audioEvents.length) {
-    console.log("\n⚠️   No audio events captured — saving silent video.");
-    await runFfmpeg(["-y", "-i", videoWebm, "-c:v", "copy", outputFile]);
-  } else {
-    console.log(`\n🎵  Composing ${audioEvents.length} audio track(s) into video…\n`);
+  // 6. Merge: audio started (audioDelay) seconds before video — trim that from audio
+  const audioDelay = ((videoStart - audioStart) / 1000).toFixed(3);
+  console.log(`\n🎞  Merging (audio offset: ${audioDelay}s)…`);
 
-    // Download each unique audio file once
-    const localFile = {};
-    for (const { url } of audioEvents) {
-      if (localFile[url]) continue;
-      const absUrl = url.startsWith("/") ? `${WEB_URL}${url}` : url;
-      const ext    = path.extname(new URL(absUrl).pathname) || ".mp3";
-      const dest   = path.join(TEMP_DIR, `audio-${Object.keys(localFile).length}-${timestamp}${ext}`);
-      console.log(`  ↓  ${absUrl}`);
-      await downloadFile(absUrl, dest);
-      localFile[url] = dest;
-    }
+  await runFfmpeg([
+    "-y",
+    "-i",        videoWebm,
+    "-ss",       audioDelay,
+    "-i",        tempAudio,
+    "-c:v",      "libx264",
+    "-preset",   "fast",
+    "-pix_fmt",  "yuv420p",
+    "-c:a",      "aac",
+    "-b:a",      "192k",
+    "-shortest",
+    outputFile,
+  ]);
 
-    // Build ffmpeg filter_complex: place each audio clip at its recorded offset
-    // Input 0 = video, inputs 1..N = audio files
-    const ffArgs    = ["-y", "-i", videoWebm];
-    const filters   = [];
-    const labels    = [];
-
-    audioEvents.forEach(({ url, relMs }, i) => {
-      ffArgs.push("-i", localFile[url]);
-      filters.push(`[${i + 1}:a]adelay=${relMs}|${relMs}[a${i}]`);
-      labels.push(`[a${i}]`);
-    });
-
-    filters.push(
-      `${labels.join("")}amix=inputs=${labels.length}:normalize=0[aout]`
-    );
-
-    await runFfmpeg([
-      ...ffArgs,
-      "-filter_complex", filters.join(";"),
-      "-map",    "0:v",
-      "-map",    "[aout]",
-      "-c:v",    "libx264",
-      "-preset", "fast",
-      "-pix_fmt","yuv420p",
-      "-c:a",    "aac",
-      "-b:a",    "192k",
-      "-shortest",
-      outputFile,
-    ]);
-  }
-
-  // Cleanup temp
+  // 7. Cleanup
   fs.rmSync(TEMP_DIR, { recursive: true, force: true });
 
-  console.log(`\n🎬  Done!  →  ${outputFile}`);
+  console.log(`\n🎬  Saved: ${outputFile}`);
   console.log(`SAVED_TO:${outputFile}\n`);
 }
 
