@@ -229,10 +229,12 @@ STYLE 3 — "Insult Hook" (ego trigger — very powerful):
 Pick whichever hook will trigger the MOST ego/curiosity for this specific niche. Mix styles across generations — don't always pick Style 1.
 
 QUESTION RULES (strictly follow these):
-- Every question must trigger a "wait, WHAT?!" reaction when the answer is revealed
-- The correct answer should feel surprising, counterintuitive, or mind-blowing
+- FACTS ONLY: Every question must be based on a real, verifiable, widely-accepted fact. The answer must be something anyone can look up and confirm — a specific number, name, place, or event. No subjective questions. No "research suggests" vagueness.
+- FORBIDDEN question types (reject these ideas immediately): "How often do X...?", "How long does Y last?", "How many times do couples...?", "Which sense fades...?" — these are subjective/unmeasurable and UNACCEPTABLE. If an answer could vary by person, culture, or situation, skip it.
+- Every question must trigger a "wait, WHAT?!" reaction — but the answer must be a confirmed, real fact
+- The correct answer should feel surprising or counterintuitive, but still verifiably true
 - NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
-- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only. No complex or fancy vocabulary. Short sentences.
+- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only. No complex vocabulary.
 - QUESTION STYLE: Use Who / What / How much / Which / Where style questions only. Direct and punchy.
 - MAX 6 WORDS per question text (strict — count them)
 - EXACTLY 4 options per question. Options: single words or short phrases (max 3 words)

@@ -372,20 +372,12 @@ export default function HostPanel() {
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
                       {q.status === "PENDING" && (
-                        <>
-                          <button
-                            onClick={() => handleActivate(q.id)}
-                            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
-                          >
-                            Activate
-                          </button>
-                          <button
-                            onClick={() => handleDeleteQuestion(q.id)}
-                            className="px-3 py-1.5 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-xs transition-colors"
-                          >
-                            ✕
-                          </button>
-                        </>
+                        <button
+                          onClick={() => handleActivate(q.id)}
+                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
+                        >
+                          Activate
+                        </button>
                       )}
                       {q.status === "REVEALED" && (
                         <button
@@ -395,6 +387,12 @@ export default function HostPanel() {
                           Unreveal
                         </button>
                       )}
+                      <button
+                        onClick={() => handleDeleteQuestion(q.id)}
+                        className="px-3 py-1.5 rounded-lg bg-red-900/60 hover:bg-red-800 text-red-400 text-xs transition-colors"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
 
