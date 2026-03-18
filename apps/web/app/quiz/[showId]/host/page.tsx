@@ -52,23 +52,17 @@ const NICHE_GROUPS: { label: string; niches: string[] }[] = [
     label: "Sports Editions",
     niches: [
       "Sports Fans", "Cricket Fans", "Football Fans", "Basketball Fans",
-      "Virat Kohli Fans", "MS Dhoni Fans", "Ronaldo Fans", "Messi Fans",
-      "Roger Federer Fans",
     ],
   },
   {
     label: "Tech & Business",
     niches: [
-      "Tech Fans", "Entrepreneurs", "Elon Musk Fans", "Tesla Fans",
-      "Apple Fans", "Steve Jobs Fans", "Startup Founders",
+      "Tech Fans", "Entrepreneurs", "Tesla Fans", "Apple Fans", "Startup Founders",
     ],
   },
   {
-    label: "Celebrities & Leaders",
-    niches: [
-      "Modi Fans", "Obama Fans", "Taylor Swift Fans", "BTS Fans",
-      "Ratan Tata Fans", "Mukesh Ambani Fans", "Shah Rukh Khan Fans",
-    ],
+    label: "Fan Edition",
+    niches: ["Fan Edition"],
   },
   {
     label: "Current Affairs",
@@ -76,6 +70,33 @@ const NICHE_GROUPS: { label: string; niches: string[] }[] = [
       "News Lovers", "Political Junkies", "World Affairs", "India Today",
       "US Politics Fans", "Economy Watchers",
     ],
+  },
+];
+
+const CELEBRITY_GROUPS: { label: string; names: string[] }[] = [
+  {
+    label: "Politicians & Leaders",
+    names: ["Narendra Modi", "Barack Obama", "Donald Trump", "Vladimir Putin", "APJ Abdul Kalam"],
+  },
+  {
+    label: "Entrepreneurs",
+    names: ["Elon Musk", "Steve Jobs", "Jeff Bezos", "Bill Gates", "Ratan Tata", "Mukesh Ambani", "Warren Buffett", "Mark Zuckerberg"],
+  },
+  {
+    label: "Cricket",
+    names: ["Virat Kohli", "MS Dhoni", "Sachin Tendulkar", "Rohit Sharma", "Jasprit Bumrah"],
+  },
+  {
+    label: "Football",
+    names: ["Cristiano Ronaldo", "Lionel Messi", "Neymar", "Kylian Mbappé"],
+  },
+  {
+    label: "Bollywood",
+    names: ["Shah Rukh Khan", "Amitabh Bachchan", "Salman Khan", "Deepika Padukone", "Ranveer Singh"],
+  },
+  {
+    label: "Global Stars",
+    names: ["Taylor Swift", "BTS", "Michael Jackson", "Dwayne Johnson", "LeBron James", "Roger Federer"],
   },
 ];
 
@@ -93,7 +114,11 @@ export default function HostPanel() {
   const [genCount, setGenCount] = useState(5);
   const [genTopic, setGenTopic] = useState("");
   const [genNiche, setGenNiche] = useState(NICHE_GROUPS[0]!.niches[0]!);
+  const [genCelebrity, setGenCelebrity] = useState(CELEBRITY_GROUPS[0]!.names[0]!);
   const [genImageBased, setGenImageBased] = useState(false);
+
+  const isFanEdition = genNiche === "Fan Edition";
+  const effectiveNiche = isFanEdition ? `${genCelebrity} Fans` : genNiche;
 
   const fetchShow = useCallback(() => {
     return fetch(`${API}/quiz/shows/${showId}`)
@@ -136,8 +161,8 @@ export default function HostPanel() {
     await post(`/shows/${showId}/questions/generate`, {
       count: genCount,
       topic_hint: genTopic || undefined,
-      niche: genNiche || undefined,
-      is_image_based: genNiche ? genImageBased : undefined,
+      niche: effectiveNiche || undefined,
+      is_image_based: effectiveNiche ? genImageBased : undefined,
     });
     setGenTopic("");
     await fetchShow();
@@ -244,12 +269,29 @@ export default function HostPanel() {
                   </optgroup>
                 ))}
               </select>
-              {genNiche && (
-                <p className="text-indigo-400 text-xs mt-1.5 px-1">
-                  Hook: "99% of {genNiche} fail to answer this!" · Curiosity questions + voice audio
-                </p>
-              )}
             </div>
+
+            {/* Row 2b: Celebrity picker (Fan Edition only) */}
+            {isFanEdition && (
+              <div className="mb-3">
+                <select
+                  className="w-full bg-zinc-800 rounded-lg px-3 py-2 text-sm border border-indigo-700 focus:outline-none focus:border-indigo-500"
+                  value={genCelebrity}
+                  onChange={(e) => setGenCelebrity(e.target.value)}
+                >
+                  {CELEBRITY_GROUPS.map((group) => (
+                    <optgroup key={group.label} label={group.label}>
+                      {group.names.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <p className="text-indigo-400 text-xs mt-1.5 px-1">
+                  Niche → <strong>{effectiveNiche}</strong>
+                </p>
+              </div>
+            )}
 
             {/* Row 3: Image-based toggle */}
             {genNiche && (
@@ -276,12 +318,12 @@ export default function HostPanel() {
               onClick={handleGenerate}
               disabled={generating}
               className={`w-full py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 ${
-                genNiche ? "bg-indigo-600 hover:bg-indigo-700" : "bg-blue-600 hover:bg-blue-700"
+                effectiveNiche ? "bg-indigo-600 hover:bg-indigo-700" : "bg-blue-600 hover:bg-blue-700"
               }`}
             >
               {generating
-                ? (genNiche ? "Generating + recording voices…" : "Generating…")
-                : (genNiche ? `Generate Reel (${genNiche})` : "Generate Questions")}
+                ? (effectiveNiche ? "Generating + recording voices…" : "Generating…")
+                : (effectiveNiche ? `Generate Reel (${effectiveNiche})` : "Generate Questions")}
             </button>
           </div>
 

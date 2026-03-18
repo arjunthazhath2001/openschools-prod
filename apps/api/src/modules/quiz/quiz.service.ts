@@ -232,7 +232,9 @@ QUESTION RULES (strictly follow these):
 - Every question must trigger a "wait, WHAT?!" reaction when the answer is revealed
 - The correct answer should feel surprising, counterintuitive, or mind-blowing
 - NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
-- Plain English. MAX 12 words per question text
+- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only. No complex or fancy vocabulary. Short sentences.
+- QUESTION STYLE: Use Who / What / How much / Which / Where style questions only. Direct and punchy.
+- MAX 6 WORDS per question text (strict — count them)
 - EXACTLY 4 options per question. Options: single words or short phrases (max 3 words)
 - NEVER true/false. Always 4 distinct options
 - Wrong options must be plausible — same category as correct answer
@@ -364,8 +366,9 @@ Output format:
 
       for (let i = 0; i < shuffled.length; i++) {
         const idx = i;
+        const spokenText = `Question ${idx + 1}. ${shuffled[idx]!.question_text}`;
         audioJobs.push(
-          generateAndSaveAudio(shuffled[idx]!.question_text).then((url) => { audioUrls[idx] = url; }).catch(() => {})
+          generateAndSaveAudio(spokenText).then((url) => { audioUrls[idx] = url; }).catch(() => {})
         );
       }
 
