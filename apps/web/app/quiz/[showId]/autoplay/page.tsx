@@ -119,6 +119,9 @@ export default function AutoplayPage() {
         new Audio(q.audio_url).play().catch(() => {});
       }
 
+      // Play countdown timer sound
+      new Audio("/5-sec-timer.mp3").play().catch(() => {});
+
       const optionTimers = [0, 1, 2, 3].map((j) =>
         setTimeout(() => {
           if (cancelledRef.current) return;
