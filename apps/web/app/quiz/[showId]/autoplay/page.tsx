@@ -122,7 +122,7 @@ export default function AutoplayPage() {
 
       // Question read — now start timer + trigger options pop animation
       setTimerStarted(true);
-      setTimeout(() => new Audio("/5-sec-timer.mp3").play().catch(() => {}), 1000);
+      setTimeout(() => { const t = new Audio("/5-sec-timer.mp3"); t.volume = 0.5; t.play().catch(() => {}); }, 1000);
 
       for (let t = 5; t >= 1; t--) {
         if (cancelledRef.current) return;
