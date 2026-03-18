@@ -242,14 +242,14 @@ export default function AutoplayPage() {
                   style={{
                     borderRadius: 14, padding: "14px 16px",
                     display: "flex", alignItems: "center", gap: 14,
-                    background: glow ? "rgba(34,197,94,0.22)" : "rgba(99,102,241,0.18)",
-                    border: glow ? "1.5px solid #22c55e" : "1.5px solid rgba(99,102,241,0.5)",
+                    background: glow ? "rgba(34,197,94,0.22)" : "rgba(96,165,250,0.18)",
+                    border: glow ? "1.5px solid #22c55e" : "1.5px solid rgba(96,165,250,0.6)",
                     boxShadow: glow ? "0 0 36px rgba(34,197,94,0.4)" : "none",
                     transition: "background 0.3s, border-color 0.3s, box-shadow 0.3s",
                     animation: timerStarted && !isRevealPhase ? `optionPop 0.7s cubic-bezier(0.34,1.56,0.64,1) ${i * 400}ms both` : undefined,
                   }}
                 >
-                  <span style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, color: "#fff", background: glow ? "#22c55e" : "rgba(99,102,241,0.75)", boxShadow: glow ? "0 0 12px rgba(34,197,94,0.6)" : undefined }}>
+                  <span style={{ width: 32, height: 32, borderRadius: 9, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 900, color: "#fff", background: glow ? "#22c55e" : "rgba(96,165,250,0.55)", boxShadow: glow ? "0 0 12px rgba(34,197,94,0.6)" : undefined }}>
                     {OPTION_LABELS[i]}
                   </span>
                   <span style={{ fontSize: 15, fontWeight: 700, color: glow ? "#86efac" : "rgba(255,255,255,0.9)", lineHeight: 1.25 }}>
