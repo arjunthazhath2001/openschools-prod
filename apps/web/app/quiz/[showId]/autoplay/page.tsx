@@ -157,7 +157,7 @@ export default function AutoplayPage() {
 
   const bg = screenGreen
     ? "linear-gradient(160deg, #021a0a 0%, #0a4a18 50%, #021a0a 100%)"
-    : "linear-gradient(160deg, #04082b 0%, #0f2280 45%, #04082b 100%)";
+    : "linear-gradient(160deg, #030820 0%, #0a1a5c 45%, #030820 100%)";
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -186,25 +186,27 @@ export default function AutoplayPage() {
 
       {/* ── Question / Reveal phase ────────────────────────────────────────── */}
       {started && isQuestionPhase && currentQ && (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "24px 28px 20px" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "24px 40px 20px" }}>
 
-          {/* Top bar: logo + hook + Q counter */}
-          <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20, flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
+          {/* Top bar: logo + Q counter */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexShrink: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <img src={LOGO} alt="" style={{ width: 36, height: 36, objectFit: "contain" }} />
               <span style={{ color: "#fff", fontSize: 16, fontWeight: 900, letterSpacing: "0.02em" }}>OpenSchools</span>
             </div>
-            {show?.hook && (
-              <div style={{ flex: 1, background: "rgba(99,102,241,0.18)", border: "1px solid rgba(99,102,241,0.4)", borderRadius: 12, padding: "8px 20px" }}>
-                <p style={{ color: "#fff", fontSize: 15, fontWeight: 800, textAlign: "center", lineHeight: 1.3 }}>
-                  {show.hook}
-                </p>
-              </div>
-            )}
-            <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.4)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+            <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.4)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
               Q{qIndex + 1} / {show?.questions.length ?? 5}
             </span>
           </div>
+
+          {/* Hook banner */}
+          {show?.hook && (
+            <div style={{ background: "rgba(99,102,241,0.18)", border: "1px solid rgba(99,102,241,0.4)", borderRadius: 14, padding: "10px 20px", marginBottom: 16, flexShrink: 0 }}>
+              <p style={{ color: "#fff", fontSize: 15, fontWeight: 800, textAlign: "center", lineHeight: 1.3, margin: 0 }}>
+                {show.hook}
+              </p>
+            </div>
+          )}
 
           {/* Image */}
           {currentQ.image_url && (
@@ -240,8 +242,8 @@ export default function AutoplayPage() {
                   style={{
                     borderRadius: 14, padding: "14px 16px",
                     display: "flex", alignItems: "center", gap: 14,
-                    background: glow ? "rgba(34,197,94,0.22)" : "rgba(255,255,255,0.08)",
-                    border: glow ? "1.5px solid #22c55e" : "1.5px solid rgba(255,255,255,0.14)",
+                    background: glow ? "rgba(34,197,94,0.22)" : "rgba(99,102,241,0.18)",
+                    border: glow ? "1.5px solid #22c55e" : "1.5px solid rgba(99,102,241,0.5)",
                     boxShadow: glow ? "0 0 36px rgba(34,197,94,0.4)" : "none",
                     transition: "background 0.3s, border-color 0.3s, box-shadow 0.3s",
                     animation: timerStarted && !isRevealPhase ? `optionPop 0.7s cubic-bezier(0.34,1.56,0.64,1) ${i * 400}ms both` : undefined,
