@@ -1,43 +1,63 @@
 /**
  * record-quiz.mjs
- * Records a quiz autoplay reel as MP4 with full audio.
+ * Records a quiz autoplay reel as 1080×1920 MP4 with full audio.
  *
- * How it works:
- *   - Playwright recordVideo  → perfect 480×920 viewport capture (no browser chrome)
- *   - ffmpeg WASAPI loopback  → captures ALL system audio (TTS, timer, chime, everything)
- *   - Both run simultaneously, then merged with a measured sync offset
- *
- * One-time setup:
- *   pnpm add -D playwright && pnpm exec playwright install chromium
- *   winget install ffmpeg   (open a NEW terminal after installing)
+ * Audio capture uses Windows DirectShow "Stereo Mix" (loopback).
+ * Enable it once:
+ *   1. Right-click speaker icon in taskbar → "More sound settings"
+ *   2. Click the "Recording" tab
+ *   3. Right-click anywhere → "Show Disabled Devices"
+ *   4. Right-click "Stereo Mix" → "Enable"  ← done, never need to repeat
  *
  * Usage:
  *   node scripts/record-quiz.mjs <showId>
  */
 
 import { chromium } from "playwright";
-import { spawn } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import path from "path";
 import os from "os";
 import fs from "fs";
 
-const SHOW_ID   = process.argv[2] ?? "1";
-const QUIZ_URL  = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
+const SHOW_ID    = process.argv[2] ?? "1";
+const QUIZ_URL   = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
 const OUTPUT_DIR = path.join(os.homedir(), "Desktop", "quiz-reels");
 const TEMP_DIR   = path.join(OUTPUT_DIR, ".tmp");
+
+// ─── find the Stereo Mix device name ─────────────────────────────────────────
+
+function findStereoMixDevice() {
+  // ffmpeg -list_devices always exits with code 1, output is on stderr
+  const result = spawnSync(
+    "ffmpeg",
+    ["-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+    { encoding: "utf8" }
+  );
+  const output = (result.stderr ?? "") + (result.stdout ?? "");
+
+  // Walk through lines looking for the audio devices section
+  const lines = output.split("\n");
+  let inAudio = false;
+  for (const line of lines) {
+    if (line.includes("DirectShow audio devices")) { inAudio = true; continue; }
+    if (!inAudio) continue;
+    // Stop when we hit the next section (video devices again, or end)
+    if (line.includes("DirectShow video devices")) break;
+
+    const nameMatch = line.match(/"([^"]+)"/);
+    if (!nameMatch) continue;
+    const name = nameMatch[1];
+    if (/stereo mix|wave out mix|loopback/i.test(name)) return name;
+  }
+  return null;
+}
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
 
 function runFfmpeg(args) {
   return new Promise((resolve, reject) => {
     const proc = spawn("ffmpeg", args, { stdio: "inherit" });
-    proc.on("error", (err) =>
-      reject(new Error(
-        `Cannot run ffmpeg: ${err.message}\n` +
-        `Make sure ffmpeg is installed (winget install ffmpeg) and\n` +
-        `you opened a NEW terminal after installing.`
-      ))
-    );
+    proc.on("error", (err) => reject(new Error(`Cannot run ffmpeg: ${err.message}`)));
     proc.on("close", (code) => {
       if (code === 0) resolve();
       else reject(new Error(`ffmpeg exited with code ${code}`));
@@ -45,27 +65,9 @@ function runFfmpeg(args) {
   });
 }
 
-function startFfmpegAudio(dest) {
-  // WASAPI loopback — captures all system audio output on Windows 10/11
-  // No extra software needed (no VB-Cable, no Stereo Mix)
-  const proc = spawn("ffmpeg", [
-    "-y",
-    "-f", "wasapi", "-loopback", "-i", "",
-    "-ar", "44100",
-    "-c:a", "pcm_s16le",
-    dest,
-  ], { stdio: ["pipe", "inherit", "inherit"] });
-
-  proc.on("error", (err) => {
-    console.error("\n❌  Audio capture failed:", err.message);
-    console.error("   If WASAPI loopback fails, enable 'Stereo Mix' in Windows Sound settings.\n");
-  });
-
-  return proc;
-}
-
 function stopProcess(proc) {
   return new Promise((resolve) => {
+    if (!proc) { resolve(); return; }
     const timeout = setTimeout(() => { proc.kill(); resolve(); }, 8000);
     proc.on("close", () => { clearTimeout(timeout); resolve(); });
     try { proc.stdin.write("q"); proc.stdin.end(); } catch { proc.kill(); }
@@ -85,19 +87,42 @@ async function main() {
   console.log(`\n📹  Show ${SHOW_ID}  →  quiz-show-${SHOW_ID}-${timestamp}.mp4`);
   console.log(`    Folder: ${OUTPUT_DIR}\n`);
 
-  // 1. Start audio capture first (WASAPI loopback)
-  console.log("🎙  Starting audio capture (WASAPI loopback)…");
-  const audioProc = startFfmpegAudio(tempAudio);
+  // 1. Find Stereo Mix device
+  const stereoMix = findStereoMixDevice();
+  if (!stereoMix) {
+    console.error("❌  Stereo Mix not found.\n");
+    console.error("   Enable it in Windows:");
+    console.error("   1. Right-click speaker icon → More sound settings");
+    console.error("   2. Recording tab → right-click empty area → Show Disabled Devices");
+    console.error("   3. Right-click 'Stereo Mix' → Enable\n");
+    process.exit(1);
+  }
+  console.log(`🎙  Audio device: "${stereoMix}"`);
+
+  // 2. Start audio capture (dshow Stereo Mix)
+  const audioProc = spawn("ffmpeg", [
+    "-y",
+    "-f", "dshow",
+    "-i", `audio=${stereoMix}`,
+    "-ar", "44100",
+    "-c:a", "pcm_s16le",
+    tempAudio,
+  ], { stdio: ["pipe", "inherit", "inherit"] });
+
+  audioProc.on("error", (err) => {
+    console.error("Audio capture error:", err.message);
+  });
+
   const audioStart = Date.now();
 
-  // Give ffmpeg ~600ms to initialise its capture stream before the browser opens
-  await new Promise((r) => setTimeout(r, 600));
+  // Give dshow ~800ms to start capturing before the browser opens
+  await new Promise((r) => setTimeout(r, 800));
 
-  // 2. Start Playwright video capture
+  // 3. Start Playwright (viewport video only — clean, no browser chrome)
   console.log("🎬  Starting video capture…\n");
   const browser = await chromium.launch({ headless: false });
-  const context = await browser.newContext({
-    viewport: { width: 480, height: 920 },
+  const context  = await browser.newContext({
+    viewport:    { width: 480, height: 920 },
     recordVideo: { dir: TEMP_DIR, size: { width: 480, height: 920 } },
   });
   const videoStart = Date.now();
@@ -106,33 +131,29 @@ async function main() {
   await page.goto(QUIZ_URL);
 
   console.log("⏳  Quiz running…\n");
-
-  // 3. Wait for "That's a wrap" — stop recording before that screen appears
   await page.waitForSelector("text=That's a wrap", { timeout: 300_000 });
   console.log("\n✋  End detected — stopping…");
 
   // 4. Stop both recordings
-  await Promise.all([
-    stopProcess(audioProc),
-    context.close(),   // finalises the WebM
-  ]);
+  await Promise.all([stopProcess(audioProc), context.close()]);
   await browser.close();
 
-  // 5. Find the WebM Playwright saved
+  // 5. Find the WebM file Playwright saved
   const webmFiles = fs
     .readdirSync(TEMP_DIR)
     .filter((f) => f.endsWith(".webm"))
     .map((f) => ({ f, mt: fs.statSync(path.join(TEMP_DIR, f)).mtimeMs }))
     .sort((a, b) => b.mt - a.mt);
 
-  if (!webmFiles.length) throw new Error("No video file found in temp dir.");
+  if (!webmFiles.length) throw new Error("No video file found.");
   const videoWebm = path.join(TEMP_DIR, webmFiles[0].f);
 
-  // 6. Merge: audio started (audioDelay) seconds before video — trim that from audio
-  const audioDelay = ((videoStart - audioStart) / 1000).toFixed(3);
-  console.log(`\n🎞  Merging (audio offset: ${audioDelay}s)…`);
+  if (!fs.existsSync(tempAudio)) throw new Error("Audio file not created — check Stereo Mix is enabled.");
 
-  // Scale 480×920 → 1080×1920 (fit height, pad sides — no distortion)
+  // 6. Merge: trim audio by the measured startup offset, upscale to 1080×1920
+  const audioDelay = ((videoStart - audioStart) / 1000).toFixed(3);
+  console.log(`\n🎞  Merging (audio trim: ${audioDelay}s) → 1080×1920…`);
+
   await runFfmpeg([
     "-y",
     "-i",        videoWebm,
