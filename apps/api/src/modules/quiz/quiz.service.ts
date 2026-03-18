@@ -206,7 +206,27 @@ export const quizService = {
 
 TASK: Generate exactly ${count} multiple-choice questions and a hook line.${topicLine}
 
-HOOK: Write one short, punchy hook like "99% of ${niche} fail to answer this!" — make it trigger ego/curiosity.
+HOOK: Write one short, punchy hook that triggers ego or curiosity. Choose the BEST fit from these three styles:
+
+STYLE 1 — "99% fail" (niche-specific challenge):
+  "99% of ${niche} fail to answer this!"
+  "Only 1% of ${niche} get this right. Can you?"
+  "This stumps most ${niche}. Can you answer it?"
+
+STYLE 2 — "You vs Others" (social comparison):
+  "Most people get this wrong. Will you?"
+  "Your friends will definitely fail this"
+  "You're smarter than 90%… prove it"
+  "Average people fail this instantly"
+
+STYLE 3 — "Insult Hook" (ego trigger — very powerful):
+  "This is basic. Don't mess it up"
+  "If you get this wrong… that's embarrassing"
+  "You should already know this"
+  "This looks easy… but 90% fail instantly"
+  "[${niche}]… this is basic. Don't mess it up."
+
+Pick whichever hook will trigger the MOST ego/curiosity for this specific niche. Mix styles across generations — don't always pick Style 1.
 
 QUESTION RULES (strictly follow these):
 - Every question must trigger a "wait, WHAT?!" reaction when the answer is revealed
@@ -231,7 +251,7 @@ IMAGE RULE: ${imageMode}
 
 Return ONLY valid JSON (no markdown, no extra text):
 {
-  "hook": "99% of ${niche} fail to answer this!",
+  "hook": "<your chosen hook line>",
   "questions": [
     {
       "question_text": "...",
