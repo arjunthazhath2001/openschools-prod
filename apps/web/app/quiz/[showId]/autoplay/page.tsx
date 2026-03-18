@@ -157,7 +157,7 @@ export default function AutoplayPage() {
   const isQuestionPhase = phase === "question" || phase === "reveal";
 
   const TIMER_TOTAL = 5;
-  const radius = 22;
+  const radius = 30;
   const circ = 2 * Math.PI * radius;
   const progress = timeLeft / TIMER_TOTAL;
   const timerOffset = circ * (1 - progress);
@@ -183,7 +183,7 @@ export default function AutoplayPage() {
 
         {/* ── Question / Reveal phase ─────────────────────────────────────── */}
         {isQuestionPhase && currentQ && (
-          <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "20px 20px 20px" }}>
+          <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "20px 32px 24px" }}>
 
             {/* Hook banner — static, top of every question */}
             {show?.hook && (
@@ -291,8 +291,7 @@ export default function AutoplayPage() {
             </div>
 
             {/* Timer */}
-            <div style={{ flex: 1 }} />
-            <div style={{ display: "flex", justifyContent: "center", paddingBottom: 4, flexShrink: 0 }}>
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 20, flexShrink: 0 }}>
               {isRevealPhase ? (
                 <div style={{
                   display: "flex", alignItems: "center", gap: 8,
@@ -305,18 +304,18 @@ export default function AutoplayPage() {
                   </span>
                 </div>
               ) : (
-                <div style={{ position: "relative", width: 56, height: 56 }}>
-                  <svg width="56" height="56" style={{ transform: "rotate(-90deg)" }}>
-                    <circle cx="28" cy="28" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="3.5" />
+                <div style={{ position: "relative", width: 76, height: 76 }}>
+                  <svg width="76" height="76" style={{ transform: "rotate(-90deg)" }}>
+                    <circle cx="38" cy="38" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4" />
                     <circle
-                      cx="28" cy="28" r={radius} fill="none"
-                      stroke={timerColor} strokeWidth="3.5" strokeLinecap="round"
+                      cx="38" cy="38" r={radius} fill="none"
+                      stroke={timerColor} strokeWidth="4" strokeLinecap="round"
                       strokeDasharray={circ} strokeDashoffset={timerOffset}
                       style={{ transition: "stroke-dashoffset 0.9s linear, stroke 0.3s ease" }}
                     />
                   </svg>
                   <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <span style={{ color: timerColor, fontSize: 18, fontWeight: 900, lineHeight: 1 }}>{timeLeft}</span>
+                    <span style={{ color: timerColor, fontSize: 26, fontWeight: 900, lineHeight: 1 }}>{timeLeft}</span>
                   </div>
                 </div>
               )}
