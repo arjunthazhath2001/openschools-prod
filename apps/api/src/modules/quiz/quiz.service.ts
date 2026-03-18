@@ -7,10 +7,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-const elevenlabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY! });
-const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "6F5Zhi321D3Oq7v1oNT4";
 
 async function generateAndSaveAudio(text: string): Promise<string> {
+  const elevenlabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY! });
+  const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "6F5Zhi321D3Oq7v1oNT4";
   const stream = await elevenlabs.textToSpeech.convert(VOICE_ID, {
     text,
     modelId: "eleven_multilingual_v2",
