@@ -31,24 +31,36 @@ function findStereoMixDevice() {
   const result = spawnSync(
     "ffmpeg",
     ["-list_devices", "true", "-f", "dshow", "-i", "dummy"],
-    { encoding: "utf8" }
+    { encoding: "utf8", maxBuffer: 1024 * 1024 }
   );
   const output = (result.stderr ?? "") + (result.stdout ?? "");
 
-  // Walk through lines looking for the audio devices section
-  const lines = output.split("\n");
-  let inAudio = false;
-  for (const line of lines) {
-    if (line.includes("DirectShow audio devices")) { inAudio = true; continue; }
-    if (!inAudio) continue;
-    // Stop when we hit the next section (video devices again, or end)
-    if (line.includes("DirectShow video devices")) break;
-
-    const nameMatch = line.match(/"([^"]+)"/);
-    if (!nameMatch) continue;
-    const name = nameMatch[1];
-    if (/stereo mix|wave out mix|loopback/i.test(name)) return name;
+  // Debug: print all quoted strings found so user can see what ffmpeg lists
+  const allQuoted = [];
+  for (const line of output.split("\n")) {
+    const m = line.match(/"([^"]+)"/);
+    if (m) allQuoted.push(m[1]);
   }
+  console.log(`🔍  ffmpeg device strings: ${JSON.stringify(allQuoted)}`);
+
+  // Pass 1: scan ALL lines for any name matching loopback patterns (no section gating)
+  for (const line of output.split("\n")) {
+    const m = line.match(/"([^"]+)"/);
+    if (!m) continue;
+    if (/stereo mix|wave out mix|loopback/i.test(m[1])) return m[1];
+  }
+
+  // Pass 2: first audio device that isn't a microphone (fallback)
+  let inAudio = false;
+  for (const line of output.split("\n")) {
+    if (line.includes("DirectShow audio devices")) { inAudio = true; continue; }
+    if (line.includes("DirectShow video devices")) inAudio = false;
+    if (!inAudio) continue;
+    const m = line.match(/"([^"]+)"/);
+    if (!m) continue;
+    if (!/microphone|mic\b/i.test(m[1])) return m[1];
+  }
+
   return null;
 }
 
