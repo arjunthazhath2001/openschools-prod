@@ -102,13 +102,15 @@ export const quizController = {
   async generateQuestions(req: Request, res: Response) {
     const showId = Number(req.params["showId"]);
     if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
-    const { genre, count = 5, topic_hint } = req.body ?? {};
+    const { genre, count = 5, topic_hint, niche, is_image_based } = req.body ?? {};
     if (!genre) { res.status(400).json({ error: "genre is required" }); return; }
     const questions = await quizService.generateQuestions(
       showId,
       String(genre),
       Number(count),
-      topic_hint ? String(topic_hint) : undefined
+      topic_hint ? String(topic_hint) : undefined,
+      niche ? String(niche) : undefined,
+      is_image_based === true
     );
     res.json(questions);
   },

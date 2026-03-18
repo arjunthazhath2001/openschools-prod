@@ -1110,11 +1110,15 @@ enum QuizGenre {
 }
 
 model QuizShow {
-  id         Int            @id @default(autoincrement())
-  title      String
-  status     QuizShowStatus @default(LOBBY)
-  host_token String         @unique @default(uuid())
-  created_at DateTime       @default(now())
+  id             Int            @id @default(autoincrement())
+  title          String
+  status         QuizShowStatus @default(LOBBY)
+  host_token     String         @unique @default(uuid())
+  created_at     DateTime       @default(now())
+  hook           String?
+  hook_audio_url String?        @db.Text
+  niche          String?
+  is_image_based Boolean        @default(false)
 
   contestants QuizContestant[]
   questions   QuizQuestion[]
@@ -1153,6 +1157,7 @@ model QuizQuestion {
   status        QuizQuestionStatus @default(PENDING)
   activated_at  DateTime?
   image_url     String?            @db.Text
+  audio_url     String?            @db.Text
   created_at    DateTime           @default(now())
 
   show   QuizShow   @relation(fields: [show_id], references: [id])

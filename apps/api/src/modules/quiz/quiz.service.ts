@@ -1,9 +1,43 @@
 import { prisma } from "@repo/database";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const elevenlabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY! });
+const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "6F5Zhi321D3Oq7v1oNT4";
+
+async function generateAndSaveAudio(text: string): Promise<string> {
+  const stream = await elevenlabs.textToSpeech.convert(VOICE_ID, {
+    text,
+    modelId: "eleven_multilingual_v2",
+    outputFormat: "mp3_44100_128",
+  } as any);
+
+  const chunks: Uint8Array[] = [];
+  const reader = (stream as ReadableStream<Uint8Array>).getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const buffer = Buffer.concat(chunks);
+
+  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
+  const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
+  await fs.mkdir(audioDir, { recursive: true });
+  await fs.writeFile(path.join(audioDir, filename), buffer);
+
+  const baseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+  return `${baseUrl}/audio/quiz/${filename}`;
+}
 
 // Uses Wikipedia's search API so fuzzy / slightly-off names still find the right page.
 // Flow: search by subject name → get canonical page title → fetch thumbnail via pageimages.
@@ -152,13 +186,83 @@ export const quizService = {
     showId: number,
     genre: string,
     count: number,
-    topicHint?: string
+    topicHint?: string,
+    niche?: string,
+    isImageBased?: boolean
   ) {
-    const topicLine = topicHint ? `Focus area: ${topicHint}.` : "";
     const genreLabel = genre.replace(/_/g, " ").toLowerCase();
-    const easyCount = Math.max(1, count - 2);
 
-    const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
+    let hook: string | null = null;
+    let parsed: { question_text: string; options: string[]; correct_index: number; image_subject?: string }[];
+
+    if (niche) {
+      // ── Reel mode: curiosity-triggering questions + hook ──────────────────
+      const topicLine = topicHint ? ` Focus specifically on: ${topicHint}.` : "";
+      const imageMode = isImageBased
+        ? "ALL questions must be visual identification: show a famous person/animal/object and ask the viewer to identify it. The image_subject must be the exact person/thing being identified."
+        : `Include "image_subject" for each question — a Wikipedia search term for an ATMOSPHERIC image related to the topic, but NOT the answer itself.`;
+
+      const reelPrompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${niche}".
+
+TASK: Generate exactly ${count} multiple-choice questions and a hook line.${topicLine}
+
+HOOK: Write one short, punchy hook like "99% of ${niche} fail to answer this!" — make it trigger ego/curiosity.
+
+QUESTION RULES (strictly follow these):
+- Every question must trigger a "wait, WHAT?!" reaction when the answer is revealed
+- The correct answer should feel surprising, counterintuitive, or mind-blowing
+- NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
+- Plain English. MAX 12 words per question text
+- EXACTLY 4 options per question. Options: single words or short phrases (max 3 words)
+- NEVER true/false. Always 4 distinct options
+- Wrong options must be plausible — same category as correct answer
+- NO repeated questions, NO duplicate options within a question
+
+STYLE EXAMPLES — copy this exact vibe of curiosity + surprise:
+{"question_text":"What is the only organ that cannot get cancer?","options":["Liver","Heart","Kidney","Stomach"],"correct_index":1}
+{"question_text":"Which animal cannot sleep?","options":["Shark","Bullfrog","Dolphin","Horse"],"correct_index":1}
+{"question_text":"What part of the body heals the fastest?","options":["Lips","Eye","Tongue","Fingertip"],"correct_index":2}
+{"question_text":"How many days can you survive without pooping?","options":["3 days","5 days","7 days","14 days"],"correct_index":2}
+{"question_text":"Which body part never grows after birth?","options":["Nose","Ears","Eyes","Feet"],"correct_index":2}
+{"question_text":"What was the old name of Japan?","options":["Daegu","Nippon","Cathay","Siam"],"correct_index":1}
+{"question_text":"In which country is there no night in summer?","options":["Canada","Russia","Finland","Iceland"],"correct_index":2}
+
+IMAGE RULE: ${imageMode}
+
+Return ONLY valid JSON (no markdown, no extra text):
+{
+  "hook": "99% of ${niche} fail to answer this!",
+  "questions": [
+    {
+      "question_text": "...",
+      "options": ["A","B","C","D"],
+      "correct_index": 0,
+      "image_subject": "..."
+    }
+  ]
+}`;
+
+      const msg = await anthropic.messages.create({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1500,
+        messages: [{ role: "user", content: reelPrompt }],
+      });
+
+      const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+      const jsonStart = raw.indexOf("{");
+      const jsonEnd = raw.lastIndexOf("}") + 1;
+      const result = JSON.parse(raw.slice(jsonStart, jsonEnd)) as {
+        hook: string;
+        questions: { question_text: string; options: string[]; correct_index: number; image_subject?: string }[];
+      };
+      hook = result.hook;
+      parsed = result.questions;
+    } else {
+      // ── Legacy mode: existing stream-widget prompt ─────────────────────────
+      const topicLine = topicHint ? `Focus area: ${topicHint}.` : "";
+      const easyCount = Math.max(1, count - 2);
+
+      const prompt = `You are writing questions for a live quiz show on-screen. Generate exactly ${count} multiple-choice questions about ${genreLabel}. ${topicLine}
 
 DIFFICULTY SPLIT:
 - Questions 1 to ${easyCount}: EASY-TO-MEDIUM. General audience should have a fair chance. Common knowledge, popular facts — BUT STILL TRICKY. Wrong options must tempt people to second-guess.
@@ -177,9 +281,6 @@ TYPE B — All other questions (every remaining question):
 - "image_subject" must be a Wikipedia search term for a THEMATIC / ATMOSPHERIC image related to the topic or event — NOT the answer itself and NOT any of the 4 options.
 - The image must give visual context about the setting, event, or concept WITHOUT revealing or hinting at the correct answer.
 - FORBIDDEN: using any of the 4 answer options as the image_subject, or any synonym/translation of them.
-- GOOD examples: question about "which country launched the first strike on Iran" → image_subject could be "Iran war 2026" or "Iranian military" or "Tehran skyline" — NOT "Israel", "USA", "Saudi Arabia", "Jordan".
-- GOOD examples: question about "what weapon type did Iran use" → image_subject could be "Iranian military parade" or "Middle East conflict" — NOT "drone", "missile", "submarine", "artillery".
-- GOOD examples: question about "who won the 2024 Olympics 100m" → image_subject could be "2024 Paris Olympics" — NOT the athlete's name.
 
 RULES FOR ALL QUESTIONS:
 1. Question text: maximum 20 words.
@@ -190,38 +291,21 @@ RULES FOR ALL QUESTIONS:
 6. Return ONLY a valid JSON array — no markdown, no text outside the JSON.
 
 Output format:
-[
-  {
-    "question_text": "Who is this world leader?",
-    "image_subject": "Benjamin Netanyahu",
-    "options": ["Abbas", "Netanyahu", "Gantz", "Lapid"],
-    "correct_index": 1
-  },
-  {
-    "question_text": "Which planet is known as the Red Planet?",
-    "image_subject": "Solar system planets",
-    "options": ["Venus", "Mars", "Jupiter", "Saturn"],
-    "correct_index": 1
-  }
-]`;
+[{"question_text":"...","image_subject":"...","options":["A","B","C","D"],"correct_index":0}]`;
 
-    const message = await anthropic.messages.create({
-      model: "claude-sonnet-4-6",
-      max_tokens: 1024,
-      messages: [{ role: "user", content: prompt }],
-    });
+      const message = await anthropic.messages.create({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1024,
+        messages: [{ role: "user", content: prompt }],
+      });
 
-    const raw = (message.content[0] as { type: string; text: string }).text.trim();
-    const jsonStart = raw.indexOf("[");
-    const jsonEnd = raw.lastIndexOf("]") + 1;
-    const parsed: {
-      question_text: string;
-      options: string[];
-      correct_index: number;
-      image_subject?: string;
-    }[] = JSON.parse(raw.slice(jsonStart, jsonEnd));
+      const raw = (message.content[0] as { type: string; text: string }).text.trim();
+      const jsonStart = raw.indexOf("[");
+      const jsonEnd = raw.lastIndexOf("]") + 1;
+      parsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
+    }
 
-    // Fetch Wikipedia images in parallel for image questions
+    // Fetch Wikipedia images in parallel
     const withImages = await Promise.all(
       parsed.map(async (q) => ({
         ...q,
@@ -247,6 +331,40 @@ Output format:
       };
     });
 
+    // Generate ElevenLabs audio for hook + each question (only in reel/niche mode)
+    let hookAudioUrl: string | null = null;
+    const audioUrls: (string | null)[] = shuffled.map(() => null);
+
+    if (niche && hook) {
+      const audioJobs: Promise<void>[] = [];
+
+      audioJobs.push(
+        generateAndSaveAudio(hook).then((url) => { hookAudioUrl = url; }).catch(() => {})
+      );
+
+      for (let i = 0; i < shuffled.length; i++) {
+        const idx = i;
+        audioJobs.push(
+          generateAndSaveAudio(shuffled[idx]!.question_text).then((url) => { audioUrls[idx] = url; }).catch(() => {})
+        );
+      }
+
+      await Promise.all(audioJobs);
+    }
+
+    // Update show with hook data (only in reel mode)
+    if (niche && hook) {
+      await prisma.quizShow.update({
+        where: { id: showId },
+        data: {
+          hook,
+          hook_audio_url: hookAudioUrl,
+          niche,
+          is_image_based: isImageBased ?? false,
+        },
+      });
+    }
+
     const existing = await prisma.quizQuestion.findFirst({
       where: { show_id: showId },
       orderBy: { order_index: "desc" },
@@ -255,7 +373,7 @@ Output format:
     let nextIndex = (existing?.order_index ?? -1) + 1;
 
     return prisma.$transaction(
-      shuffled.map((q) =>
+      shuffled.map((q, i) =>
         prisma.quizQuestion.create({
           data: {
             show_id: showId,
@@ -265,6 +383,7 @@ Output format:
             options: q.options,
             correct_index: q.correct_index,
             image_url: q.image_url,
+            audio_url: audioUrls[i] ?? undefined,
           },
         })
       )

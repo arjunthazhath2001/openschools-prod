@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
+import path from "path";
 import { mainRouter } from "./routes/main.route.js";
 import {
   generalLimiter,
@@ -26,6 +27,7 @@ const corsOptions: cors.CorsOptions = {
 
 app.use(cors(corsOptions));
 app.use(express.json());
+app.use("/audio", express.static(path.join(process.cwd(), "public", "audio")));
 
 // Rate limiting — applied before any route handlers
 app.use(generalLimiter);

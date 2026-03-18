@@ -17,6 +17,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.78.0",
     "@clerk/backend": "^2.32.1",
+    "@elevenlabs/elevenlabs-js": "^2.39.0",
     "@repo/database": "workspace:*",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
