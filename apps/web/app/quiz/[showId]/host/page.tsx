@@ -182,8 +182,10 @@ export default function HostPanel() {
     setGenerating(false);
   }
 
-  async function handleActivate(questionId: number) {
-    await post(`/shows/${showId}/questions/${questionId}/activate`);
+  async function handleActivateAll() {
+    for (const q of show?.questions ?? []) {
+      await post(`/shows/${showId}/questions/${q.id}/activate`);
+    }
     await fetchShow();
   }
 
@@ -371,13 +373,21 @@ export default function HostPanel() {
                 Questions ({show.questions.length})
               </h2>
               {show.questions.length > 0 && (
-                <button
-                  onClick={handleGenerateAudio}
-                  disabled={generatingAudio}
-                  className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition-colors disabled:opacity-50"
-                >
-                  {generatingAudio ? "Recording voices…" : "🎙 Generate Audio for All"}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleActivateAll}
+                    className="px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold transition-colors"
+                  >
+                    ✓ Activate All
+                  </button>
+                  <button
+                    onClick={handleGenerateAudio}
+                    disabled={generatingAudio}
+                    className="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold transition-colors disabled:opacity-50"
+                  >
+                    {generatingAudio ? "Recording voices…" : "🎙 Generate Audio for All"}
+                  </button>
+                </div>
               )}
             </div>
             {show.questions.length === 0 && (
@@ -419,14 +429,6 @@ export default function HostPanel() {
                       </div>
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
-                      {q.status === "PENDING" && (
-                        <button
-                          onClick={() => handleActivate(q.id)}
-                          className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-bold transition-colors"
-                        >
-                          Activate
-                        </button>
-                      )}
                       {q.status === "REVEALED" && (
                         <button
                           onClick={() => handleUnreveal(q.id)}
