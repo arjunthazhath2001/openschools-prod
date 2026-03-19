@@ -123,7 +123,7 @@ export default function AutoplayPage() {
     // Background music — low volume, loops throughout the quiz
     const bgMusic = new Audio("/game-song.mp3");
     bgMusic.loop = true;
-    bgMusic.volume = 0.25;
+    bgMusic.volume = 0.08;
     bgMusic.play().catch(() => {});
 
     if (showData.hook_audio_url || showData.hook) {
