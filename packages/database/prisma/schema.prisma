@@ -1119,6 +1119,7 @@ model QuizShow {
   hook_audio_url String?        @db.Text
   niche          String?
   is_image_based Boolean        @default(false)
+  video_path     String?        @db.Text
 
   contestants QuizContestant[]
   questions   QuizQuestion[]

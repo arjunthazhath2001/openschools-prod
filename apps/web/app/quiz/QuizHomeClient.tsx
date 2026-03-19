@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
@@ -11,6 +11,7 @@ type Show = {
   status: "LOBBY" | "ACTIVE" | "FINISHED";
   host_token: string;
   created_at: string;
+  video_path: string | null;
   contestants: { name: string; side: string; score: number }[];
   _count: { questions: number };
 };
@@ -20,6 +21,9 @@ export default function QuizHomeClient() {
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [bulkStatus, setBulkStatus] = useState<"idle" | "running" | "done">("idle");
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
+  const bulkPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -44,17 +48,59 @@ export default function QuizHomeClient() {
     setCreating(false);
   }
 
+  async function handleRecordAll() {
+    const RECORDER = "http://localhost:4545";
+    try {
+      const res = await fetch(`${RECORDER}/record-all`);
+      const data = await res.json();
+      if (!res.ok) { alert(data.error ?? "Recorder error"); return; }
+      if (data.queued === 0) { alert("All shows are already recorded!"); return; }
+      setBulkStatus("running");
+      setBulkProgress({ done: 0, total: data.queued });
+      bulkPollRef.current = setInterval(async () => {
+        try {
+          const s = await fetch(`${RECORDER}/status/all`).then((r) => r.json());
+          if (s.done !== undefined) setBulkProgress({ done: s.done + s.failed, total: s.total });
+          if (s.current === null && s.queue?.length === 0) {
+            clearInterval(bulkPollRef.current!);
+            setBulkStatus("done");
+            await fetchShows();
+            alert(`✅ Bulk recording complete — ${s.done} saved, ${s.failed} failed`);
+          }
+        } catch { /* recorder may be busy */ }
+      }, 2000);
+    } catch {
+      alert("❌ Could not reach recorder.\nRun:  node scripts/record-server.mjs");
+    }
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white">
       <div className="max-w-3xl mx-auto p-6">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-9 h-9 rounded-xl bg-[#6c47ff] flex items-center justify-center">
-            <span className="text-white font-black text-sm">OS</span>
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#6c47ff] flex items-center justify-center">
+              <span className="text-white font-black text-sm">OS</span>
+            </div>
+            <div>
+              <h1 className="text-2xl font-black">Quiz Shows</h1>
+              <p className="text-zinc-500 text-sm">OpenSchools Live Quiz</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-2xl font-black">Quiz Shows</h1>
-            <p className="text-zinc-500 text-sm">OpenSchools Live Quiz</p>
-          </div>
+          <button
+            onClick={handleRecordAll}
+            disabled={bulkStatus === "running"}
+            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 ${
+              bulkStatus === "running" ? "bg-red-900 text-red-300 animate-pulse" :
+              bulkStatus === "done"    ? "bg-green-900 text-green-300" :
+              "bg-rose-700 hover:bg-rose-600 text-white"
+            }`}
+          >
+            {bulkStatus === "running"
+              ? `● Recording… (${bulkProgress?.done ?? 0}/${bulkProgress?.total ?? "?"})`
+              : bulkStatus === "done" ? "✓ All Recorded"
+              : "🎬 Record All Unrecorded"}
+          </button>
         </div>
 
         {/* Create new show */}
@@ -90,13 +136,20 @@ export default function QuizHomeClient() {
                       {show._count.questions} questions · {show.contestants.length} contestants
                     </p>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                    show.status === "LOBBY" ? "bg-zinc-800 text-zinc-400" :
-                    show.status === "ACTIVE" ? "bg-green-900 text-green-400" :
-                    "bg-zinc-800 text-zinc-600"
-                  }`}>
-                    {show.status}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {show.video_path && (
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-950 text-rose-400">
+                        🎬 Recorded
+                      </span>
+                    )}
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
+                      show.status === "LOBBY" ? "bg-zinc-800 text-zinc-400" :
+                      show.status === "ACTIVE" ? "bg-green-900 text-green-400" :
+                      "bg-zinc-800 text-zinc-600"
+                    }`}>
+                      {show.status}
+                    </span>
+                  </div>
                 </div>
 
                 {show.contestants.length > 0 && (

@@ -121,6 +121,15 @@ export const quizController = {
     res.json(show);
   },
 
+  async saveVideoPath(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { video_path } = req.body as { video_path?: string };
+    if (!video_path) { res.status(400).json({ error: "video_path required" }); return; }
+    const show = await quizService.saveVideoPath(showId, video_path);
+    res.json(show);
+  },
+
   async deleteQuestion(req: Request, res: Response) {
     const questionId = Number(req.params["questionId"]);
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }

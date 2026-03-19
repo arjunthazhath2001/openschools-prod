@@ -158,6 +158,10 @@ export const quizService = {
     return prisma.quizShow.update({ where: { id: showId }, data: { status: "FINISHED" } });
   },
 
+  async saveVideoPath(showId: number, videoPath: string) {
+    return prisma.quizShow.update({ where: { id: showId }, data: { video_path: videoPath } });
+  },
+
   async createContestant(
     showId: number,
     name: string,

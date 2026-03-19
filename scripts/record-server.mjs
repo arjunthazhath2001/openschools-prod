@@ -1,10 +1,10 @@
 /**
  * record-server.mjs  —  Local recording companion server
  *
- * Run once on your laptop before hitting "Record Reel" in the host panel:
+ * Run once on your laptop before hitting "Record Reel" or "Record All":
  *   node scripts/record-server.mjs
  *
- * Keep this terminal open while you record. Videos save to ~/Desktop/quiz-reels/
+ * Keep this terminal open while you record. Videos save wherever OBS is configured.
  */
 
 import http from "http";
@@ -14,12 +14,64 @@ import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 4545;
+const API_URL = process.env.API_URL ?? "https://api.openschools.space";
 
 // showId → { status: 'recording' | 'done' | 'error', file?: string }
 const recordings = new Map();
 
-const server = http.createServer((req, res) => {
-  // Allow calls from openschools.space (Chrome already trusts localhost from HTTPS)
+// Bulk recording state
+let bulkState = null; // null | { total, done, failed, queue, current }
+
+async function recordShow(showId) {
+  return new Promise((resolve) => {
+    recordings.set(String(showId), { status: "recording", file: null });
+
+    const script = path.join(__dirname, "record-quiz.mjs");
+    let output = "";
+    const proc = spawn("node", [script, String(showId)], { stdio: ["ignore", "pipe", "pipe"] });
+    proc.stdout.on("data", (d) => { output += d; process.stdout.write(d); });
+    proc.stderr.on("data", (d) => { output += d; process.stderr.write(d); });
+    proc.on("close", async (code) => {
+      const match = output.match(/SAVED_TO:(.+)/);
+      const filePath = match ? match[1].trim() : null;
+      const status = code === 0 ? "done" : "error";
+      recordings.set(String(showId), { status, file: filePath });
+
+      // Save video_path to DB if recording succeeded
+      if (status === "done" && filePath) {
+        try {
+          await fetch(`${API_URL}/quiz/shows/${showId}/video-path`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ video_path: filePath }),
+          });
+          console.log(`[record-server] ✅ Saved video_path for show ${showId}`);
+        } catch (e) {
+          console.error(`[record-server] ⚠️  Could not save video_path: ${e.message}`);
+        }
+      }
+
+      resolve({ status, file: filePath });
+    });
+  });
+}
+
+async function runBulkQueue() {
+  while (bulkState && bulkState.queue.length > 0) {
+    const showId = bulkState.queue.shift();
+    bulkState.current = showId;
+    console.log(`\n[record-server] 🎬 Bulk: show ${showId} (${bulkState.done + bulkState.failed + 1}/${bulkState.total})`);
+    const result = await recordShow(showId);
+    if (result.status === "done") bulkState.done++;
+    else bulkState.failed++;
+  }
+  if (bulkState) {
+    bulkState.current = null;
+    console.log(`\n[record-server] ✅ Bulk done — ${bulkState.done} succeeded, ${bulkState.failed} failed`);
+  }
+}
+
+const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Content-Type", "application/json");
@@ -27,44 +79,62 @@ const server = http.createServer((req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(200); res.end(); return; }
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
-  const parts = url.pathname.split("/").filter(Boolean); // ['record','1'] or ['status','1']
+  const parts = url.pathname.split("/").filter(Boolean);
 
-  // GET /record/<showId>  — start recording
+  // GET /record/<showId>  — record a single show
   if (parts[0] === "record" && parts[1]) {
     const showId = parts[1];
-
     if (recordings.get(showId)?.status === "recording") {
       res.writeHead(409);
       res.end(JSON.stringify({ error: "Already recording this show" }));
       return;
     }
-
     recordings.set(showId, { status: "recording", file: null });
     res.writeHead(200);
     res.end(JSON.stringify({ ok: true, status: "recording" }));
-
-    // Launch record-quiz.mjs in the background
-    const script = path.join(__dirname, "record-quiz.mjs");
-    let output = "";
-    const proc = spawn("node", [script, showId], { stdio: ["ignore", "pipe", "pipe"] });
-    proc.stdout.on("data", (d) => { output += d; process.stdout.write(d); });
-    proc.stderr.on("data", (d) => { output += d; process.stderr.write(d); });
-    proc.on("close", (code) => {
-      // record-quiz.mjs prints "SAVED_TO:<path>" on success
-      const match = output.match(/SAVED_TO:(.+)/);
-      recordings.set(showId, {
-        status: code === 0 ? "done" : "error",
-        file: match ? match[1].trim() : null,
-      });
-    });
+    recordShow(showId);
     return;
   }
 
-  // GET /status/<showId>  — poll recording status
-  if (parts[0] === "status" && parts[1]) {
-    const showId = parts[1];
+  // GET /record-all  — record all unrecorded shows sequentially
+  if (parts[0] === "record-all") {
+    if (bulkState && bulkState.current !== null) {
+      res.writeHead(409);
+      res.end(JSON.stringify({ error: "Bulk recording already in progress", state: bulkState }));
+      return;
+    }
+    try {
+      const shows = await fetch(`${API_URL}/quiz/shows`).then((r) => r.json());
+      const unrecorded = shows.filter((s) =>
+        !s.video_path && recordings.get(String(s.id))?.status !== "recording"
+      );
+      if (unrecorded.length === 0) {
+        res.writeHead(200);
+        res.end(JSON.stringify({ ok: true, queued: 0, message: "All shows already recorded" }));
+        return;
+      }
+      bulkState = { total: unrecorded.length, done: 0, failed: 0, queue: unrecorded.map((s) => s.id), current: null };
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true, queued: unrecorded.length, showIds: unrecorded.map((s) => s.id) }));
+      runBulkQueue();
+    } catch (e) {
+      res.writeHead(500);
+      res.end(JSON.stringify({ error: `Could not fetch shows: ${e.message}` }));
+    }
+    return;
+  }
+
+  // GET /status/all  — bulk progress
+  if (parts[0] === "status" && parts[1] === "all") {
     res.writeHead(200);
-    res.end(JSON.stringify(recordings.get(showId) ?? { status: "idle" }));
+    res.end(JSON.stringify(bulkState ?? { status: "idle" }));
+    return;
+  }
+
+  // GET /status/<showId>  — single show status
+  if (parts[0] === "status" && parts[1]) {
+    res.writeHead(200);
+    res.end(JSON.stringify(recordings.get(parts[1]) ?? { status: "idle" }));
     return;
   }
 
@@ -74,5 +144,9 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`\n🎬  Quiz Recorder — http://localhost:${PORT}`);
+  console.log(`    /record/<showId>   — record a single show`);
+  console.log(`    /record-all        — record all unrecorded shows`);
+  console.log(`    /status/<showId>   — single show status`);
+  console.log(`    /status/all        — bulk recording progress`);
   console.log(`    Keep this window open while recording.\n`);
 });
