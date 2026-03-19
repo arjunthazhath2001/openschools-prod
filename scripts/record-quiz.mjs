@@ -36,6 +36,13 @@ async function stopOBSAndReset() {
   if (!obsGlobal) return;
   try {
     await obsGlobal.call("StopRecord").catch(() => {});
+    // Restore any muted inputs
+    const { inputs } = await obsGlobal.call("GetInputList").catch(() => ({ inputs: [] }));
+    for (const inp of inputs) {
+      if (/mic|aux|desktop|wasapi|dshow|input|capture/i.test(inp.inputKind ?? "") && inp.inputName !== SOURCE_NAME) {
+        await obsGlobal.call("SetInputMute", { inputName: inp.inputName, inputMuted: false }).catch(() => {});
+      }
+    }
     await obsGlobal.call("SetInputSettings", {
       inputName: SOURCE_NAME,
       inputSettings: { url: "https://openschools.space" },
@@ -99,7 +106,19 @@ async function main() {
   });
   console.log("📐  Transform set: 480×920 → 1080×1920");
 
-  // 4. Give the browser source time to load before recording starts
+  // 4. Mute all inputs except the Browser Source audio so mic/desktop
+  //    audio never bleeds into the recording
+  const { inputs } = await obs.call("GetInputList").catch(() => ({ inputs: [] }));
+  const audioInputsToMute = inputs.filter((inp) =>
+    /mic|aux|desktop|wasapi|dshow|input|capture/i.test(inp.inputKind ?? "") &&
+    inp.inputName !== SOURCE_NAME
+  );
+  for (const inp of audioInputsToMute) {
+    await obs.call("SetInputMute", { inputName: inp.inputName, inputMuted: true }).catch(() => {});
+    console.log(`🔇  Muted: ${inp.inputName}`);
+  }
+
+  // Give the browser source time to load before recording starts
   await new Promise((r) => setTimeout(r, 2000));
 
   // 5. Start OBS recording
@@ -136,7 +155,12 @@ async function main() {
   // 7. Stop OBS recording — returns the saved file path
   const { outputPath } = await obs.call("StopRecord");
 
-  // 8. Reset Browser Source to neutral URL so OBS doesn't auto-play
+  // 8. Restore muted inputs
+  for (const inp of audioInputsToMute) {
+    await obs.call("SetInputMute", { inputName: inp.inputName, inputMuted: false }).catch(() => {});
+  }
+
+  // 9. Reset Browser Source to neutral URL so OBS doesn't auto-play
   //    the quiz the next time it opens
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
