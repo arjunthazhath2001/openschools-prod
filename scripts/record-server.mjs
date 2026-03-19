@@ -10,6 +10,7 @@
 import http from "http";
 import { spawn } from "child_process";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -37,15 +38,33 @@ async function recordShow(showId) {
       const status = code === 0 ? "done" : "error";
       recordings.set(String(showId), { status, file: filePath });
 
-      // Save video_path to DB if recording succeeded
+      // Rename to reel-N.mp4 and save video_path to DB if recording succeeded
       if (status === "done" && filePath) {
+        let savedPath = filePath;
+        try {
+          const dir = path.dirname(filePath);
+          const ext = path.extname(filePath);
+          // Find highest existing reel-N number in the same directory
+          const existing = fs.readdirSync(dir)
+            .map((f) => f.match(/^reel-(\d+)\.(mp4|mkv|mov)$/i))
+            .filter(Boolean)
+            .map((m) => parseInt(m[1], 10));
+          const nextN = existing.length > 0 ? Math.max(...existing) + 1 : 1;
+          const reelName = `reel-${nextN}${ext}`;
+          const reelPath = path.join(dir, reelName);
+          fs.renameSync(filePath, reelPath);
+          savedPath = reelPath;
+          console.log(`[record-server] 🎬 Renamed → ${reelName}`);
+        } catch (e) {
+          console.error(`[record-server] ⚠️  Could not rename file: ${e.message}`);
+        }
         try {
           await fetch(`${API_URL}/quiz/shows/${showId}/video-path`, {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ video_path: filePath }),
+            body: JSON.stringify({ video_path: savedPath }),
           });
-          console.log(`[record-server] ✅ Saved video_path for show ${showId}`);
+          console.log(`[record-server] ✅ Saved video_path for show ${showId}: ${savedPath}`);
         } catch (e) {
           console.error(`[record-server] ⚠️  Could not save video_path: ${e.message}`);
         }
