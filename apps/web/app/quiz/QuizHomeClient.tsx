@@ -13,6 +13,7 @@ type Show = {
   created_at: string;
   video_path: string | null;
   niche: string | null;
+  month_group: number;
   audio_ready: boolean;
   _count: { questions: number };
 };
@@ -121,48 +122,65 @@ export default function QuizHomeClient() {
           </button>
         </form>
 
-        {/* Shows list */}
+        {/* Shows list grouped by month */}
         {loading ? (
           <p className="text-zinc-500 text-sm">Loading…</p>
         ) : shows.length === 0 ? (
           <p className="text-zinc-600 text-sm">No shows yet. Create one above.</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {shows.map((show) => (
-              <div key={show.id} className="rounded-2xl bg-zinc-900 p-5">
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <h2 className="font-black text-lg">{show.title}</h2>
-                    <p className="text-zinc-500 text-xs mt-0.5">
-                      {show._count.questions} questions{show.niche ? ` · ${show.niche}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {show.audio_ready && (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400">
-                        🎙 Audio Ready
-                      </span>
-                    )}
-                    {show.video_path && (
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-950 text-rose-400">
-                        🎬 Recorded
-                      </span>
-                    )}
-                  </div>
+        ) : (() => {
+          const byMonth: Record<number, Show[]> = {};
+          for (const s of shows) {
+            (byMonth[s.month_group] ??= []).push(s);
+          }
+          return Object.entries(byMonth)
+            .sort((a, b) => Number(a[0]) - Number(b[0]))
+            .map(([month, monthShows]) => (
+              <div key={month} className="mb-10">
+                <div className="flex items-center gap-3 mb-4">
+                  <h2 className="text-lg font-black text-white">Month {month}</h2>
+                  <span className="text-xs text-zinc-500">{monthShows.length} shows</span>
+                  <div className="flex-1 h-px bg-zinc-800" />
+                  {monthShows.filter(s => s.audio_ready).length === monthShows.length && (
+                    <span className="text-xs text-emerald-400 font-bold">All Audio Ready ✓</span>
+                  )}
                 </div>
-
-                <div className="flex gap-2">
-                  <Link
-                    href={`/quiz/${show.id}/host?token=${show.host_token}`}
-                    className="px-4 py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors"
-                  >
-                    Host Panel
-                  </Link>
+                <div className="flex flex-col gap-4">
+                  {monthShows.map((show) => (
+                    <div key={show.id} className="rounded-2xl bg-zinc-900 p-5">
+                      <div className="flex items-start justify-between mb-4">
+                        <div>
+                          <h2 className="font-black text-lg">{show.title}</h2>
+                          <p className="text-zinc-500 text-xs mt-0.5">
+                            {show._count.questions} questions{show.niche ? ` · ${show.niche}` : ""}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {show.audio_ready && (
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400">
+                              🎙 Audio Ready
+                            </span>
+                          )}
+                          {show.video_path && (
+                            <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-950 text-rose-400">
+                              🎬 Recorded
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Link
+                          href={`/quiz/${show.id}/host?token=${show.host_token}`}
+                          className="px-4 py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors"
+                        >
+                          Host Panel
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
-          </div>
-        )}
+            ));
+        })()}
       </div>
     </div>
   );

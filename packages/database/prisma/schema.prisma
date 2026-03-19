@@ -1118,6 +1118,7 @@ model QuizShow {
   hook           String?
   hook_audio_url String?        @db.Text
   niche          String?
+  month_group    Int            @default(1)
   is_image_based Boolean        @default(false)
   video_path     String?        @db.Text
 
