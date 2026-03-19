@@ -178,7 +178,7 @@ export default function AutoplayPage() {
       // Hold on the reveal screen so viewers can read the answer
       const isLast = i === showData.questions.length - 1;
       if (!isLast) {
-        await sleep(2500);
+        await sleep(1000);
       }
 
       // On the last question: signal done WHILE still showing the reveal UI
