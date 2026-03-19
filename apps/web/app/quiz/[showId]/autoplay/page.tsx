@@ -49,11 +49,12 @@ export default function AutoplayPage() {
   const { showId } = useParams<{ showId: string }>();
   const searchParams = useSearchParams();
   const autostart = searchParams.get("autostart") === "1";
+  const record    = searchParams.get("record") === "1";
 
   const [show, setShow] = useState<ShowData | null>(null);
   const [phase, setPhase] = useState<Phase>("question");
   const [qIndex, setQIndex] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(5);
+  const [timeLeft, setTimeLeft] = useState(3);
   const [timerStarted, setTimerStarted] = useState(false);
   const [correctGlow, setCorrectGlow] = useState(false);
   const [screenGreen, setScreenGreen] = useState(false);
@@ -120,7 +121,7 @@ export default function AutoplayPage() {
       setTimerStarted(false);
       setCorrectGlow(false);
       setScreenGreen(false);
-      setTimeLeft(5);
+      setTimeLeft(3);
       setPhase("question");
 
       // Read question first — options already visible on screen
@@ -130,8 +131,9 @@ export default function AutoplayPage() {
       // Question read — start timer immediately (circle drains via CSS animation)
       setTimerStarted(true);
       const sfx = new Audio("/5-sec-timer.mp3"); sfx.volume = 0.5; sfx.play().catch(() => {});
+      setTimeout(() => { try { sfx.pause(); sfx.currentTime = 0; } catch {} }, 3000);
 
-      for (let t = 4; t >= 0; t--) {
+      for (let t = 2; t >= 0; t--) {
         await sleep(1000);
         if (cancelledRef.current) return;
         setTimeLeft(t);
@@ -157,7 +159,7 @@ export default function AutoplayPage() {
 
   const radius = 36;
   const circ = 2 * Math.PI * radius; // 226.19
-  const timerColor = timeLeft > 3 ? "#22c55e" : timeLeft > 1 ? "#f59e0b" : "#ef4444";
+  const timerColor = timeLeft === 3 ? "#22c55e" : timeLeft >= 2 ? "#f59e0b" : "#ef4444";
 
   const bg = screenGreen
     ? "linear-gradient(160deg, #021a0a 0%, #0a4a18 50%, #021a0a 100%)"
@@ -165,7 +167,7 @@ export default function AutoplayPage() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
-    <div style={{ width: 480, height: "100vh", maxHeight: 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
+    <div style={{ width: record ? "100%" : 480, height: "100vh", maxHeight: record ? "100vh" : 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
 
       {/* ── Start screen ──────────────────────────────────────────────────── */}
       {!started && (
@@ -278,7 +280,7 @@ export default function AutoplayPage() {
                   <circle cx="45" cy="45" r={radius} fill="none" stroke={timerColor} strokeWidth="5" strokeLinecap="round"
                     strokeDasharray={circ} strokeDashoffset={0}
                     style={timerStarted
-                      ? { animation: "timerDrain 5s linear forwards", transition: "stroke 0.3s ease" }
+                      ? { animation: "timerDrain 3s linear forwards", transition: "stroke 0.3s ease" }
                       : {}}
                   />
                 </svg>
@@ -291,14 +293,6 @@ export default function AutoplayPage() {
         </div>
       )}
 
-      {/* ── End screen ──────────────────────────────────────────────────────── */}
-      {started && phase === "end" && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 24 }}>
-          <span style={{ fontSize: 72 }}>🎉</span>
-          <p style={{ color: "#fff", fontSize: 36, fontWeight: 900 }}>That&apos;s a wrap!</p>
-          <p style={{ color: "rgba(255,255,255,0.4)", fontSize: 16 }}>Follow for more quizzes</p>
-        </div>
-      )}
 
       {!show && (
         <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>

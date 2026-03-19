@@ -20,7 +20,7 @@ import OBSWebSocket from "obs-websocket-js";
 import http from "http";
 
 const SHOW_ID      = process.argv[2] ?? "1";
-const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
+const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1&record=1`;
 const OBS_HOST     = "ws://127.0.0.1:4455";
 const OBS_PASSWORD = process.env.OBS_PASSWORD ?? "openschools";
 const SOURCE_NAME  = "Quiz Browser";
