@@ -77,7 +77,7 @@ export default function AutoplayPage() {
       // OBS Browser Source may set QUIZ-READY before Playwright even launches.
       // We need enough time for: Playwright detects QUIZ-READY → StartRecord →
       // OBS actually begins capturing. 2500ms gives ~1.5s of buffer after OBS starts.
-      setTimeout(() => runSequence(show), 2500);
+      setTimeout(() => runSequence(show), 4000);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, autostart]);

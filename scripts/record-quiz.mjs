@@ -198,13 +198,13 @@ async function main() {
     const title   = await page.title().catch(() => "");
     const elapsed = Math.round((Date.now() - start) / 1000);
     pollCount++;
-    if (pollCount % 15 === 0) log(`   Still waiting… ${elapsed}s elapsed, title="${title}"`);
+    if (pollCount % 60 === 0) log(`   Still waiting… ${elapsed}s elapsed, title="${title}"`);
     if (title === "QUIZ-DONE") { log(`   ✅ QUIZ-DONE detected at ${elapsed}s`); break; }
     if (Date.now() - start > MAX_WAIT_MS) {
       log(`⚠️  10 min cap reached (${elapsed}s) — stopping anyway.`);
       break;
     }
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 50));
   }
 
   await browser.close();
