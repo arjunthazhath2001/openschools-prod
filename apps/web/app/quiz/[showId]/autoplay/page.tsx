@@ -123,7 +123,7 @@ export default function AutoplayPage() {
     // Background music — low volume, loops throughout the quiz
     const bgMusic = new Audio("/game-song.mp3");
     bgMusic.loop = true;
-    bgMusic.volume = 0.02;
+    bgMusic.volume = 0.04;
     bgMusic.play().catch(() => {});
 
     if (showData.hook_audio_url || showData.hook) {
@@ -148,7 +148,7 @@ export default function AutoplayPage() {
 
       // Question read — start timer immediately (circle drains via CSS animation)
       setTimerStarted(true);
-      const sfx = new Audio("/5-sec-timer.mp3"); sfx.volume = 0.5; sfx.play().catch(() => {});
+      const sfx = new Audio("/5-sec-timer.mp3"); sfx.volume = 0.3; sfx.play().catch(() => {});
       setTimeout(() => { try { sfx.pause(); sfx.currentTime = 0; } catch {} }, 3000);
 
       for (let t = 2; t >= 0; t--) {
