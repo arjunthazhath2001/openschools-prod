@@ -1,181 +1,231 @@
 /**
- * record-quiz.mjs
- * Records a quiz reel via OBS Studio Browser Source.
- *
- * OBS handles video + audio (Browser Source captures both natively).
- * A headless Playwright browser runs the quiz in parallel to detect
- * when it ends — no mixed-content HTTP requests needed.
+ * record-quiz.mjs — Records a quiz reel via OBS Studio Browser Source.
  *
  * ── One-time OBS setup ────────────────────────────────────────────────────────
  *  1. Sources → + → Browser → name it exactly: Quiz Browser
- *     URL: https://openschools.space  (updated automatically)
+ *     URL: https://openschools.space  (script updates this automatically)
  *     Width: 480   Height: 920
  *     ✅ Control audio via OBS
  *  2. Settings → Video → Base & Output Resolution: 1080×1920
  *  3. Settings → Output → Recording → Format: MP4
  *  4. Tools → WebSocket Server Settings → Enable, password: openschools
  * ─────────────────────────────────────────────────────────────────────────────
- *
- * Usage:
- *   node scripts/record-quiz.mjs <showId>
+ * Usage:  node scripts/record-quiz.mjs <showId>
  */
 
 import { chromium } from "playwright";
 import OBSWebSocket from "obs-websocket-js";
 
-const SHOW_ID      = process.argv[2] ?? "1";
-const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
-const OBS_HOST     = "ws://127.0.0.1:4455";
-const OBS_PASSWORD = process.env.OBS_PASSWORD ?? "openschools";
-const SOURCE_NAME  = "Quiz Browser";
+const SHOW_ID       = process.argv[2] ?? "1";
+const QUIZ_URL      = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
+const NEUTRAL_URL   = "https://openschools.space";
+const OBS_HOST      = "ws://127.0.0.1:4455";
+const OBS_PASSWORD  = process.env.OBS_PASSWORD ?? "openschools";
+const SOURCE_NAME   = "Quiz Browser";
+const MAX_WAIT_MS   = 10 * 60 * 1000; // 10 min hard cap
 
-// Shared OBS instance so error handler can stop recording on crash
-let obsGlobal = null;
+const log = (msg) => console.log(`[${new Date().toISOString()}] ${msg}`);
 
-async function stopOBSAndReset() {
-  if (!obsGlobal) return;
+// ── Shared cleanup state ──────────────────────────────────────────────────────
+let obsGlobal          = null;
+let mutedInputsGlobal  = [];
+let cleanupDone        = false;
+
+async function cleanup(reason) {
+  if (cleanupDone) return;
+  cleanupDone = true;
+  log(`🛑  Cleanup triggered: ${reason}`);
+  if (!obsGlobal) { log("   (no OBS connection to clean up)"); return; }
   try {
-    await obsGlobal.call("StopRecord").catch(() => {});
-    // Restore any muted inputs
-    const { inputs } = await obsGlobal.call("GetInputList").catch(() => ({ inputs: [] }));
-    for (const inp of inputs) {
-      if (/mic|aux|desktop|wasapi|dshow|input|capture/i.test(inp.inputKind ?? "") && inp.inputName !== SOURCE_NAME) {
-        await obsGlobal.call("SetInputMute", { inputName: inp.inputName, inputMuted: false }).catch(() => {});
-      }
+    // Stop recording (ignore if already stopped)
+    await obsGlobal.call("StopRecord").catch((e) => log(`   StopRecord skipped: ${e.message}`));
+    log("   OBS recording stopped.");
+
+    // Restore muted inputs
+    for (const name of mutedInputsGlobal) {
+      await obsGlobal.call("SetInputMute", { inputName: name, inputMuted: false }).catch(() => {});
     }
+    if (mutedInputsGlobal.length) log(`   Unmuted: ${mutedInputsGlobal.join(", ")}`);
+
+    // Reset browser source to neutral so OBS doesn't auto-play quiz on next open
     await obsGlobal.call("SetInputSettings", {
       inputName: SOURCE_NAME,
-      inputSettings: { url: "https://openschools.space" },
-    }).catch(() => {});
+      inputSettings: { url: NEUTRAL_URL },
+    }).catch((e) => log(`   URL reset skipped: ${e.message}`));
+    log(`   Browser Source URL reset to ${NEUTRAL_URL}`);
+
     await obsGlobal.disconnect().catch(() => {});
-  } catch {}
+    log("   OBS disconnected.");
+  } catch (e) {
+    log(`   Cleanup error: ${e.message}`);
+  }
   obsGlobal = null;
 }
 
+// Register signal handlers so cleanup ALWAYS runs on Ctrl+C, crash, or kill
+process.on("SIGINT",  async () => { await cleanup("SIGINT");  process.exit(0); });
+process.on("SIGTERM", async () => { await cleanup("SIGTERM"); process.exit(0); });
+process.on("uncaughtException", async (e) => {
+  log(`💥  Uncaught: ${e.message}`);
+  await cleanup("uncaughtException");
+  process.exit(1);
+});
+
+// ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
+  log(`▶  Starting recording for show ${SHOW_ID}`);
+  log(`   Quiz URL : ${QUIZ_URL}`);
+  log(`   OBS host : ${OBS_HOST}`);
+
   // 1. Connect to OBS
+  log("🔌  Connecting to OBS WebSocket…");
   const obs = new OBSWebSocket();
   obsGlobal = obs;
   try {
     await obs.connect(OBS_HOST, OBS_PASSWORD);
-  } catch {
-    console.error("❌  Cannot connect to OBS.");
-    console.error("    • Make sure OBS Studio is open.");
-    console.error("    • Tools → WebSocket Server Settings → Enable");
-    console.error(`    • Password should be: ${OBS_PASSWORD}`);
+  } catch (e) {
+    log(`❌  OBS connection failed: ${e.message}`);
+    log("    • Is OBS Studio open?");
+    log("    • Tools → WebSocket Server Settings → Enable");
+    log(`    • Password must be: ${OBS_PASSWORD}`);
     process.exit(1);
   }
-  console.log("✅  Connected to OBS");
+  log("✅  Connected to OBS");
 
-  // 2. Immediately reset to neutral so any leftover quiz session stops
+  // Log current OBS version for diagnostics
+  const { obsVersion, obsWebSocketVersion } = await obs.call("GetVersion").catch(() => ({}));
+  log(`   OBS ${obsVersion}  ws-plugin ${obsWebSocketVersion}`);
+
+  // 2. Kill any leftover quiz session immediately
+  log("🔄  Resetting Browser Source to blank…");
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
     inputSettings: { url: "about:blank" },
   });
-  await new Promise((r) => setTimeout(r, 500));
+  await new Promise((r) => setTimeout(r, 600));
+  log("   Done.");
 
-  // 3. Point the Browser Source at the correct quiz URL (480×920)
+  // 3. Set the quiz URL (480×920 — OBS will scale it to 1080×1920)
+  log(`🌐  Setting Browser Source → ${QUIZ_URL}`);
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
     inputSettings: { url: QUIZ_URL, width: 480, height: 920 },
   });
-  console.log(`🌐  Browser Source → ${QUIZ_URL}`);
 
-  // 3. Scale source to fill the 1080×1920 canvas via OBS transform
+  // 4. Scale source to fill 1080×1920 canvas
+  log("📐  Applying scale transform 480×920 → 1080×1920…");
   const { currentProgramSceneName } = await obs.call("GetCurrentProgramScene");
-  const { sceneItems } = await obs.call("GetSceneItemList", {
-    sceneName: currentProgramSceneName,
-  });
+  log(`   Active scene: "${currentProgramSceneName}"`);
+  const { sceneItems } = await obs.call("GetSceneItemList", { sceneName: currentProgramSceneName });
+  log(`   Scene items: ${sceneItems.map((i) => i.sourceName).join(", ")}`);
   const item = sceneItems.find((i) => i.sourceName === SOURCE_NAME);
   if (!item) {
-    console.error(`❌  Source "${SOURCE_NAME}" not found in scene "${currentProgramSceneName}".`);
-    await obs.disconnect();
+    log(`❌  Source "${SOURCE_NAME}" not found! Available: ${sceneItems.map((i) => i.sourceName).join(", ")}`);
+    await cleanup("source not found");
     process.exit(1);
   }
   await obs.call("SetSceneItemTransform", {
     sceneName: currentProgramSceneName,
     sceneItemId: item.sceneItemId,
     sceneItemTransform: {
-      positionX: 0,
-      positionY: 0,
+      positionX: 0, positionY: 0,
       boundsType: "OBS_BOUNDS_STRETCH",
       boundsAlignment: 0,
-      boundsWidth: 1080,
-      boundsHeight: 1920,
+      boundsWidth: 1080, boundsHeight: 1920,
     },
   });
-  console.log("📐  Transform set: 480×920 → 1080×1920");
+  log("   Transform applied.");
 
-  // 4. Mute all inputs except the Browser Source audio so mic/desktop
-  //    audio never bleeds into the recording
+  // 5. Mute mic / desktop audio so room noise never enters the recording
+  log("🔇  Auditing audio inputs…");
   const { inputs } = await obs.call("GetInputList").catch(() => ({ inputs: [] }));
-  const audioInputsToMute = inputs.filter((inp) =>
-    /mic|aux|desktop|wasapi|dshow|input|capture/i.test(inp.inputKind ?? "") &&
+  log(`   All inputs: ${inputs.map((i) => `${i.inputName}(${i.inputKind})`).join(", ")}`);
+  const toMute = inputs.filter((inp) =>
+    /mic|aux|desktop|wasapi|dshow|directsound|capture/i.test(inp.inputKind ?? "") &&
     inp.inputName !== SOURCE_NAME
   );
-  for (const inp of audioInputsToMute) {
-    await obs.call("SetInputMute", { inputName: inp.inputName, inputMuted: true }).catch(() => {});
-    console.log(`🔇  Muted: ${inp.inputName}`);
+  mutedInputsGlobal = [];
+  for (const inp of toMute) {
+    const { inputMuted } = await obs.call("GetInputMute", { inputName: inp.inputName }).catch(() => ({ inputMuted: false }));
+    if (!inputMuted) {
+      await obs.call("SetInputMute", { inputName: inp.inputName, inputMuted: true }).catch(() => {});
+      mutedInputsGlobal.push(inp.inputName);
+      log(`   🔇 Muted "${inp.inputName}" (${inp.inputKind})`);
+    } else {
+      log(`   ✓ Already muted: "${inp.inputName}"`);
+    }
   }
+  if (toMute.length === 0) log("   No inputs to mute.");
 
-  // Give the browser source time to load before recording starts
-  await new Promise((r) => setTimeout(r, 2000));
+  // 6. Wait for browser source to load, then start recording
+  log("⏳  Waiting 3s for browser source to load…");
+  await new Promise((r) => setTimeout(r, 3000));
 
-  // 5. Start OBS recording
+  log("🎬  Starting OBS recording…");
   await obs.call("StartRecord");
-  console.log("🎬  OBS recording started\n");
+  log("✅  OBS recording started");
 
-  // 6. Open quiz in headless Playwright — just for end detection.
-  //    Polls every 2s for document.title === "QUIZ-DONE" (set by the page
-  //    when phase === "end"). Hard cap of 10 minutes as safety fallback.
-  console.log("⏳  Quiz running…\n");
+  // 7. Open quiz in headless Playwright to detect when it ends.
+  //    The quiz page sets document.title = "QUIZ-DONE" when phase === "end".
+  //    OBS Browser Source (HTTPS) can't fetch localhost (mixed content), so
+  //    we use a separate headless browser as the watcher instead.
+  log(`🤖  Launching headless Playwright browser…`);
   const browser = await chromium.launch({ headless: true });
-  const context = await browser.newContext();
-  const page    = await context.newPage();
-  await page.goto(QUIZ_URL);
+  const page    = await (await browser.newContext()).newPage();
 
-  const MAX_WAIT = 10 * 60 * 1000; // 10 minutes
-  const start = Date.now();
+  page.on("console", (msg) => log(`   [browser] ${msg.type()}: ${msg.text()}`));
+  page.on("pageerror", (err) => log(`   [browser] PAGE ERROR: ${err.message}`));
+
+  log(`   Navigating to ${QUIZ_URL}`);
+  await page.goto(QUIZ_URL, { waitUntil: "domcontentloaded" });
+  log("   Page loaded. Polling for QUIZ-DONE title…");
+
+  let pollCount = 0;
+  const start   = Date.now();
   while (true) {
-    const title = await page.title().catch(() => "");
-    if (title === "QUIZ-DONE") break;
-    if (Date.now() - start > MAX_WAIT) {
-      console.log("⚠️  Max wait reached — stopping anyway.");
+    const title   = await page.title().catch(() => "");
+    const elapsed = Math.round((Date.now() - start) / 1000);
+    pollCount++;
+    if (pollCount % 15 === 0) log(`   Still waiting… ${elapsed}s elapsed, title="${title}"`);
+    if (title === "QUIZ-DONE") { log(`   ✅ QUIZ-DONE detected at ${elapsed}s`); break; }
+    if (Date.now() - start > MAX_WAIT_MS) {
+      log(`⚠️  10 min cap reached (${elapsed}s) — stopping anyway.`);
       break;
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
-  console.log("✋  End detected — stopping OBS…");
 
   await browser.close();
+  log("   Playwright browser closed.");
 
-  // Brief pause so the last frame isn't cut off
+  // 8. Brief pause then stop OBS
   await new Promise((r) => setTimeout(r, 1000));
-
-  // 7. Stop OBS recording — returns the saved file path
+  log("⏹  Stopping OBS recording…");
   const { outputPath } = await obs.call("StopRecord");
+  log(`✅  OBS recording stopped. File: ${outputPath}`);
 
-  // 8. Restore muted inputs
-  for (const inp of audioInputsToMute) {
-    await obs.call("SetInputMute", { inputName: inp.inputName, inputMuted: false }).catch(() => {});
+  // 9. Restore muted inputs + reset browser source URL
+  for (const name of mutedInputsGlobal) {
+    await obs.call("SetInputMute", { inputName: name, inputMuted: false }).catch(() => {});
+    log(`   🔊 Unmuted "${name}"`);
   }
-
-  // 9. Reset Browser Source to neutral URL so OBS doesn't auto-play
-  //    the quiz the next time it opens
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
-    inputSettings: { url: "https://openschools.space" },
+    inputSettings: { url: NEUTRAL_URL },
   });
+  log(`   Browser Source URL reset to ${NEUTRAL_URL}`);
 
   await obs.disconnect();
+  obsGlobal = null;
+  cleanupDone = true;
 
   console.log(`\n🎬  Saved: ${outputPath}`);
   console.log(`SAVED_TO:${outputPath}\n`);
 }
 
 main().catch(async (err) => {
-  console.error("\n❌ ", err.message);
-  console.log("🛑  Stopping OBS due to error…");
-  await stopOBSAndReset();
+  log(`❌  Fatal error: ${err.message}`);
+  log(err.stack ?? "");
+  await cleanup("fatal error");
   process.exit(1);
 });
