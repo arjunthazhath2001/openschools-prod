@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
 import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
+import type { ProsodyOptions } from "msedge-tts";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
@@ -20,8 +21,7 @@ async function generateAndSaveAudio(text: string): Promise<string> {
   const tts = new MsEdgeTTS();
   await tts.setMetadata(EDGE_TTS_VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
 
-  // Wrap in SSML prosody so we can control rate
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><voice name="${EDGE_TTS_VOICE}"><prosody rate="${EDGE_TTS_RATE}">${text}</prosody></voice></speak>`;
+  const prosody: ProsodyOptions = { rate: EDGE_TTS_RATE };
 
   const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
   const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
@@ -29,7 +29,7 @@ async function generateAndSaveAudio(text: string): Promise<string> {
   const filePath = path.join(audioDir, filename);
 
   await new Promise<void>((resolve, reject) => {
-    const { audioStream } = tts.toStream(ssml);
+    const { audioStream } = tts.toStream(text, prosody);
     const chunks: Buffer[] = [];
     audioStream.on("data", (chunk: Buffer) => chunks.push(chunk));
     audioStream.on("end", async () => {
