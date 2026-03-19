@@ -175,9 +175,15 @@ export default function AutoplayPage() {
       await sleep(300);
       setScreenGreen(false);
 
+      // Hold on the reveal screen so viewers can read the answer
+      const isLast = i === showData.questions.length - 1;
+      if (!isLast) {
+        await sleep(2500);
+      }
+
       // On the last question: signal done WHILE still showing the reveal UI
       // so the recording stops on the correct-answer frame, not a blank screen
-      if (i === showData.questions.length - 1) {
+      if (isLast) {
         document.title = "QUIZ-DONE";
         bgMusic.pause();
         bgMusic.currentTime = 0;
