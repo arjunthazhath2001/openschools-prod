@@ -13,6 +13,7 @@ type Show = {
   created_at: string;
   video_path: string | null;
   niche: string | null;
+  audio_ready: boolean;
   _count: { questions: number };
 };
 
@@ -137,18 +138,16 @@ export default function QuizHomeClient() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
+                    {show.audio_ready && (
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-950 text-emerald-400">
+                        🎙 Audio Ready
+                      </span>
+                    )}
                     {show.video_path && (
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-rose-950 text-rose-400">
                         🎬 Recorded
                       </span>
                     )}
-                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                      show.status === "LOBBY" ? "bg-zinc-800 text-zinc-400" :
-                      show.status === "ACTIVE" ? "bg-green-900 text-green-400" :
-                      "bg-zinc-800 text-zinc-600"
-                    }`}>
-                      {show.status}
-                    </span>
                   </div>
                 </div>
 

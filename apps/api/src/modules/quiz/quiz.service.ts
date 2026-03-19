@@ -137,13 +137,21 @@ export const quizService = {
   },
 
   async listShows() {
-    return prisma.quizShow.findMany({
-      orderBy: { created_at: "desc" },
+    const shows = await prisma.quizShow.findMany({
+      orderBy: { id: "asc" },
       include: {
         contestants: { select: { id: true, name: true, side: true, score: true } },
+        questions: { select: { audio_url: true } },
         _count: { select: { questions: true } },
       },
     });
+    return shows.map((s) => ({
+      ...s,
+      audio_ready:
+        s.questions.length > 0 &&
+        s.questions.every((q) => !!q.audio_url) &&
+        !!s.hook_audio_url,
+    }));
   },
 
   async endShow(showId: number) {
