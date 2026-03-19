@@ -244,27 +244,49 @@ export const quizService = {
 
 TASK: Generate exactly ${count} multiple-choice questions and a hook line.${topicLine}
 
-HOOK: Write one short, punchy hook that triggers ego or curiosity. Choose the BEST fit from these three styles:
+HOOK: Write ONE short punchy hook (max 12 words) that stops the scroll. Use a DIFFERENT style every time — never repeat the same pattern.
 
-STYLE 1 — "99% fail" (niche-specific challenge):
-  "99% of ${niche} fail to answer this!"
-  "Only 1% of ${niche} get this right. Can you?"
-  "This stumps most ${niche}. Can you answer it?"
+Here are 20+ styles to choose from. Pick the ONE that fits this niche best:
 
-STYLE 2 — "You vs Others" (social comparison):
-  "Most people get this wrong. Will you?"
-  "Your friends will definitely fail this"
-  "You're smarter than 90%… prove it"
-  "Average people fail this instantly"
+— CHALLENGE STYLE —
+"Only 1% of ${niche} get all 5 right"
+"Can you score 5/5 without Googling?"
+"Let's see if you're actually a true ${niche}"
+"Warning: this quiz is harder than it looks"
+"How well do you actually know this?"
 
-STYLE 3 — "Insult Hook" (ego trigger — very powerful):
-  "This is basic. Don't mess it up"
-  "If you get this wrong… that's embarrassing"
-  "You should already know this"
-  "This looks easy… but 90% fail instantly"
-  "[${niche}]… this is basic. Don't mess it up."
+— SHAME / EGO TRIGGER —
+"You've been getting this wrong your whole life"
+"Most adults fail question 3. Will you?"
+"If you get this wrong… close the app"
+"Don't embarrass yourself in front of your friends"
+"The average person gets only 2/5. Beat that"
 
-Pick whichever hook will trigger the MOST ego/curiosity for this specific niche. Mix styles across generations — don't always pick Style 1.
+— CURIOSITY / SURPRISE —
+"The answer to Q3 will blow your mind"
+"You think you know this. You don't."
+"Question 4 stumps even experts"
+"Nobody guesses the last answer correctly"
+"This fact about ${niche} will shock you"
+
+— IDENTITY / PRIDE —
+"Real ${niche} get 5/5. Are you one?"
+"Prove you're not a fake ${niche} fan"
+"True ${niche} know all of these. Do you?"
+"Your ${niche} title is on the line"
+"Time to find out what you actually know"
+
+— SOCIAL PRESSURE —
+"Tag a friend who will definitely fail this"
+"Your friends are already getting this wrong"
+"Everyone's sharing this quiz. How do you score?"
+"Share your score — if you're brave enough"
+
+STRICT RULES:
+- Never use "this is basic" or "don't mess it up" — those are banned
+- Never start with the niche name directly — make it feel fresh
+- Be creative. The 20 examples above are starting points, not templates to copy
+- Pick whichever hook feels most authentic and scroll-stopping for "${niche}"
 
 QUESTION RULES (strictly follow these):
 - FACTS ONLY: Every question must be based on a real, verifiable, widely-accepted fact. The answer must be something anyone can look up and confirm — a specific number, name, place, or event. No subjective questions. No "research suggests" vagueness.
