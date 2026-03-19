@@ -142,9 +142,9 @@ export default function AutoplayPage() {
       setCorrectGlow(true);
       setPhase("reveal");
       playChime();
-      await sleep(400);
+      await sleep(300);
       setScreenGreen(true);
-      await sleep(600);
+      await sleep(300);
       setScreenGreen(false);
     }
 
@@ -166,6 +166,13 @@ export default function AutoplayPage() {
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
     <div style={{ width: 480, height: "100vh", maxHeight: 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
+
+      {/* ── Loading indicator (autostart only, while data fetches) ──────────── */}
+      {autostart && !started && !show && (
+        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img src={LOGO} alt="" style={{ width: 64, height: 64, objectFit: "contain", opacity: 0.5 }} />
+        </div>
+      )}
 
       {/* ── Start screen — hidden in autostart/record mode ────────────────── */}
       {!started && !autostart && (
