@@ -25,6 +25,7 @@
     "express": "^5.2.1",
     "express-rate-limit": "^8.2.1",
     "ioredis": "^5.10.0",
+    "kokoro-js": "^1.2.1",
     "marked": "^17.0.3",
     "multer": "^2.0.2",
     "puppeteer": "^24.0.0",

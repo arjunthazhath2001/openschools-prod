@@ -4,38 +4,36 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { KokoroTTS } from "kokoro-js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-async function generateAndSaveAudio(text: string): Promise<string> {
-  console.log(`[audio] generating for: "${text.slice(0, 60)}..."`);
-  const apiKey = process.env.ELEVENLABS_API_KEY;
-  const VOICE_ID = process.env.ELEVENLABS_VOICE_ID || "6F5Zhi321D3Oq7v1oNT4";
-  console.log(`[audio] key present: ${!!apiKey}, voiceId: ${VOICE_ID}`);
-
-  const elevenlabs = new ElevenLabsClient({ apiKey: apiKey! });
-  const stream = await elevenlabs.textToSpeech.convert(VOICE_ID, {
-    text,
-    modelId: "eleven_multilingual_v2",
-    outputFormat: "mp3_44100_128",
-  } as any);
-  console.log(`[audio] stream received, type: ${stream?.constructor?.name}`);
-
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream as AsyncIterable<Buffer>) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+// Kokoro TTS — MIT-licensed, runs entirely on the VPS, no API key, no credits.
+// Voice is 100% consistent across every episode (same model weights = same voice).
+// Model (~85 MB) is downloaded once on first call and cached in memory.
+const KOKORO_VOICE = (process.env.KOKORO_VOICE ?? "af_heart") as any; // af_heart = warm American female
+let _tts: KokoroTTS | null = null;
+async function getTTS(): Promise<KokoroTTS> {
+  if (!_tts) {
+    if (process.env.NODE_ENV === "development") console.log("[audio] loading Kokoro model…");
+    _tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-ONNX", { dtype: "q8" } as any);
+    if (process.env.NODE_ENV === "development") console.log("[audio] Kokoro model ready");
   }
-  const buffer = Buffer.concat(chunks);
-  console.log(`[audio] buffer size: ${buffer.length} bytes`);
+  return _tts;
+}
 
-  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
+async function generateAndSaveAudio(text: string): Promise<string> {
+  if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
+  const tts = await getTTS();
+  const audio = await tts.generate(text, { voice: KOKORO_VOICE });
+
+  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.wav`;
   const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
   await fs.mkdir(audioDir, { recursive: true });
-  await fs.writeFile(path.join(audioDir, filename), buffer);
-  console.log(`[audio] saved: ${audioDir}/${filename}`);
+  const filePath = path.join(audioDir, filename);
+  await (audio as any).save(filePath);
 
-  const baseUrl = process.env.API_BASE_URL || "http://localhost:5000";
+  const baseUrl = process.env.API_BASE_URL ?? "http://localhost:5000";
   return `${baseUrl}/audio/quiz/${filename}`;
 }
 
