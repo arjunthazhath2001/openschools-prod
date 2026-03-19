@@ -116,6 +116,9 @@ export default function HostPanel() {
   const [hookEdit, setHookEdit] = useState(false);
   const [hookDraft, setHookDraft] = useState("");
   const [savingHook, setSavingHook] = useState(false);
+  const [titleEdit, setTitleEdit] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
 
   // Generate form state
   const [genCount, setGenCount] = useState(5);
@@ -224,6 +227,19 @@ export default function HostPanel() {
     }
   }
 
+  async function handleSaveTitle() {
+    if (!titleDraft.trim()) return;
+    setSavingTitle(true);
+    await fetch(`${API}/quiz/shows/${showId}/title`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: titleDraft.trim() }),
+    });
+    await fetchShow();
+    setTitleEdit(false);
+    setSavingTitle(false);
+  }
+
   async function handleSaveHook() {
     if (!hookDraft.trim()) return;
     setSavingHook(true);
@@ -261,7 +277,31 @@ export default function HostPanel() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <p className="text-zinc-500 text-xs uppercase tracking-widest mb-1">Host Panel</p>
-            <h1 className="text-2xl font-black">{show.title}</h1>
+            {titleEdit ? (
+              <div className="flex items-center gap-2">
+                <input
+                  className="bg-zinc-800 rounded-lg px-3 py-1.5 text-lg font-black border border-zinc-600 focus:outline-none focus:border-indigo-500"
+                  value={titleDraft}
+                  onChange={(e) => setTitleDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSaveTitle(); if (e.key === "Escape") setTitleEdit(false); }}
+                  autoFocus
+                />
+                <button onClick={handleSaveTitle} disabled={savingTitle} className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-xs font-bold disabled:opacity-50">
+                  {savingTitle ? "…" : "Save"}
+                </button>
+                <button onClick={() => setTitleEdit(false)} className="px-3 py-1.5 rounded-lg bg-zinc-700 text-xs">Cancel</button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 group">
+                <h1 className="text-2xl font-black">{show.title}</h1>
+                <button
+                  onClick={() => { setTitleDraft(show.title); setTitleEdit(true); }}
+                  className="text-zinc-600 hover:text-zinc-300 text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  ✎
+                </button>
+              </div>
+            )}
           </div>
           <div className="flex items-center gap-3">
             <a

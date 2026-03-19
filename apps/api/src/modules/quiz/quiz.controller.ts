@@ -142,6 +142,15 @@ export const quizController = {
     else res.status(204).end();
   },
 
+  async updateTitle(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { title } = req.body as { title?: string };
+    if (!title?.trim()) { res.status(400).json({ error: "title required" }); return; }
+    const show = await quizService.updateTitle(showId, title.trim());
+    res.json(show);
+  },
+
   async updateHook(req: Request, res: Response) {
     const showId = Number(req.params["showId"]);
     if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
