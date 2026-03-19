@@ -11,7 +11,7 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 // Kokoro TTS — MIT-licensed, runs entirely on the VPS, no API key, no credits.
 // Voice is 100% consistent across every episode (same model weights = same voice).
 // Model (~85 MB) is downloaded once on first call and cached in memory.
-const KOKORO_VOICE = (process.env.KOKORO_VOICE ?? "af_heart") as any; // af_heart = warm American female
+const KOKORO_VOICE = (process.env.KOKORO_VOICE ?? "am_michael") as any; // am_michael = energetic American male
 let _tts: KokoroTTS | null = null;
 async function getTTS(): Promise<KokoroTTS> {
   if (!_tts) {
