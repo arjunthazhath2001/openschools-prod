@@ -120,6 +120,12 @@ export default function AutoplayPage() {
   async function runSequence(showData: ShowData) {
     cancelledRef.current = false;
 
+    // Background music — low volume, loops throughout the quiz
+    const bgMusic = new Audio("/game-song.mp3");
+    bgMusic.loop = true;
+    bgMusic.volume = 0.15;
+    bgMusic.play().catch(() => {});
+
     if (showData.hook_audio_url || showData.hook) {
       await playAudio(showData.hook_audio_url, showData.hook ?? undefined);
       await sleep(400);
@@ -160,9 +166,11 @@ export default function AutoplayPage() {
       await sleep(300);
       setScreenGreen(false);
 
-      // On the last question: signal done WHILE still showing the reveal UI
+      // On the last question: stop music + signal done WHILE still showing the reveal UI
       // so the recording stops on the correct-answer frame, not a blank screen
       if (i === showData.questions.length - 1) {
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
         document.title = "QUIZ-DONE";
       }
     }
