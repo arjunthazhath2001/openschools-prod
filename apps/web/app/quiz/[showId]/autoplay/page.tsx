@@ -175,11 +175,9 @@ export default function AutoplayPage() {
       await sleep(300);
       setScreenGreen(false);
 
-      // Hold on the reveal screen so viewers can read the answer
+      // Hold 1s on reveal so viewers can read the answer (all questions)
       const isLast = i === showData.questions.length - 1;
-      if (!isLast) {
-        await sleep(1000);
-      }
+      await sleep(1000);
 
       // On the last question: signal done WHILE still showing the reveal UI
       // so the recording stops on the correct-answer frame, not a blank screen
@@ -205,6 +203,8 @@ export default function AutoplayPage() {
 
   const bg = screenGreen
     ? "linear-gradient(160deg, #021a0a 0%, #0a4a18 50%, #021a0a 100%)"
+    : isRevealPhase
+    ? "linear-gradient(160deg, #021a0a 0%, #063510 50%, #021a0a 100%)"
     : "linear-gradient(160deg, #030820 0%, #0a1a5c 45%, #030820 100%)";
 
   return (
