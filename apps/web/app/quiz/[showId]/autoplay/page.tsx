@@ -144,9 +144,8 @@ export default function AutoplayPage() {
       playChime();
       await sleep(400);
       setScreenGreen(true);
-      await sleep(2400);
+      await sleep(600);
       setScreenGreen(false);
-      await sleep(300);
     }
 
     if (!cancelledRef.current) setPhase("end");
