@@ -49,7 +49,6 @@ export default function AutoplayPage() {
   const { showId } = useParams<{ showId: string }>();
   const searchParams = useSearchParams();
   const autostart = searchParams.get("autostart") === "1";
-  const record    = searchParams.get("record") === "1";
 
   const [show, setShow] = useState<ShowData | null>(null);
   const [phase, setPhase] = useState<Phase>("question");
@@ -167,10 +166,10 @@ export default function AutoplayPage() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
-    <div style={{ width: record ? "100%" : 480, height: "100vh", maxHeight: record ? "100vh" : 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
+    <div style={{ width: 480, height: "100vh", maxHeight: 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
 
-      {/* ── Start screen ──────────────────────────────────────────────────── */}
-      {!started && (
+      {/* ── Start screen — hidden in autostart/record mode ────────────────── */}
+      {!started && !autostart && (
         <div
           onClick={handleStart}
           style={{ position: "absolute", inset: 0, zIndex: 20, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", cursor: "pointer", gap: 24, padding: "0 120px" }}
@@ -294,11 +293,6 @@ export default function AutoplayPage() {
       )}
 
 
-      {!show && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <p style={{ color: "rgba(255,255,255,0.3)", fontSize: 16 }}>Loading…</p>
-        </div>
-      )}
 
       <style>{`
         @keyframes optionPop {

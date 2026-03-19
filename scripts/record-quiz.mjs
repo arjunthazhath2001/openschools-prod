@@ -20,7 +20,7 @@ import OBSWebSocket from "obs-websocket-js";
 import http from "http";
 
 const SHOW_ID      = process.argv[2] ?? "1";
-const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1&record=1`;
+const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
 const OBS_HOST     = "ws://127.0.0.1:4455";
 const OBS_PASSWORD = process.env.OBS_PASSWORD ?? "openschools";
 const SOURCE_NAME  = "Quiz Browser";
@@ -58,15 +58,40 @@ async function main() {
   }
   console.log("✅  Connected to OBS");
 
-  // 2. Point the Browser Source at the correct quiz URL
+  // 2. Point the Browser Source at the correct quiz URL, at 480×920
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
-    inputSettings: { url: QUIZ_URL },
+    inputSettings: { url: QUIZ_URL, width: 480, height: 920 },
   });
   console.log(`🌐  Browser Source → ${QUIZ_URL}`);
 
-  // Give the browser source a moment to load
-  await new Promise((r) => setTimeout(r, 1500));
+  // 3. Scale the source to fill the 1080×1920 canvas via transform
+  const { currentProgramSceneName } = await obs.call("GetCurrentProgramScene");
+  const { sceneItems } = await obs.call("GetSceneItemList", {
+    sceneName: currentProgramSceneName,
+  });
+  const item = sceneItems.find((i) => i.sourceName === SOURCE_NAME);
+  if (!item) {
+    console.error(`❌  Source "${SOURCE_NAME}" not found in scene "${currentProgramSceneName}".`);
+    await obs.disconnect();
+    process.exit(1);
+  }
+  await obs.call("SetSceneItemTransform", {
+    sceneName: currentProgramSceneName,
+    sceneItemId: item.sceneItemId,
+    sceneItemTransform: {
+      positionX: 0,
+      positionY: 0,
+      boundsType: "OBS_BOUNDS_STRETCH",
+      boundsAlignment: 0,
+      boundsWidth: 1080,
+      boundsHeight: 1920,
+    },
+  });
+  console.log("📐  Transform set: 480×920 → 1080×1920");
+
+  // Give the browser source a moment to load before recording starts
+  await new Promise((r) => setTimeout(r, 2000));
 
   // 3. Start OBS recording
   await obs.call("StartRecord");
