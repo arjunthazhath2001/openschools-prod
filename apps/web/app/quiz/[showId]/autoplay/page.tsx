@@ -79,12 +79,6 @@ export default function AutoplayPage() {
 
   useEffect(() => { return () => { cancelledRef.current = true; }; }, []);
 
-  // Signal recording script when quiz ends (Playwright watches document.title)
-  useEffect(() => {
-    if (phase === "end") {
-      document.title = "QUIZ-DONE";
-    }
-  }, [phase]);
 
   function sleep(ms: number) { return new Promise<void>((r) => setTimeout(r, ms)); }
 
@@ -146,6 +140,12 @@ export default function AutoplayPage() {
       setScreenGreen(true);
       await sleep(300);
       setScreenGreen(false);
+
+      // On the last question: signal done WHILE still showing the reveal UI
+      // so the recording stops on the correct-answer frame, not a blank screen
+      if (i === showData.questions.length - 1) {
+        document.title = "QUIZ-DONE";
+      }
     }
 
     if (!cancelledRef.current) setPhase("end");
@@ -166,13 +166,6 @@ export default function AutoplayPage() {
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#000", display: "flex", alignItems: "center", justifyContent: "center" }}>
     <div style={{ width: 480, height: "100vh", maxHeight: 920, background: bg, transition: "background 0.4s ease", overflow: "hidden", display: "flex", flexDirection: "column", position: "relative", boxShadow: "0 0 80px rgba(0,0,0,0.8)" }}>
-
-      {/* ── Loading indicator (autostart only, while data fetches) ──────────── */}
-      {autostart && !started && !show && (
-        <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          <img src={LOGO} alt="" style={{ width: 64, height: 64, objectFit: "contain", opacity: 0.5 }} />
-        </div>
-      )}
 
       {/* ── Start screen — hidden in autostart/record mode ────────────────── */}
       {!started && !autostart && (
