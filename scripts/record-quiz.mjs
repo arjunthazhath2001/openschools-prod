@@ -207,7 +207,7 @@ async function main() {
       log(`⚠️  10 min cap reached (${elapsed}s) — stopping anyway.`);
       break;
     }
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 200));
   }
 
   await browser.close();
