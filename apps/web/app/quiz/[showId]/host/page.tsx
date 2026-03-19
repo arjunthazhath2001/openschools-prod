@@ -246,14 +246,6 @@ export default function HostPanel() {
             <h1 className="text-2xl font-black">{show.title}</h1>
           </div>
           <div className="flex items-center gap-3">
-            <a
-              href={`/quiz/${showId}/autoplay`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 rounded-lg bg-indigo-900 text-indigo-300 text-sm hover:bg-indigo-800 transition-colors"
-            >
-              ▶ Autoplay ↗
-            </a>
             <button
               onClick={handleRecord}
               disabled={recordStatus === "recording"}
@@ -269,21 +261,6 @@ export default function HostPanel() {
                recordStatus === "error"     ? "✗ Failed" :
                "🎬 Record Reel"}
             </button>
-            <a
-              href={`/quiz/${showId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 rounded-lg bg-zinc-800 text-zinc-300 text-sm hover:bg-zinc-700 transition-colors"
-            >
-              Stream Widget ↗
-            </a>
-            <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${
-              show.status === "LOBBY" ? "bg-zinc-800 text-zinc-400" :
-              show.status === "ACTIVE" ? "bg-green-900 text-green-400" :
-              "bg-zinc-800 text-zinc-600"
-            }`}>
-              {show.status}
-            </span>
           </div>
         </div>
 

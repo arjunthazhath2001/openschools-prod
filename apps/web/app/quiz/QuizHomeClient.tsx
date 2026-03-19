@@ -12,7 +12,7 @@ type Show = {
   host_token: string;
   created_at: string;
   video_path: string | null;
-  contestants: { name: string; side: string; score: number }[];
+  niche: string | null;
   _count: { questions: number };
 };
 
@@ -133,7 +133,7 @@ export default function QuizHomeClient() {
                   <div>
                     <h2 className="font-black text-lg">{show.title}</h2>
                     <p className="text-zinc-500 text-xs mt-0.5">
-                      {show._count.questions} questions · {show.contestants.length} contestants
+                      {show._count.questions} questions{show.niche ? ` · ${show.niche}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -152,38 +152,12 @@ export default function QuizHomeClient() {
                   </div>
                 </div>
 
-                {show.contestants.length > 0 && (
-                  <div className="flex gap-3 mb-4">
-                    {show.contestants.map((c) => (
-                      <div key={c.side} className="flex items-center gap-2 bg-zinc-800 rounded-lg px-3 py-1.5">
-                        <span className="text-zinc-500 text-xs">{c.side}</span>
-                        <span className="text-white text-sm font-semibold">{c.name}</span>
-                        <span className="text-[#6c47ff] text-sm font-black">{c.score}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
                 <div className="flex gap-2">
                   <Link
                     href={`/quiz/${show.id}/host?token=${show.host_token}`}
                     className="px-4 py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors"
                   >
                     Host Panel
-                  </Link>
-                  <Link
-                    href={`/quiz/${show.id}`}
-                    target="_blank"
-                    className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sm transition-colors"
-                  >
-                    Stream Widget ↗
-                  </Link>
-                  <Link
-                    href={`/quiz/${show.id}/contestant`}
-                    target="_blank"
-                    className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sm transition-colors"
-                  >
-                    Contestant View ↗
                   </Link>
                 </div>
               </div>
