@@ -29,9 +29,26 @@ const OBS_HOST     = "ws://127.0.0.1:4455";
 const OBS_PASSWORD = process.env.OBS_PASSWORD ?? "openschools";
 const SOURCE_NAME  = "Quiz Browser";
 
+// Shared OBS instance so error handler can stop recording on crash
+let obsGlobal = null;
+
+async function stopOBSAndReset() {
+  if (!obsGlobal) return;
+  try {
+    await obsGlobal.call("StopRecord").catch(() => {});
+    await obsGlobal.call("SetInputSettings", {
+      inputName: SOURCE_NAME,
+      inputSettings: { url: "https://openschools.space" },
+    }).catch(() => {});
+    await obsGlobal.disconnect().catch(() => {});
+  } catch {}
+  obsGlobal = null;
+}
+
 async function main() {
   // 1. Connect to OBS
   const obs = new OBSWebSocket();
+  obsGlobal = obs;
   try {
     await obs.connect(OBS_HOST, OBS_PASSWORD);
   } catch {
@@ -90,18 +107,25 @@ async function main() {
   console.log("🎬  OBS recording started\n");
 
   // 6. Open quiz in headless Playwright — just for end detection.
-  //    OBS Browser Source can't signal localhost from an HTTPS page (mixed
-  //    content), so Playwright watches document.title for "QUIZ-DONE" instead.
+  //    Polls every 2s for document.title === "QUIZ-DONE" (set by the page
+  //    when phase === "end"). Hard cap of 10 minutes as safety fallback.
   console.log("⏳  Quiz running…\n");
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext();
   const page    = await context.newPage();
   await page.goto(QUIZ_URL);
 
-  await page.waitForFunction(
-    () => document.title === "QUIZ-DONE",
-    { timeout: 300_000 }
-  );
+  const MAX_WAIT = 10 * 60 * 1000; // 10 minutes
+  const start = Date.now();
+  while (true) {
+    const title = await page.title().catch(() => "");
+    if (title === "QUIZ-DONE") break;
+    if (Date.now() - start > MAX_WAIT) {
+      console.log("⚠️  Max wait reached — stopping anyway.");
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
   console.log("✋  End detected — stopping OBS…");
 
   await browser.close();
@@ -125,7 +149,9 @@ async function main() {
   console.log(`SAVED_TO:${outputPath}\n`);
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error("\n❌ ", err.message);
+  console.log("🛑  Stopping OBS due to error…");
+  await stopOBSAndReset();
   process.exit(1);
 });
