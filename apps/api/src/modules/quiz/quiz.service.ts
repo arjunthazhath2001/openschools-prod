@@ -244,49 +244,28 @@ export const quizService = {
 
 TASK: Generate exactly ${count} multiple-choice questions and a hook line.${topicLine}
 
-HOOK: Write ONE short punchy hook (max 12 words) that stops the scroll. Use a DIFFERENT style every time — never repeat the same pattern.
+HOOK: Write ONE hook. STRICT LIMIT: 5 to 6 words MAX — count them, no exceptions. Must be extremely catchy and stop the scroll instantly.
 
-Here are 20+ styles to choose from. Pick the ONE that fits this niche best:
-
-— CHALLENGE STYLE —
-"Only 1% of ${niche} get all 5 right"
-"Can you score 5/5 without Googling?"
-"Let's see if you're actually a true ${niche}"
-"Warning: this quiz is harder than it looks"
-"How well do you actually know this?"
-
-— SHAME / EGO TRIGGER —
-"You've been getting this wrong your whole life"
-"Most adults fail question 3. Will you?"
-"If you get this wrong… close the app"
-"Don't embarrass yourself in front of your friends"
-"The average person gets only 2/5. Beat that"
-
-— CURIOSITY / SURPRISE —
-"The answer to Q3 will blow your mind"
-"You think you know this. You don't."
-"Question 4 stumps even experts"
-"Nobody guesses the last answer correctly"
-"This fact about ${niche} will shock you"
-
-— IDENTITY / PRIDE —
-"Real ${niche} get 5/5. Are you one?"
-"Prove you're not a fake ${niche} fan"
-"True ${niche} know all of these. Do you?"
-"Your ${niche} title is on the line"
-"Time to find out what you actually know"
-
-— SOCIAL PRESSURE —
-"Tag a friend who will definitely fail this"
-"Your friends are already getting this wrong"
-"Everyone's sharing this quiz. How do you score?"
-"Share your score — if you're brave enough"
+EXAMPLES of great 5-6 word hooks (these are inspiration only — do NOT copy):
+"Prove you're a real ${niche}"
+"Only experts ace this quiz"
+"Your score will surprise you"
+"Can you beat 1% today?"
+"Most ${niche} fail question 3"
+"You think you know this?"
+"This quiz will humble you"
+"Real fans get all 5"
+"Don't choke on question 4"
+"99% miss the last one"
+"Score 5/5 or stay quiet"
+"Are you actually that smart?"
+"Your friends can't beat this"
 
 STRICT RULES:
-- Never use "this is basic" or "don't mess it up" — those are banned
-- Never start with the niche name directly — make it feel fresh
-- Be creative. The 20 examples above are starting points, not templates to copy
-- Pick whichever hook feels most authentic and scroll-stopping for "${niche}"
+- 5 to 6 words ONLY — count every word before finalising
+- Never use "this is basic" or "don't mess it up" — banned
+- Vary the style every time — challenge, ego, curiosity, identity, or social pressure
+- Make it feel personal and urgent — the viewer must feel compelled to answer
 
 QUESTION RULES (strictly follow these):
 - FACTS ONLY: Every question must be based on a real, verifiable, widely-accepted fact. The answer must be something anyone can look up and confirm — a specific number, name, place, or event. No subjective questions. No "research suggests" vagueness.
