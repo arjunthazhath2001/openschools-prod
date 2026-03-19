@@ -189,7 +189,14 @@ async function main() {
 
   log("🎬  Starting OBS recording…");
   await obs.call("StartRecord");
-  log("✅  OBS recording started — first frame is the question screen");
+  log("✅  OBS recording started");
+
+  // Wait 400ms for OBS to stabilise, then tell the page to show UI + start audio
+  await new Promise((r) => setTimeout(r, 400));
+  const API_URL = process.env.API_URL ?? "https://api.openschools.space";
+  await fetch(`${API_URL}/quiz/shows/${SHOW_ID}/recording-go`, { method: "POST" })
+    .then(() => log("✅  Recording-go signal sent — quiz starting now"))
+    .catch((e) => log(`⚠️  Could not send recording-go: ${e.message}`));
   log("   Polling for QUIZ-DONE title…");
 
   let pollCount = 0;

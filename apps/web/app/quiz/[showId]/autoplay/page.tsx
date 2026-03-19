@@ -72,12 +72,19 @@ export default function AutoplayPage() {
     if (autostart && show && !startedRef.current) {
       startedRef.current = true;
       document.title = "QUIZ-READY"; // OBS script detects this and starts recording
-      // Keep UI hidden (blank dark screen) during the wait.
-      // Show UI + start audio simultaneously so OBS never records silent Q1.
-      setTimeout(() => {
-        setStarted(true);      // UI appears
-        runSequence(show);     // audio starts at the same moment
-      }, 4000);
+
+      // Poll API every 100ms until record-quiz.mjs signals OBS is recording.
+      // UI stays dark until the exact moment OBS is ready — zero black screen gap.
+      const poll = setInterval(async () => {
+        try {
+          const r = await fetch(`${API}/quiz/shows/${showId}/recording-go`);
+          if (r.ok) {
+            clearInterval(poll);
+            setStarted(true);    // UI appears
+            runSequence(show);   // audio starts — OBS is already rolling
+          }
+        } catch { /* ignore network blips */ }
+      }, 100);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, autostart]);

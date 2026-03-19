@@ -17,6 +17,8 @@ router.post("/shows/:showId/login",                                 quizControll
 // Questions
 router.post("/shows/:showId/questions/generate",             quizController.generateQuestions);
 router.post("/shows/:showId/generate-audio",                 quizController.generateAudio);
+router.post("/shows/:showId/recording-go",                   quizController.setRecordingGo);
+router.get("/shows/:showId/recording-go",                    quizController.getRecordingGo);
 router.patch("/shows/:showId/video-path",                    quizController.saveVideoPath);
 router.delete("/shows/:showId/questions/:questionId",        quizController.deleteQuestion);
 

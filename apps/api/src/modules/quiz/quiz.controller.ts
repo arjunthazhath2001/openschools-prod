@@ -3,6 +3,10 @@ import { quizService } from "./quiz.service.js";
 import { getIo } from "../../ws/socket.js";
 import { setQuestionActive } from "../../ws/quiz.ws.js";
 
+// In-memory set: showIds where OBS has started recording and the page should GO.
+// Auto-clears after 60s so stale signals never block future recordings.
+const recordingGoShows = new Set<number>();
+
 export const quizController = {
   // ── Shows ─────────────────────────────────────────────────────────────────
   async createShow(req: Request, res: Response) {
@@ -119,6 +123,23 @@ export const quizController = {
     if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
     const show = await quizService.generateAudioForShow(showId);
     res.json(show);
+  },
+
+  // Called by record-quiz.mjs after OBS starts recording — tells the page to GO
+  async setRecordingGo(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    recordingGoShows.add(showId);
+    setTimeout(() => recordingGoShows.delete(showId), 60_000); // auto-clear after 60s
+    res.json({ ok: true });
+  },
+
+  // Polled by the autoplay page — returns 200 when OBS is recording, 204 when not yet
+  async getRecordingGo(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    if (isNaN(showId)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    if (recordingGoShows.has(showId)) res.json({ ok: true });
+    else res.status(204).end();
   },
 
   async saveVideoPath(req: Request, res: Response) {
