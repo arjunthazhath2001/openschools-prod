@@ -209,7 +209,7 @@ export default function AutoplayPage() {
 
       {/* ── Question / Reveal phase ────────────────────────────────────────── */}
       {started && isQuestionPhase && currentQ && (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "48px 40px 20px" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "48px 52px 20px" }}>
 
           {/* Niche title */}
           {show?.niche && (
