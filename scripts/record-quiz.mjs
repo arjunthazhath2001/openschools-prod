@@ -157,19 +157,10 @@ async function main() {
   }
   if (toMute.length === 0) log("   No inputs to mute.");
 
-  // 6. Wait for browser source to load, then start recording
-  log("⏳  Waiting 3s for browser source to load…");
-  await new Promise((r) => setTimeout(r, 3000));
-
-  log("🎬  Starting OBS recording…");
-  await obs.call("StartRecord");
-  log("✅  OBS recording started");
-
-  // 7. Open quiz in headless Playwright to detect when it ends.
-  //    The quiz page sets document.title = "QUIZ-DONE" when phase === "end".
-  //    OBS Browser Source (HTTPS) can't fetch localhost (mixed content), so
-  //    we use a separate headless browser as the watcher instead.
-  log(`🤖  Launching headless Playwright browser…`);
+  // 6. Launch Playwright at the SAME TIME as the browser source loads.
+  //    Both browsers start the quiz in sync → they finish at the same time →
+  //    no blue-screen gap between OBS ending and Playwright detecting done.
+  log(`🤖  Launching headless Playwright browser (in parallel with source load)…`);
   const browser = await chromium.launch({ headless: true });
   const page    = await (await browser.newContext()).newPage();
 
@@ -177,8 +168,18 @@ async function main() {
   page.on("pageerror", (err) => log(`   [browser] PAGE ERROR: ${err.message}`));
 
   log(`   Navigating to ${QUIZ_URL}`);
-  await page.goto(QUIZ_URL, { waitUntil: "domcontentloaded" });
-  log("   Page loaded. Polling for QUIZ-DONE title…");
+  const pageLoadPromise = page.goto(QUIZ_URL, { waitUntil: "domcontentloaded" });
+
+  // Wait for browser source to load (Playwright loads simultaneously)
+  log("⏳  Waiting 3s for browser source to load…");
+  await new Promise((r) => setTimeout(r, 3000));
+  await pageLoadPromise; // should already be done
+  log("   Browser source and Playwright page both ready.");
+
+  log("🎬  Starting OBS recording…");
+  await obs.call("StartRecord");
+  log("✅  OBS recording started");
+  log("   Polling for QUIZ-DONE title…");
 
   let pollCount = 0;
   const start   = Date.now();
@@ -198,8 +199,6 @@ async function main() {
   await browser.close();
   log("   Playwright browser closed.");
 
-  // 8. Brief pause then stop OBS
-  await new Promise((r) => setTimeout(r, 1000));
   log("⏹  Stopping OBS recording…");
   const { outputPath } = await obs.call("StopRecord");
   log(`✅  OBS recording stopped. File: ${outputPath}`);
