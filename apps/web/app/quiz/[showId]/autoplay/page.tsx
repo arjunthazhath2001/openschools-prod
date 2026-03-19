@@ -79,10 +79,10 @@ export default function AutoplayPage() {
 
   useEffect(() => { return () => { cancelledRef.current = true; }; }, []);
 
-  // Signal local recording server when quiz ends
+  // Signal recording script when quiz ends (Playwright watches document.title)
   useEffect(() => {
     if (phase === "end") {
-      fetch("http://localhost:4546/done").catch(() => {});
+      document.title = "QUIZ-DONE";
     }
   }, [phase]);
 
