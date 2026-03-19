@@ -78,7 +78,7 @@ export default function AutoplayPage() {
       const poll = setInterval(async () => {
         try {
           const r = await fetch(`${API}/quiz/shows/${showId}/recording-go`);
-          if (r.ok) {
+          if (r.status === 200) {
             clearInterval(poll);
             setStarted(true);    // UI appears
             runSequence(show);   // audio starts — OBS is already rolling
