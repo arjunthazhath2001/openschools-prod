@@ -73,7 +73,9 @@ export default function AutoplayPage() {
       startedRef.current = true;
       setStarted(true);
       document.title = "QUIZ-READY"; // recording script waits for this before starting OBS
-      runSequence(show);
+      // Delay gives the script ~600ms to receive QUIZ-READY and start OBS
+      // before the hook audio begins — ensures nothing is cut off
+      setTimeout(() => runSequence(show), 600);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, autostart]);

@@ -187,9 +187,6 @@ async function main() {
   }
   log(`   QUIZ-READY detected (${Math.round((Date.now() - readyStart) / 100) / 10}s)`);
 
-  // Small buffer so both browsers are showing the first question frame
-  await new Promise((r) => setTimeout(r, 300));
-
   log("🎬  Starting OBS recording…");
   await obs.call("StartRecord");
   log("✅  OBS recording started — first frame is the question screen");
