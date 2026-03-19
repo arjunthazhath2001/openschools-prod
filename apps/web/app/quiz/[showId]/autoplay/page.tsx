@@ -73,9 +73,11 @@ export default function AutoplayPage() {
       startedRef.current = true;
       setStarted(true);
       document.title = "QUIZ-READY"; // recording script waits for this before starting OBS
-      // Delay gives the script ~600ms to receive QUIZ-READY and start OBS
-      // before the hook audio begins — ensures nothing is cut off
-      setTimeout(() => runSequence(show), 600);
+      // 2500ms delay: OBS Browser Source and Playwright load independently.
+      // OBS Browser Source may set QUIZ-READY before Playwright even launches.
+      // We need enough time for: Playwright detects QUIZ-READY → StartRecord →
+      // OBS actually begins capturing. 2500ms gives ~1.5s of buffer after OBS starts.
+      setTimeout(() => runSequence(show), 2500);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, autostart]);
@@ -175,7 +177,9 @@ export default function AutoplayPage() {
       }
     }
 
-    if (!cancelledRef.current) setPhase("end");
+    // In autostart/record mode, freeze on the last reveal screen forever —
+    // OBS has already stopped recording at QUIZ-DONE, so no blue end screen.
+    if (!cancelledRef.current && !autostart) setPhase("end");
   }
 
   const currentQ = show?.questions[qIndex] ?? null;
