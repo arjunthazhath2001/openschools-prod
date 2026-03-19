@@ -295,25 +295,34 @@ TASK: Generate exactly ${count} multiple-choice questions and a hook line.${topi
 
 HOOK: Write ONE hook. STRICT LIMIT: 5 to 6 words MAX — count them, no exceptions. Must be extremely catchy and stop the scroll instantly.
 
-EXAMPLES of great 5-6 word hooks (these are inspiration only — do NOT copy):
-"Prove you're a real ${niche}"
+CRITICAL HOOK RULE — READ THIS FIRST:
+If the quiz topic is a specific person, brand, movie, show, or named entity (e.g. "Virat Kohli", "Coca-Cola", "Shah Rukh Khan", "Elon Musk", "Narendra Modi"), you MUST include their actual name or a clear short form of it in the hook. NEVER write a generic hook like "Real fans get all five" without the name. The viewer must immediately know WHO or WHAT this quiz is about.
+
+GOOD HOOK EXAMPLES for named topics (inspiration only — do NOT copy these):
+- Topic "Virat Kohli" → "Real Kohli fans ace this"
+- Topic "Elon Musk" → "Only true Musk fans know"
+- Topic "Coca-Cola" → "Real Coke fans ace this"
+- Topic "Shah Rukh Khan" → "Real SRK fans know this"
+- Topic "Narendra Modi" → "Real Modi fans ace this"
+- Topic "Sachin Tendulkar" → "Real Sachin fans get 5/5"
+- Topic "Mahatma Gandhi" → "Real Gandhi fans know all"
+- Topic "McDonald's" → "Real McDonald's fans ace this"
+
+GENERIC hook examples (use ONLY when topic is a broad theme, NOT a named entity):
 "Only experts ace this quiz"
 "Your score will surprise you"
 "Can you beat 1% today?"
-"Most ${niche} fail question 3"
+"Most people fail question 3"
 "You think you know this?"
-"This quiz will humble you"
-"Real fans get all 5"
-"Don't choke on question 4"
 "99% miss the last one"
 "Score 5/5 or stay quiet"
-"Are you actually that smart?"
 "Your friends can't beat this"
 
 STRICT RULES:
 - 5 to 6 words ONLY — count every word before finalising
-- Never use "this is basic" or "don't mess it up" — banned
-- Vary the style every time — challenge, ego, curiosity, identity, or social pressure
+- Named entity topics → MUST include the name in the hook. No exceptions.
+- Never write "Real fans get all five" without specifying whose fans
+- Vary the style — challenge, ego, curiosity, identity, or social pressure
 - Make it feel personal and urgent — the viewer must feel compelled to answer
 
 QUESTION RULES (strictly follow these):
