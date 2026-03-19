@@ -29,7 +29,7 @@ const NICHE_GROUPS: { label: string; niches: string[] }[] = [
   {
     label: "Lifestyle & Interests",
     niches: [
-      "Couples", "Dog Lovers", "Cat Lovers", "Food Lovers", "Coffee Lovers",
+      "Couples", "Sex Education", "Dog Lovers", "Cat Lovers", "Food Lovers", "Coffee Lovers",
       "Travelers", "Fitness Freaks", "Parents", "Book Lovers", "Nature Lovers",
       "Fashion Lovers", "Bike Lovers", "Car Lovers", "Gamers", "Animal Lovers",
     ],
