@@ -9,30 +9,65 @@ import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 // ElevenLabs TTS — best-in-class voice quality.
-// Voice ID and API key are set via env vars so switching accounts is just a .env change.
-const elevenLabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY });
+// Supports multiple API keys: ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, ELEVENLABS_API_KEY_3, …
+// When a key is exhausted (429 / quota error), the next key is tried automatically.
 const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID ?? "6F5Zhi321D3Oq7v1oNT4";
+
+// Collect all keys defined in env (ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, …)
+const elevenLabsKeys: string[] = [
+  process.env.ELEVENLABS_API_KEY,
+  ...Array.from({ length: 10 }, (_, i) => process.env[`ELEVENLABS_API_KEY_${i + 2}`]),
+].filter((k): k is string => !!k);
+
+if (elevenLabsKeys.length === 0) throw new Error("No ELEVENLABS_API_KEY defined in environment");
+
+// Index of the currently active key — advances when a key is exhausted
+let elevenLabsKeyIndex = 0;
+
+function currentElevenLabsClient() {
+  return new ElevenLabsClient({ apiKey: elevenLabsKeys[elevenLabsKeyIndex]! });
+}
 
 async function generateAndSaveAudio(text: string): Promise<string> {
   if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
 
-  const audioStream = await elevenLabs.textToSpeech.convert(ELEVENLABS_VOICE_ID, {
-    text,
-    modelId: "eleven_turbo_v2_5",
-    outputFormat: "mp3_44100_128",
-  });
+  let lastError: unknown;
+  for (let attempt = 0; attempt < elevenLabsKeys.length; attempt++) {
+    try {
+      const audioStream = await currentElevenLabsClient().textToSpeech.convert(ELEVENLABS_VOICE_ID, {
+        text,
+        modelId: "eleven_turbo_v2_5",
+        outputFormat: "mp3_44100_128",
+      });
 
-  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
-  const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
-  await fs.mkdir(audioDir, { recursive: true });
-  const filePath = path.join(audioDir, filename);
+      const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
+      const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
+      await fs.mkdir(audioDir, { recursive: true });
+      const filePath = path.join(audioDir, filename);
 
-  const chunks: Buffer[] = [];
-  for await (const chunk of audioStream) chunks.push(Buffer.from(chunk));
-  await fs.writeFile(filePath, Buffer.concat(chunks));
+      const chunks: Buffer[] = [];
+      for await (const chunk of audioStream) chunks.push(Buffer.from(chunk));
+      await fs.writeFile(filePath, Buffer.concat(chunks));
 
-  const baseUrl = process.env.API_BASE_URL ?? "http://localhost:5000";
-  return `${baseUrl}/audio/quiz/${filename}`;
+      const baseUrl = process.env.API_BASE_URL ?? "http://localhost:5000";
+      return `${baseUrl}/audio/quiz/${filename}`;
+    } catch (err: any) {
+      lastError = err;
+      const status = err?.statusCode ?? err?.status ?? 0;
+      // 429 = quota/rate limit, 401 = invalid/exhausted key
+      if (status === 429 || status === 401) {
+        console.error(`[audio] Key ${elevenLabsKeyIndex + 1} exhausted (HTTP ${status}) — switching to next key`);
+        elevenLabsKeyIndex++;
+        if (elevenLabsKeyIndex >= elevenLabsKeys.length) {
+          throw new Error(`All ${elevenLabsKeys.length} ElevenLabs key(s) exhausted. Add more keys to .env.`);
+        }
+        console.error(`[audio] Now using key ${elevenLabsKeyIndex + 1} of ${elevenLabsKeys.length}`);
+      } else {
+        throw err; // non-quota error — bubble up immediately
+      }
+    }
+  }
+  throw lastError;
 }
 
 // Uses Wikipedia's search API so fuzzy / slightly-off names still find the right page.
@@ -235,6 +270,12 @@ export const quizService = {
     niche?: string,
     isImageBased?: boolean
   ) {
+    // Hard guardrail: a show must never exceed 5 questions.
+    const existingCount = await prisma.quizQuestion.count({ where: { show_id: showId } });
+    if (existingCount >= 5) {
+      throw new Error(`Show ${showId} already has ${existingCount} questions. Maximum is 5.`);
+    }
+
     const genreLabel = genre.replace(/_/g, " ").toLowerCase();
 
     let hook: string | null = null;
