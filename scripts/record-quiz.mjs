@@ -43,7 +43,14 @@ async function main() {
   }
   console.log("✅  Connected to OBS");
 
-  // 2. Point the Browser Source at the correct quiz URL (480×920)
+  // 2. Immediately reset to neutral so any leftover quiz session stops
+  await obs.call("SetInputSettings", {
+    inputName: SOURCE_NAME,
+    inputSettings: { url: "about:blank" },
+  });
+  await new Promise((r) => setTimeout(r, 500));
+
+  // 3. Point the Browser Source at the correct quiz URL (480×920)
   await obs.call("SetInputSettings", {
     inputName: SOURCE_NAME,
     inputSettings: { url: QUIZ_URL, width: 480, height: 920 },
@@ -104,6 +111,14 @@ async function main() {
 
   // 7. Stop OBS recording — returns the saved file path
   const { outputPath } = await obs.call("StopRecord");
+
+  // 8. Reset Browser Source to neutral URL so OBS doesn't auto-play
+  //    the quiz the next time it opens
+  await obs.call("SetInputSettings", {
+    inputName: SOURCE_NAME,
+    inputSettings: { url: "https://openschools.space" },
+  });
+
   await obs.disconnect();
 
   console.log(`\n🎬  Saved: ${outputPath}`);
