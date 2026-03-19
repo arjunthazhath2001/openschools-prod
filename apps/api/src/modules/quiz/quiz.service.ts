@@ -4,40 +4,32 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
-import type { ProsodyOptions } from "msedge-tts";
+import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-// Microsoft Edge TTS — free, no API key, uses Azure Neural voices.
-// en-US-BrianNeural: deep, natural-sounding American male voice.
-// Override with EDGE_TTS_VOICE / EDGE_TTS_RATE env vars if needed.
-const EDGE_TTS_VOICE = process.env.EDGE_TTS_VOICE ?? "en-US-BrianNeural";
-const EDGE_TTS_RATE  = process.env.EDGE_TTS_RATE  ?? "+25%"; // +25% ≈ 1.25x speed
+// ElevenLabs TTS — best-in-class voice quality.
+// Voice ID and API key are set via env vars so switching accounts is just a .env change.
+const elevenLabs = new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY });
+const ELEVENLABS_VOICE_ID = process.env.ELEVENLABS_VOICE_ID ?? "6F5Zhi321D3Oq7v1oNT4";
 
 async function generateAndSaveAudio(text: string): Promise<string> {
   if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
 
-  const tts = new MsEdgeTTS();
-  await tts.setMetadata(EDGE_TTS_VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-
-  const prosody: ProsodyOptions = { rate: EDGE_TTS_RATE };
+  const audioStream = await elevenLabs.textToSpeech.convert(ELEVENLABS_VOICE_ID, {
+    text,
+    modelId: "eleven_turbo_v2_5",
+    outputFormat: "mp3_44100_128",
+  });
 
   const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
   const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
   await fs.mkdir(audioDir, { recursive: true });
   const filePath = path.join(audioDir, filename);
 
-  await new Promise<void>((resolve, reject) => {
-    const { audioStream } = tts.toStream(text, prosody);
-    const chunks: Buffer[] = [];
-    audioStream.on("data", (chunk: Buffer) => chunks.push(chunk));
-    audioStream.on("end", async () => {
-      await fs.writeFile(filePath, Buffer.concat(chunks));
-      resolve();
-    });
-    audioStream.on("error", reject);
-  });
+  const chunks: Buffer[] = [];
+  for await (const chunk of audioStream) chunks.push(Buffer.from(chunk));
+  await fs.writeFile(filePath, Buffer.concat(chunks));
 
   const baseUrl = process.env.API_BASE_URL ?? "http://localhost:5000";
   return `${baseUrl}/audio/quiz/${filename}`;
