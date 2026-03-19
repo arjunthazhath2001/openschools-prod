@@ -154,6 +154,15 @@ export const quizService = {
     return prisma.quizShow.update({ where: { id: showId }, data: { video_path: videoPath } });
   },
 
+  async updateHook(showId: number, hook: string) {
+    // Regenerate hook audio with new text
+    const hookAudioUrl = await generateAndSaveAudio(hook).catch(() => null);
+    return prisma.quizShow.update({
+      where: { id: showId },
+      data: { hook, hook_audio_url: hookAudioUrl },
+    });
+  },
+
   async createContestant(
     showId: number,
     name: string,

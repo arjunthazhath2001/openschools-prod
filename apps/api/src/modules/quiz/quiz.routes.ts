@@ -20,6 +20,7 @@ router.post("/shows/:showId/generate-audio",                 quizController.gene
 router.post("/shows/:showId/recording-go",                   quizController.setRecordingGo);
 router.get("/shows/:showId/recording-go",                    quizController.getRecordingGo);
 router.patch("/shows/:showId/video-path",                    quizController.saveVideoPath);
+router.patch("/shows/:showId/hook",                          quizController.updateHook);
 router.delete("/shows/:showId/questions/:questionId",        quizController.deleteQuestion);
 
 // Game flow (host-only)

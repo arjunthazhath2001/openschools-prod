@@ -113,6 +113,9 @@ export default function HostPanel() {
   const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
   const [recordStatus, setRecordStatus] = useState<"idle" | "recording" | "done" | "error">("idle");
   const recordPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [hookEdit, setHookEdit] = useState(false);
+  const [hookDraft, setHookDraft] = useState("");
+  const [savingHook, setSavingHook] = useState(false);
 
   // Generate form state
   const [genCount, setGenCount] = useState(5);
@@ -221,6 +224,19 @@ export default function HostPanel() {
     }
   }
 
+  async function handleSaveHook() {
+    if (!hookDraft.trim()) return;
+    setSavingHook(true);
+    await fetch(`${API}/quiz/shows/${showId}/hook`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hook: hookDraft.trim() }),
+    });
+    await fetchShow();
+    setHookEdit(false);
+    setSavingHook(false);
+  }
+
   async function handleDeleteQuestion(questionId: number) {
     await del(`/shows/${showId}/questions/${questionId}`);
     await fetchShow();
@@ -275,6 +291,50 @@ export default function HostPanel() {
         </div>
 
         <div className="flex flex-col gap-6">
+          {/* Hook */}
+          {(show.hook || hookEdit) && (
+            <div className="rounded-2xl bg-zinc-900 p-5">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-xs uppercase tracking-widest text-zinc-500">Hook</h2>
+                {!hookEdit && (
+                  <button
+                    onClick={() => { setHookDraft(show.hook ?? ""); setHookEdit(true); }}
+                    className="text-xs text-indigo-400 hover:text-indigo-300"
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+              {hookEdit ? (
+                <div className="flex flex-col gap-2">
+                  <textarea
+                    className="w-full bg-zinc-800 rounded-xl px-4 py-3 text-sm border border-zinc-700 focus:outline-none focus:border-indigo-500 resize-none"
+                    rows={3}
+                    value={hookDraft}
+                    onChange={(e) => setHookDraft(e.target.value)}
+                  />
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      onClick={() => setHookEdit(false)}
+                      className="px-4 py-1.5 rounded-lg bg-zinc-800 text-zinc-400 text-xs hover:bg-zinc-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleSaveHook}
+                      disabled={savingHook}
+                      className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      {savingHook ? "Saving…" : "Save & Regen Audio"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-white text-sm font-semibold leading-relaxed">{show.hook}</p>
+              )}
+            </div>
+          )}
+
           {/* Generate questions */}
           <div className="rounded-2xl bg-zinc-900 p-5">
             <h2 className="text-xs uppercase tracking-widest text-zinc-500 mb-4">Generate Questions</h2>
