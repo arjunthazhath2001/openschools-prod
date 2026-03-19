@@ -71,13 +71,13 @@ export default function AutoplayPage() {
   useEffect(() => {
     if (autostart && show && !startedRef.current) {
       startedRef.current = true;
-      setStarted(true);
-      document.title = "QUIZ-READY"; // recording script waits for this before starting OBS
-      // 2500ms delay: OBS Browser Source and Playwright load independently.
-      // OBS Browser Source may set QUIZ-READY before Playwright even launches.
-      // We need enough time for: Playwright detects QUIZ-READY → StartRecord →
-      // OBS actually begins capturing. 2500ms gives ~1.5s of buffer after OBS starts.
-      setTimeout(() => runSequence(show), 4000);
+      document.title = "QUIZ-READY"; // OBS script detects this and starts recording
+      // Keep UI hidden (blank dark screen) during the wait.
+      // Show UI + start audio simultaneously so OBS never records silent Q1.
+      setTimeout(() => {
+        setStarted(true);      // UI appears
+        runSequence(show);     // audio starts at the same moment
+      }, 4000);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, autostart]);
