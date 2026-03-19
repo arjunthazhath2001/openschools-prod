@@ -160,7 +160,10 @@ async function main() {
   // 6. Launch Playwright at the SAME TIME as the browser source loads.
   //    Both browsers start the quiz in sync → they finish at the same time →
   //    no blue-screen gap between OBS ending and Playwright detecting done.
-  log(`🤖  Launching headless Playwright browser (in parallel with source load)…`);
+  // 6. Launch Playwright at the SAME TIME as the browser source loads.
+  //    Wait for QUIZ-READY (data loaded, quiz starting) before recording —
+  //    this eliminates the blank loading screen from the recorded video.
+  log(`🤖  Launching headless Playwright browser…`);
   const browser = await chromium.launch({ headless: true });
   const page    = await (await browser.newContext()).newPage();
 
@@ -168,17 +171,28 @@ async function main() {
   page.on("pageerror", (err) => log(`   [browser] PAGE ERROR: ${err.message}`));
 
   log(`   Navigating to ${QUIZ_URL}`);
-  const pageLoadPromise = page.goto(QUIZ_URL, { waitUntil: "domcontentloaded" });
+  await page.goto(QUIZ_URL, { waitUntil: "domcontentloaded" });
 
-  // Wait for browser source to load (Playwright loads simultaneously)
-  log("⏳  Waiting 3s for browser source to load…");
-  await new Promise((r) => setTimeout(r, 3000));
-  await pageLoadPromise; // should already be done
-  log("   Browser source and Playwright page both ready.");
+  // Wait until the quiz data has loaded and the quiz is about to start
+  log("⏳  Waiting for QUIZ-READY (data loaded, first question ready)…");
+  const readyStart = Date.now();
+  while (true) {
+    const title = await page.title().catch(() => "");
+    if (title === "QUIZ-READY" || title === "QUIZ-DONE") break;
+    if (Date.now() - readyStart > 30_000) {
+      log("⚠️  QUIZ-READY not detected after 30s — starting anyway.");
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  log(`   QUIZ-READY detected (${Math.round((Date.now() - readyStart) / 100) / 10}s)`);
+
+  // Small buffer so both browsers are showing the first question frame
+  await new Promise((r) => setTimeout(r, 300));
 
   log("🎬  Starting OBS recording…");
   await obs.call("StartRecord");
-  log("✅  OBS recording started");
+  log("✅  OBS recording started — first frame is the question screen");
   log("   Polling for QUIZ-DONE title…");
 
   let pollCount = 0;

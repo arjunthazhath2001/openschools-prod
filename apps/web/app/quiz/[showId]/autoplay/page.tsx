@@ -72,6 +72,7 @@ export default function AutoplayPage() {
     if (autostart && show && !startedRef.current) {
       startedRef.current = true;
       setStarted(true);
+      document.title = "QUIZ-READY"; // recording script waits for this before starting OBS
       runSequence(show);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
