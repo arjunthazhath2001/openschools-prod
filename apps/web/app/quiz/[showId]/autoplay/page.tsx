@@ -79,6 +79,13 @@ export default function AutoplayPage() {
 
   useEffect(() => { return () => { cancelledRef.current = true; }; }, []);
 
+  // Signal local recording server when quiz ends
+  useEffect(() => {
+    if (phase === "end") {
+      fetch("http://localhost:4546/done").catch(() => {});
+    }
+  }, [phase]);
+
   function sleep(ms: number) { return new Promise<void>((r) => setTimeout(r, ms)); }
 
   async function playAudio(url: string): Promise<void> {

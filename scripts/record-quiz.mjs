@@ -1,35 +1,51 @@
 /**
  * record-quiz.mjs
- * Records a quiz reel using OBS Studio (handles video + audio sync natively).
+ * Records a quiz reel via OBS Studio Browser Source.
  *
  * ── One-time OBS setup ────────────────────────────────────────────────────────
- *  1. Install OBS Studio: https://obsproject.com
- *  2. Settings → Video → Canvas Resolution & Output Resolution: 1080×1920
+ *  1. Sources → + → Browser → name it exactly: Quiz Browser
+ *     URL: https://openschools.space  (placeholder, updated automatically)
+ *     Width: 1080   Height: 1920
+ *     ✅ Control audio via OBS
+ *  2. Settings → Video → Base & Output Resolution: 1080×1920
  *  3. Settings → Output → Recording → Format: MP4
- *  4. Add a Scene with source: Window Capture → select "Chromium"
- *     Right-click source → Transform → Fit to Screen
- *  5. Tools → WebSocket Server Settings → Enable WebSocket server
- *     Set a password, leave port at 4455
- *  6. Set OBS_PASSWORD below (or export OBS_PASSWORD=... in your shell)
+ *  4. Tools → WebSocket Server Settings → Enable, password: openschools
  * ─────────────────────────────────────────────────────────────────────────────
  *
  * Usage:
  *   node scripts/record-quiz.mjs <showId>
  */
 
-import { chromium } from "playwright";
 import OBSWebSocket from "obs-websocket-js";
-import path from "path";
-import os from "os";
+import http from "http";
 
-const SHOW_ID  = process.argv[2] ?? "1";
-const QUIZ_URL = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
-
+const SHOW_ID      = process.argv[2] ?? "1";
+const QUIZ_URL     = `https://openschools.space/quiz/${SHOW_ID}/autoplay?autostart=1`;
 const OBS_HOST     = "ws://127.0.0.1:4455";
 const OBS_PASSWORD = process.env.OBS_PASSWORD ?? "openschools";
+const SOURCE_NAME  = "Quiz Browser";
+const DONE_PORT    = 4546;
+
+// Small HTTP server that resolves when the quiz page signals completion
+function waitForDoneSignal() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+      res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+      if (req.method === "OPTIONS") { res.writeHead(200); res.end(); return; }
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true }));
+      server.close();
+      resolve();
+    });
+    server.listen(DONE_PORT, "127.0.0.1", () => {
+      console.log(`    (waiting for quiz to finish on port ${DONE_PORT})`);
+    });
+  });
+}
 
 async function main() {
-  // 1. Connect to OBS WebSocket
+  // 1. Connect to OBS
   const obs = new OBSWebSocket();
   try {
     await obs.connect(OBS_HOST, OBS_PASSWORD);
@@ -37,40 +53,36 @@ async function main() {
     console.error("❌  Cannot connect to OBS.");
     console.error("    • Make sure OBS Studio is open.");
     console.error("    • Tools → WebSocket Server Settings → Enable");
-    console.error("    • Check OBS_PASSWORD matches.");
+    console.error(`    • Password should be: ${OBS_PASSWORD}`);
     process.exit(1);
   }
   console.log("✅  Connected to OBS");
 
-  // 2. Start OBS recording
+  // 2. Point the Browser Source at the correct quiz URL
+  await obs.call("SetInputSettings", {
+    inputName: SOURCE_NAME,
+    inputSettings: { url: QUIZ_URL },
+  });
+  console.log(`🌐  Browser Source → ${QUIZ_URL}`);
+
+  // Give the browser source a moment to load
+  await new Promise((r) => setTimeout(r, 1500));
+
+  // 3. Start OBS recording
   await obs.call("StartRecord");
   console.log("🎬  OBS recording started\n");
 
-  // 3. Open the quiz in Playwright — visible window so OBS can capture it
-  const browser = await chromium.launch({
-    headless: false,
-    args: ["--window-size=480,920", "--window-position=0,0"],
-  });
-  const context = await browser.newContext({ viewport: { width: 480, height: 920 } });
-  const page    = await context.newPage();
-  await page.goto(QUIZ_URL);
-
+  // 4. Wait for the quiz page to signal completion (fetch to localhost:4546/done)
   console.log("⏳  Quiz running…\n");
+  await waitForDoneSignal();
+  console.log("\n✋  End detected — stopping OBS…");
 
-  // 4. Wait for the end screen
-  await page.waitForSelector("text=That's a wrap", { timeout: 300_000 });
-  console.log("✋  End detected — stopping OBS…");
-
-  // Give OBS a moment to capture the end screen
+  // Let the end screen stay visible for a moment before cutting
   await new Promise((r) => setTimeout(r, 1500));
 
   // 5. Stop OBS recording — returns the saved file path
   const { outputPath } = await obs.call("StopRecord");
   await obs.disconnect();
-
-  // 6. Close browser
-  await context.close();
-  await browser.close();
 
   console.log(`\n🎬  Saved: ${outputPath}`);
   console.log(`SAVED_TO:${outputPath}\n`);
