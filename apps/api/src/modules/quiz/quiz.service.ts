@@ -4,34 +4,36 @@ import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import Anthropic from "@anthropic-ai/sdk";
-import { KokoroTTS } from "kokoro-js";
+import { MsEdgeTTS, OUTPUT_FORMAT } from "msedge-tts";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-// Kokoro TTS — MIT-licensed, runs entirely on the VPS, no API key, no credits.
-// Voice is 100% consistent across every episode (same model weights = same voice).
-// Model (~85 MB) is downloaded once on first call and cached in memory.
-const KOKORO_VOICE = (process.env.KOKORO_VOICE ?? "am_michael") as any; // am_michael = energetic American male
-let _tts: KokoroTTS | null = null;
-async function getTTS(): Promise<KokoroTTS> {
-  if (!_tts) {
-    if (process.env.NODE_ENV === "development") console.log("[audio] loading Kokoro model…");
-    _tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-ONNX", { dtype: "q8" } as any);
-    if (process.env.NODE_ENV === "development") console.log("[audio] Kokoro model ready");
-  }
-  return _tts;
-}
+// Microsoft Edge TTS — free, no API key, uses Azure Neural voices.
+// en-US-BrianNeural: deep, natural-sounding American male voice.
+// Override with EDGE_TTS_VOICE env var if needed.
+const EDGE_TTS_VOICE = process.env.EDGE_TTS_VOICE ?? "en-US-BrianNeural";
 
 async function generateAndSaveAudio(text: string): Promise<string> {
   if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
-  const tts = await getTTS();
-  const audio = await tts.generate(text, { voice: KOKORO_VOICE });
 
-  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.wav`;
+  const tts = new MsEdgeTTS();
+  await tts.setMetadata(EDGE_TTS_VOICE, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+
+  const filename = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}.mp3`;
   const audioDir = path.join(process.cwd(), "public", "audio", "quiz");
   await fs.mkdir(audioDir, { recursive: true });
   const filePath = path.join(audioDir, filename);
-  await (audio as any).save(filePath);
+
+  await new Promise<void>((resolve, reject) => {
+    const { audioStream } = tts.toStream(text);
+    const chunks: Buffer[] = [];
+    audioStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    audioStream.on("end", async () => {
+      await fs.writeFile(filePath, Buffer.concat(chunks));
+      resolve();
+    });
+    audioStream.on("error", reject);
+  });
 
   const baseUrl = process.env.API_BASE_URL ?? "http://localhost:5000";
   return `${baseUrl}/audio/quiz/${filename}`;
