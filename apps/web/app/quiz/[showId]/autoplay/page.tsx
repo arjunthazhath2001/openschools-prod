@@ -85,14 +85,30 @@ export default function AutoplayPage() {
 
   function sleep(ms: number) { return new Promise<void>((r) => setTimeout(r, ms)); }
 
-  async function playAudio(url: string): Promise<void> {
-    return new Promise<void>((resolve) => {
-      const audio = new Audio(url);
-      audio.onended = () => resolve();
-      audio.onerror = () => resolve();
-      audio.play().catch(() => resolve());
-      setTimeout(resolve, 12000);
-    });
+  async function playAudio(url: string | null | undefined, fallbackText?: string): Promise<void> {
+    // If ElevenLabs audio exists, use it
+    if (url) {
+      return new Promise<void>((resolve) => {
+        const audio = new Audio(url);
+        audio.onended = () => resolve();
+        audio.onerror = () => resolve();
+        audio.play().catch(() => resolve());
+        setTimeout(resolve, 12000);
+      });
+    }
+    // Fallback: Web Speech API (free, built into every browser)
+    if (fallbackText && typeof window !== "undefined" && "speechSynthesis" in window) {
+      return new Promise<void>((resolve) => {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(fallbackText);
+        utterance.rate = 0.92;
+        utterance.pitch = 1;
+        utterance.onend = () => resolve();
+        utterance.onerror = () => resolve();
+        window.speechSynthesis.speak(utterance);
+        setTimeout(resolve, 15000);
+      });
+    }
   }
 
   function handleStart() {
@@ -104,8 +120,8 @@ export default function AutoplayPage() {
   async function runSequence(showData: ShowData) {
     cancelledRef.current = false;
 
-    if (showData.hook_audio_url) {
-      await playAudio(showData.hook_audio_url);
+    if (showData.hook_audio_url || showData.hook) {
+      await playAudio(showData.hook_audio_url, showData.hook ?? undefined);
       await sleep(400);
     }
 
@@ -120,8 +136,8 @@ export default function AutoplayPage() {
       setTimeLeft(3);
       setPhase("question");
 
-      // Read question first — options already visible on screen
-      if (q.audio_url) await playAudio(q.audio_url);
+      // Read question — fall back to Web Speech API if no ElevenLabs audio
+      await playAudio(q.audio_url, `Question ${i + 1}. ${q.question_text}`);
       if (cancelledRef.current) return;
 
       // Question read — start timer immediately (circle drains via CSS animation)
