@@ -209,7 +209,16 @@ export default function AutoplayPage() {
 
       {/* ── Question / Reveal phase ────────────────────────────────────────── */}
       {started && isQuestionPhase && currentQ && (
-        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "24px 40px 20px" }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "48px 40px 20px" }}>
+
+          {/* Niche title */}
+          {show?.niche && (
+            <div style={{ textAlign: "center", marginBottom: 14, flexShrink: 0 }}>
+              <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.5)", letterSpacing: "0.18em", textTransform: "uppercase" }}>
+                {show.niche} Quiz
+              </span>
+            </div>
+          )}
 
           {/* Top bar: logo + Q counter */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexShrink: 0 }}>
