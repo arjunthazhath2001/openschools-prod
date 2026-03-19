@@ -503,28 +503,30 @@ Output format:
       include: { questions: { orderBy: { order_index: "asc" } } },
     });
 
-    const jobs: Promise<void>[] = [];
+    // Sequential (not parallel) so key rotation works correctly —
+    // parallel Promise.all caused a race where multiple simultaneous 429s
+    // all incremented the key index at once, skipping keys.
 
     // Hook audio
     if (show.hook) {
-      jobs.push(
-        generateAndSaveAudio(show.hook)
-          .then((url) => prisma.quizShow.update({ where: { id: showId }, data: { hook_audio_url: url } }).then(() => {}))
-          .catch((e) => console.error("[audio] hook failed:", e))
-      );
+      try {
+        const url = await generateAndSaveAudio(show.hook);
+        await prisma.quizShow.update({ where: { id: showId }, data: { hook_audio_url: url } });
+      } catch (e) {
+        console.error("[audio] hook failed:", e);
+      }
     }
 
     // Question audio
     for (const q of show.questions) {
       const spokenText = `Question ${q.order_index + 1}. ${q.question_text}`;
-      jobs.push(
-        generateAndSaveAudio(spokenText)
-          .then((url) => prisma.quizQuestion.update({ where: { id: q.id }, data: { audio_url: url } }).then(() => {}))
-          .catch((e) => console.error(`[audio] Q${q.order_index + 1} failed:`, e))
-      );
+      try {
+        const url = await generateAndSaveAudio(spokenText);
+        await prisma.quizQuestion.update({ where: { id: q.id }, data: { audio_url: url } });
+      } catch (e) {
+        console.error(`[audio] Q${q.order_index + 1} failed:`, e);
+      }
     }
-
-    await Promise.all(jobs);
 
     return prisma.quizShow.findUniqueOrThrow({
       where: { id: showId },
