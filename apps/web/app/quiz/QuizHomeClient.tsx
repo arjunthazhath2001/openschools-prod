@@ -30,6 +30,7 @@ export default function QuizHomeClient() {
   const [movingId, setMovingId] = useState<number | null>(null);
   const [moveTargets, setMoveTargets] = useState<Record<number, number>>({});
   const [replacingAllId, setReplacingAllId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -52,6 +53,53 @@ export default function QuizHomeClient() {
     setNewTitle("");
     await fetchShows();
     setCreating(false);
+  }
+
+  function toggleSelect(id: number) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleSelectMonth(monthShowIds: number[]) {
+    const allSelected = monthShowIds.every((id) => selectedIds.has(id));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) monthShowIds.forEach((id) => next.delete(id));
+      else monthShowIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }
+
+  async function handleRecordSelected() {
+    if (selectedIds.size === 0) return;
+    const RECORDER = "http://localhost:4545";
+    try {
+      const ids = Array.from(selectedIds).join(",");
+      const res = await fetch(`${RECORDER}/record-selected?ids=${ids}`);
+      const data = await res.json();
+      if (!res.ok) { alert(data.error ?? "Recorder error"); return; }
+      if (data.queued === 0) { alert("All selected shows are already recording!"); return; }
+      setSelectedIds(new Set());
+      setBulkStatus("running");
+      setBulkProgress({ done: 0, total: data.queued });
+      bulkPollRef.current = setInterval(async () => {
+        try {
+          const s = await fetch(`${RECORDER}/status/all`).then((r) => r.json());
+          if (s.done !== undefined) setBulkProgress({ done: s.done + s.failed, total: s.total });
+          if (s.current === null && s.queue?.length === 0) {
+            clearInterval(bulkPollRef.current!);
+            setBulkStatus("done");
+            await fetchShows();
+            alert(`✅ Recording complete — ${s.done} saved, ${s.failed} failed`);
+          }
+        } catch { /* recorder may be busy */ }
+      }, 2000);
+    } catch {
+      alert("❌ Could not reach recorder.\nRun:  node scripts/record-server.mjs");
+    }
   }
 
   async function handleReplaceAll(showId: number) {
@@ -124,20 +172,31 @@ export default function QuizHomeClient() {
               <p className="text-zinc-500 text-sm">OpenSchools Live Quiz</p>
             </div>
           </div>
-          <button
-            onClick={handleRecordAll}
-            disabled={bulkStatus === "running"}
-            className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 ${
-              bulkStatus === "running" ? "bg-red-900 text-red-300 animate-pulse" :
-              bulkStatus === "done"    ? "bg-green-900 text-green-300" :
-              "bg-rose-700 hover:bg-rose-600 text-white"
-            }`}
-          >
-            {bulkStatus === "running"
-              ? `● Recording… (${bulkProgress?.done ?? 0}/${bulkProgress?.total ?? "?"})`
-              : bulkStatus === "done" ? "✓ All Recorded"
-              : "🎬 Record All Unrecorded"}
-          </button>
+          <div className="flex items-center gap-2">
+            {selectedIds.size > 0 && (
+              <button
+                onClick={handleRecordSelected}
+                disabled={bulkStatus === "running"}
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors disabled:opacity-50"
+              >
+                🎬 Record Selected ({selectedIds.size})
+              </button>
+            )}
+            <button
+              onClick={handleRecordAll}
+              disabled={bulkStatus === "running"}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition-colors disabled:opacity-50 ${
+                bulkStatus === "running" ? "bg-red-900 text-red-300 animate-pulse" :
+                bulkStatus === "done"    ? "bg-green-900 text-green-300" :
+                "bg-rose-700 hover:bg-rose-600 text-white"
+              }`}
+            >
+              {bulkStatus === "running"
+                ? `● Recording… (${bulkProgress?.done ?? 0}/${bulkProgress?.total ?? "?"})`
+                : bulkStatus === "done" ? "✓ All Recorded"
+                : "🎬 Record All Unrecorded"}
+            </button>
+          </div>
         </div>
 
         {/* Create new show */}
@@ -171,11 +230,20 @@ export default function QuizHomeClient() {
           }
           return Object.entries(byMonth)
             .sort((a, b) => Number(a[0]) - Number(b[0]))
-            .map(([month, monthShows]) => (
+            .map(([month, monthShows]) => {
+              const monthIds = monthShows.map((s) => s.id);
+              const allMonthSelected = monthIds.every((id) => selectedIds.has(id));
+              return (
               <div key={month} className="mb-10">
                 <div className="flex items-center gap-3 mb-4">
                   <h2 className="text-lg font-black text-white">Month {month}</h2>
                   <span className="text-xs text-zinc-500">{monthShows.length} shows</span>
+                  <button
+                    onClick={() => toggleSelectMonth(monthIds)}
+                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
+                  >
+                    {allMonthSelected ? "Deselect all" : "Select all"}
+                  </button>
                   <div className="flex-1 h-px bg-zinc-800" />
                   {monthShows.filter(s => s.audio_ready).length === monthShows.length && (
                     <span className="text-xs text-emerald-400 font-bold">All Audio Ready ✓</span>
@@ -183,9 +251,18 @@ export default function QuizHomeClient() {
                 </div>
                 <div className="flex flex-col gap-4">
                   {monthShows.map((show, idx) => (
-                    <div key={show.id} className="rounded-2xl bg-zinc-900 p-5">
+                    <div
+                      key={show.id}
+                      className={`rounded-2xl p-5 transition-colors ${selectedIds.has(show.id) ? "bg-indigo-950/60 border border-indigo-700/50" : "bg-zinc-900"}`}
+                    >
                       <div className="flex items-start justify-between mb-4">
                         <div className="flex items-center gap-3">
+                          <input
+                            type="checkbox"
+                            checked={selectedIds.has(show.id)}
+                            onChange={() => toggleSelect(show.id)}
+                            className="w-4 h-4 rounded accent-indigo-500 cursor-pointer shrink-0"
+                          />
                           <span className="text-zinc-600 font-black text-sm w-6 text-right shrink-0">{idx + 1}</span>
                           <div>
                             <h2 className="font-black text-lg">{show.title}</h2>
@@ -259,7 +336,8 @@ export default function QuizHomeClient() {
                   ))}
                 </div>
               </div>
-            ));
+              );
+            })
         })()}
       </div>
     </div>

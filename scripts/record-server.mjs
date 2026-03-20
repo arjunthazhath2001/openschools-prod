@@ -115,6 +115,32 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // GET /record-selected?ids=1,2,3  — record specific shows sequentially
+  if (parts[0] === "record-selected") {
+    if (bulkState && bulkState.current !== null) {
+      res.writeHead(409);
+      res.end(JSON.stringify({ error: "Bulk recording already in progress", state: bulkState }));
+      return;
+    }
+    const idsParam = url.searchParams.get("ids");
+    if (!idsParam) {
+      res.writeHead(400);
+      res.end(JSON.stringify({ error: "ids query param required (e.g. ?ids=1,2,3)" }));
+      return;
+    }
+    const showIds = idsParam.split(",").map((id) => parseInt(id.trim(), 10)).filter((id) => !isNaN(id));
+    if (showIds.length === 0) {
+      res.writeHead(400);
+      res.end(JSON.stringify({ error: "No valid show IDs provided" }));
+      return;
+    }
+    bulkState = { total: showIds.length, done: 0, failed: 0, queue: showIds, current: null };
+    res.writeHead(200);
+    res.end(JSON.stringify({ ok: true, queued: showIds.length, showIds }));
+    runBulkQueue();
+    return;
+  }
+
   // GET /record-all  — record all unrecorded shows sequentially
   if (parts[0] === "record-all") {
     if (bulkState && bulkState.current !== null) {
@@ -163,9 +189,10 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`\n🎬  Quiz Recorder — http://localhost:${PORT}`);
-  console.log(`    /record/<showId>   — record a single show`);
-  console.log(`    /record-all        — record all unrecorded shows`);
-  console.log(`    /status/<showId>   — single show status`);
-  console.log(`    /status/all        — bulk recording progress`);
+  console.log(`    /record/<showId>         — record a single show`);
+  console.log(`    /record-selected?ids=1,2 — record specific shows`);
+  console.log(`    /record-all              — record all unrecorded shows`);
+  console.log(`    /status/<showId>         — single show status`);
+  console.log(`    /status/all              — bulk recording progress`);
   console.log(`    Keep this window open while recording.\n`);
 });
