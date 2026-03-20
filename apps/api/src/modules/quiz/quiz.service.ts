@@ -320,7 +320,7 @@ export const quizService = {
       const topicLine = topicHint ? ` Focus specifically on: ${topicHint}.` : "";
       const imageMode = isImageBased
         ? "ALL questions must be visual identification: show a famous person/animal/object and ask the viewer to identify it. The image_subject must be the exact person/thing being identified."
-        : `Include "image_subject" for EVERY question — a short Wikimedia Commons search phrase describing a real-world SCENE or SITUATION related to the topic (e.g. "dogs playing in park", "couple cooking together", "crowd watching football match"). Use 2-4 descriptive words that would match real candid photographs. Do NOT use the answer itself or any option text.`;
+        : `Do NOT include image_subject. Images are handled separately. NEVER write visual identification questions like "Who is this person?" or "What is shown here?" — all questions must be pure fact-based trivia.`;
 
       const reelPrompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${niche}".
 
@@ -390,8 +390,7 @@ Return ONLY valid JSON (no markdown, no extra text):
     {
       "question_text": "...",
       "options": ["A","B","C","D"],
-      "correct_index": 0,
-      "image_subject": "..."
+      "correct_index": 0
     }
   ]
 }`;
