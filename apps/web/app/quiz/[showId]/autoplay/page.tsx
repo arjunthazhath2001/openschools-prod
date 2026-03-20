@@ -219,7 +219,7 @@ export default function AutoplayPage() {
         >
           <img src={LOGO} alt="" style={{ width: 72, height: 72, objectFit: "contain" }} />
           <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, letterSpacing: "0.2em", textTransform: "uppercase" }}>
-            {show?.niche ? `${show.niche} Quiz` : "Quiz"}
+            {show?.title ?? "Quiz"}
           </p>
           {show?.hook && (
             <p style={{ color: "#fff", fontSize: 32, fontWeight: 900, textAlign: "center", lineHeight: 1.25, maxWidth: 800 }}>
@@ -236,11 +236,11 @@ export default function AutoplayPage() {
       {started && isQuestionPhase && currentQ && (
         <div style={{ flex: 1, display: "flex", flexDirection: "column", padding: "48px 52px 20px" }}>
 
-          {/* Niche title */}
-          {show?.niche && (
+          {/* Show title */}
+          {show?.title && (
             <div style={{ textAlign: "center", marginBottom: 14, flexShrink: 0 }}>
               <span style={{ fontSize: 13, fontWeight: 800, color: "rgba(255,255,255,0.5)", letterSpacing: "0.18em", textTransform: "uppercase" }}>
-                {show.niche} Quiz
+                {show.title}
               </span>
             </div>
           )}
