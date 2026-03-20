@@ -10,7 +10,23 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY ?? "";
 
-// Fetch up to `count` unique photos in a single Pexels API call
+// Try Wikipedia first (great for brands, celebs, historical figures) — free, no key needed
+async function fetchWikipediaImage(query: string): Promise<string | null> {
+  try {
+    const title = query.trim().replace(/ /g, "_");
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      { headers: { "User-Agent": "OpenSchools-Quiz/1.0" } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as { thumbnail?: { source: string } };
+    return data.thumbnail?.source ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Fallback: Pexels (good for generic topics like "Dog Lovers", "Coffee")
 async function fetchPexelsImages(query: string, count: number): Promise<string[]> {
   if (!PEXELS_API_KEY) return [];
   try {
@@ -24,6 +40,16 @@ async function fetchPexelsImages(query: string, count: number): Promise<string[]
   } catch {
     return [];
   }
+}
+
+// Wikipedia image first, fall back to Pexels
+async function fetchImagesForNiche(niche: string, count: number): Promise<string[]> {
+  const wikiImage = await fetchWikipediaImage(niche);
+  if (wikiImage) {
+    // Wikipedia gives one canonical image — repeat it for all questions in the show
+    return Array(count).fill(wikiImage);
+  }
+  return fetchPexelsImages(niche, count);
 }
 
 // ElevenLabs TTS — best-in-class voice quality.
@@ -533,7 +559,7 @@ Output format:
     if (niche) {
       const missing = questions.filter((q) => !q.image_url);
       if (missing.length > 0) {
-        const images = await fetchPexelsImages(niche, missing.length);
+        const images = await fetchImagesForNiche(niche, missing.length);
         for (let i = 0; i < missing.length; i++) {
           if (images[i]) {
             await prisma.quizQuestion.update({ where: { id: missing[i]!.id }, data: { image_url: images[i] } });

@@ -1,29 +1,60 @@
 /**
  * backfill-images.mjs
  *
- * For every question that has no image_url, fetches relevant images from Pexels
- * using the show's niche — one API call per show (not per question).
+ * For every question that has no image_url, fetches images using:
+ *   1. Wikipedia (brands, celebs, historical topics) — free, no key
+ *   2. Pexels fallback (generic topics like "Dog Lovers", "Coffee")
  *
  * Usage:  PEXELS_API_KEY=xxx node scripts/backfill-images.mjs
  */
 
-const PEXELS_KEY = process.env.PEXELS_API_KEY;
-if (!PEXELS_KEY) { console.error("Set PEXELS_API_KEY env var"); process.exit(1); }
-
+const PEXELS_KEY = process.env.PEXELS_API_KEY ?? "";
 const API = process.env.API_URL ?? "https://api.openschools.space";
-const DELAY = 500; // ms between shows (1 Pexels call per show)
+const DELAY = 300;
 
 const log = (msg) => console.log(`[${new Date().toISOString()}] ${msg}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function pexelsBatch(query, count) {
-  const res = await fetch(
-    `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&page=1`,
-    { headers: { Authorization: PEXELS_KEY } }
-  );
-  if (!res.ok) { log(`Pexels error ${res.status} for "${query}"`); return []; }
-  const data = await res.json();
-  return data.photos.map((p) => p.src.large);
+async function fetchWikipediaImage(query) {
+  try {
+    const title = query.trim().replace(/ /g, "_");
+    const res = await fetch(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+      { headers: { "User-Agent": "OpenSchools-Quiz/1.0" } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.thumbnail?.source ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchPexelsImages(query, count) {
+  if (!PEXELS_KEY) return [];
+  try {
+    const res = await fetch(
+      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&page=1`,
+      { headers: { Authorization: PEXELS_KEY } }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return data.photos.map((p) => p.src.large);
+  } catch {
+    return [];
+  }
+}
+
+async function fetchImagesForNiche(niche, count) {
+  const wikiImage = await fetchWikipediaImage(niche);
+  if (wikiImage) {
+    log(`  Wikipedia ✓ for "${niche}"`);
+    return Array(count).fill(wikiImage);
+  }
+  const pexels = await fetchPexelsImages(niche, count);
+  if (pexels.length > 0) log(`  Pexels ✓ for "${niche}" (${pexels.length} photos)`);
+  else log(`  No images found for "${niche}"`);
+  return pexels;
 }
 
 async function main() {
@@ -41,8 +72,7 @@ async function main() {
 
     log(`Show ${show.id} "${show.title}" (${show.niche}) — ${missing.length} questions need images`);
 
-    const images = await pexelsBatch(show.niche, missing.length);
-    if (images.length === 0) { log(`  No images returned, skipping`); await sleep(DELAY); continue; }
+    const images = await fetchImagesForNiche(show.niche, missing.length);
 
     for (let i = 0; i < missing.length; i++) {
       const imageUrl = images[i];
