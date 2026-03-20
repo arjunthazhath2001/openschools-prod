@@ -10,48 +10,6 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY ?? "";
 
-// Try Wikipedia first (great for brands, celebs, historical figures) — free, no key needed
-async function fetchWikipediaImage(query: string): Promise<string | null> {
-  try {
-    const title = query.trim().replace(/ /g, "_");
-    const res = await fetch(
-      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
-      { headers: { "User-Agent": "OpenSchools-Quiz/1.0" } }
-    );
-    if (!res.ok) return null;
-    const data = await res.json() as { thumbnail?: { source: string } };
-    return data.thumbnail?.source ?? null;
-  } catch {
-    return null;
-  }
-}
-
-// Fallback: Pexels (good for generic topics like "Dog Lovers", "Coffee")
-async function fetchPexelsImages(query: string, count: number): Promise<string[]> {
-  if (!PEXELS_API_KEY) return [];
-  try {
-    const res = await fetch(
-      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&page=1`,
-      { headers: { Authorization: PEXELS_API_KEY } }
-    );
-    if (!res.ok) return [];
-    const data = await res.json() as { photos: { src: { large: string } }[] };
-    return data.photos.map((p) => p.src.large);
-  } catch {
-    return [];
-  }
-}
-
-// Wikipedia image first, fall back to Pexels
-async function fetchImagesForNiche(niche: string, count: number): Promise<string[]> {
-  const wikiImage = await fetchWikipediaImage(niche);
-  if (wikiImage) {
-    // Wikipedia gives one canonical image — repeat it for all questions in the show
-    return Array(count).fill(wikiImage);
-  }
-  return fetchPexelsImages(niche, count);
-}
-
 // ElevenLabs TTS — best-in-class voice quality.
 // Supports multiple API keys: ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, ELEVENLABS_API_KEY_3, …
 // When a key is exhausted (429 / quota error), the next key is tried automatically.
@@ -177,6 +135,30 @@ async function fetchWikimediaCommonsImage(subject: string): Promise<string | nul
   } catch {
     return null;
   }
+}
+
+async function fetchPexelsImages(query: string, count: number): Promise<string[]> {
+  if (!PEXELS_API_KEY) return [];
+  try {
+    const res = await fetch(
+      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&page=1`,
+      { headers: { Authorization: PEXELS_API_KEY } }
+    );
+    if (!res.ok) return [];
+    const data = await res.json() as { photos: { src: { large: string } }[] };
+    return data.photos.map((p) => p.src.large);
+  } catch {
+    return [];
+  }
+}
+
+// Wikipedia first (brands/celebs), then Wikimedia Commons, then Pexels as last resort
+async function fetchImagesForNiche(niche: string, count: number): Promise<string[]> {
+  const wikiImage = await fetchWikipediaImage(niche);
+  if (wikiImage) return Array(count).fill(wikiImage);
+  const commonsImage = await fetchWikimediaCommonsImage(niche);
+  if (commonsImage) return Array(count).fill(commonsImage);
+  return fetchPexelsImages(niche, count);
 }
 
 // ── In-memory buzz winner cache ────────────────────────────────────────────
