@@ -26,6 +26,9 @@ export default function QuizHomeClient() {
   const [bulkStatus, setBulkStatus] = useState<"idle" | "running" | "done">("idle");
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
   const bulkPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [movingId, setMovingId] = useState<number | null>(null);
+  const [moveTargets, setMoveTargets] = useState<Record<number, number>>({});
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -48,6 +51,28 @@ export default function QuizHomeClient() {
     setNewTitle("");
     await fetchShows();
     setCreating(false);
+  }
+
+  async function handleDeleteShow(showId: number) {
+    if (!confirm("Delete this show and all its questions? This cannot be undone.")) return;
+    setDeletingId(showId);
+    await fetch(`${API}/quiz/shows/${showId}`, { method: "DELETE" });
+    await fetchShows();
+    setDeletingId(null);
+  }
+
+  async function handleMoveShow(showId: number) {
+    const target = moveTargets[showId];
+    if (!target) return;
+    setMovingId(showId);
+    await fetch(`${API}/quiz/shows/${showId}/month`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ month: target }),
+    });
+    setMoveTargets((p) => { const n = { ...p }; delete n[showId]; return n; });
+    await fetchShows();
+    setMovingId(null);
   }
 
   async function handleRecordAll() {
@@ -128,6 +153,8 @@ export default function QuizHomeClient() {
         ) : shows.length === 0 ? (
           <p className="text-zinc-600 text-sm">No shows yet. Create one above.</p>
         ) : (() => {
+          const maxMonth = Math.max(...shows.map((s) => s.month_group), 1);
+          const monthOptions = Array.from({ length: maxMonth + 3 }, (_, i) => i + 1);
           const byMonth: Record<number, Show[]> = {};
           for (const s of shows) {
             (byMonth[s.month_group] ??= []).push(s);
@@ -170,13 +197,39 @@ export default function QuizHomeClient() {
                           )}
                         </div>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2 items-center">
                         <Link
                           href={`/quiz/${show.id}/host?token=${show.host_token}`}
                           className="px-4 py-2 rounded-lg bg-[#6c47ff] hover:bg-[#5a38e0] text-sm font-bold transition-colors"
                         >
                           Host Panel
                         </Link>
+                        {/* Move to month */}
+                        <select
+                          className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500"
+                          value={moveTargets[show.id] ?? ""}
+                          onChange={(e) => setMoveTargets((p) => ({ ...p, [show.id]: Number(e.target.value) }))}
+                        >
+                          <option value="" disabled>Move to…</option>
+                          {monthOptions.filter((m) => m !== show.month_group).map((m) => (
+                            <option key={m} value={m}>Month {m}</option>
+                          ))}
+                        </select>
+                        <button
+                          onClick={() => handleMoveShow(show.id)}
+                          disabled={!moveTargets[show.id] || movingId === show.id}
+                          className="px-3 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-xs font-bold transition-colors disabled:opacity-40"
+                        >
+                          {movingId === show.id ? "Moving…" : "Move"}
+                        </button>
+                        {/* Delete show */}
+                        <button
+                          onClick={() => handleDeleteShow(show.id)}
+                          disabled={deletingId === show.id}
+                          className="px-3 py-2 rounded-lg bg-red-900/60 hover:bg-red-800 text-red-400 text-xs font-bold transition-colors disabled:opacity-50 ml-auto"
+                        >
+                          {deletingId === show.id ? "Deleting…" : "Delete"}
+                        </button>
                       </div>
                     </div>
                   ))}

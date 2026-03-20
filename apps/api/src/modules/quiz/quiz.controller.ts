@@ -170,6 +170,24 @@ export const quizController = {
     res.json(show);
   },
 
+  async deleteShow(req: Request, res: Response) {
+    const id = Number(req.params["showId"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    await quizService.deleteShow(id);
+    res.json({ ok: true });
+  },
+
+  async moveShowToMonth(req: Request, res: Response) {
+    const id = Number(req.params["showId"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const { month } = req.body as { month?: number };
+    if (!Number.isInteger(month) || (month as number) < 1) {
+      res.status(400).json({ error: "month must be a positive integer" }); return;
+    }
+    const show = await quizService.moveShowToMonth(id, month as number);
+    res.json(show);
+  },
+
   async deleteQuestion(req: Request, res: Response) {
     const questionId = Number(req.params["questionId"]);
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }

@@ -7,6 +7,8 @@ const router = Router();
 router.get("/shows",                                         quizController.listShows);
 router.post("/shows",                                        quizController.createShow);
 router.get("/shows/:showId",                                 quizController.getShow);
+router.delete("/shows/:showId",                              quizController.deleteShow);
+router.patch("/shows/:showId/month",                         quizController.moveShowToMonth);
 router.post("/shows/:showId/end",                            quizController.endShow);
 
 // Contestants

@@ -591,6 +591,21 @@ Output format:
     });
   },
 
+  async deleteShow(showId: number) {
+    const questions = await prisma.quizQuestion.findMany({ where: { show_id: showId }, select: { id: true } });
+    const questionIds = questions.map((q) => q.id);
+    if (questionIds.length > 0) {
+      await prisma.quizBuzz.deleteMany({ where: { question_id: { in: questionIds } } });
+    }
+    await prisma.quizQuestion.deleteMany({ where: { show_id: showId } });
+    await prisma.quizContestant.deleteMany({ where: { show_id: showId } });
+    return prisma.quizShow.delete({ where: { id: showId } });
+  },
+
+  async moveShowToMonth(showId: number, month: number) {
+    return prisma.quizShow.update({ where: { id: showId }, data: { month_group: month } });
+  },
+
   async deleteQuestion(questionId: number) {
     // Delete child buzzes first to satisfy FK constraint
     await prisma.quizBuzz.deleteMany({ where: { question_id: questionId } });
