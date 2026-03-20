@@ -38,3 +38,6 @@ dist/
 
 # prisma generated client
 **/generated/prisma/
+
+# YouTube OAuth tokens — never commit these
+scripts/youtube-tokens.json

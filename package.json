@@ -19,6 +19,7 @@
     "node": ">=18"
   },
   "dependencies": {
+    "googleapis": "^171.4.0",
     "obs-websocket-js": "^5.0.8"
   }
 }
