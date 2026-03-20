@@ -31,6 +31,9 @@ function currentElevenLabsClient() {
 async function generateAndSaveAudio(text: string): Promise<string> {
   if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
 
+  // Reset index so each request tries all keys from the beginning
+  elevenLabsKeyIndex = 0;
+
   let lastError: unknown;
   for (let attempt = 0; attempt < elevenLabsKeys.length; attempt++) {
     try {
