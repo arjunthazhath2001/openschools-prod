@@ -10,18 +10,19 @@ const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 const PEXELS_API_KEY = process.env.PEXELS_API_KEY ?? "";
 
-async function fetchPexelsImage(query: string, page = 1): Promise<string | null> {
-  if (!PEXELS_API_KEY) return null;
+// Fetch up to `count` unique photos in a single Pexels API call
+async function fetchPexelsImages(query: string, count: number): Promise<string[]> {
+  if (!PEXELS_API_KEY) return [];
   try {
     const res = await fetch(
-      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=1&page=${page}`,
+      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=${count}&page=1`,
       { headers: { Authorization: PEXELS_API_KEY } }
     );
-    if (!res.ok) return null;
+    if (!res.ok) return [];
     const data = await res.json() as { photos: { src: { large: string } }[] };
-    return data.photos[0]?.src?.large ?? null;
+    return data.photos.map((p) => p.src.large);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -528,14 +529,14 @@ Output format:
       )
     );
 
-    // Fetch a unique Pexels image for each question using the niche as the search term
+    // Fetch unique Pexels images for all questions in one API call
     if (niche) {
-      for (let i = 0; i < questions.length; i++) {
-        const q = questions[i]!;
-        if (!q.image_url) {
-          const imageUrl = await fetchPexelsImage(niche, i + 1);
-          if (imageUrl) {
-            await prisma.quizQuestion.update({ where: { id: q.id }, data: { image_url: imageUrl } });
+      const missing = questions.filter((q) => !q.image_url);
+      if (missing.length > 0) {
+        const images = await fetchPexelsImages(niche, missing.length);
+        for (let i = 0; i < missing.length; i++) {
+          if (images[i]) {
+            await prisma.quizQuestion.update({ where: { id: missing[i]!.id }, data: { image_url: images[i] } });
           }
         }
       }
