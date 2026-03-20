@@ -499,7 +499,9 @@ Output format:
     });
 
     // Save hook + generate hook audio immediately (questions get audio on activate)
-    if (niche && hook) {
+    // Only update title/niche/hook when the show is fresh (no existing questions) —
+    // appending to a show that already has questions must never overwrite the show identity.
+    if (niche && hook && existingCount === 0) {
       const hookAudioUrl = await generateAndSaveAudio(hook).catch(() => null);
       await prisma.quizShow.update({
         where: { id: showId },
