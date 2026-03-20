@@ -476,6 +476,7 @@ Output format:
       await prisma.quizShow.update({
         where: { id: showId },
         data: {
+          title: `${niche} Quiz`,
           hook,
           hook_audio_url: hookAudioUrl,
           niche,
