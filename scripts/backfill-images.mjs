@@ -67,7 +67,7 @@ async function main() {
     if (!show.niche) { totalSkipped++; continue; }
 
     const full = await fetch(`${API}/quiz/shows/${show.id}`).then((r) => r.json());
-    const missing = full.questions.filter((q) => !q.image_url);
+    const missing = full.questions; // overwrite all — replace bad images too
     if (missing.length === 0) continue;
 
     log(`Show ${show.id} "${show.title}" (${show.niche}) — ${missing.length} questions need images`);

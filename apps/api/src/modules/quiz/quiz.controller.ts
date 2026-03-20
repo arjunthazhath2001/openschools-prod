@@ -180,9 +180,10 @@ export const quizController = {
   async updateQuestionImage(req: Request, res: Response) {
     const questionId = Number(req.params["questionId"]);
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }
-    const { image_url } = req.body as { image_url?: string };
-    if (!image_url) { res.status(400).json({ error: "image_url required" }); return; }
-    const q = await prisma.quizQuestion.update({ where: { id: questionId }, data: { image_url } });
+    const { image_url } = req.body as { image_url?: string | null };
+    // image_url can be a URL string (set) or null/empty string (clear)
+    const value = image_url || null;
+    const q = await prisma.quizQuestion.update({ where: { id: questionId }, data: { image_url: value } });
     res.json(q);
   },
 

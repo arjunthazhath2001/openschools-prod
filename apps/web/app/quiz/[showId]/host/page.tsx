@@ -119,6 +119,9 @@ export default function HostPanel() {
   const [titleEdit, setTitleEdit] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [savingTitle, setSavingTitle] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [imageEditId, setImageEditId] = useState<number | null>(null);
+  const [imageDraft, setImageDraft] = useState("");
 
   // Generate form state
   const [genCount, setGenCount] = useState(5);
@@ -258,6 +261,17 @@ export default function HostPanel() {
     await fetchShow();
   }
 
+  async function handleSaveImage(questionId: number, url: string) {
+    await fetch(`${API}/quiz/shows/${showId}/questions/${questionId}/image`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_url: url || null }),
+    });
+    setImageEditId(null);
+    setImageDraft("");
+    await fetchShow();
+  }
+
   if (loading) return (
     <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
       <p className="text-zinc-400">Loading…</p>
@@ -271,6 +285,7 @@ export default function HostPanel() {
   );
 
   return (
+    <>
     <div className="min-h-screen bg-zinc-950 text-white">
       <div className="max-w-3xl mx-auto p-6">
         {/* Header */}
@@ -529,12 +544,48 @@ export default function HostPanel() {
                           {q.status}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {q.image_url && (
-                          <img src={q.image_url} alt="" className="w-8 h-8 rounded-md object-cover flex-shrink-0" />
-                        )}
-                        <p className="text-white text-sm font-semibold">{q.question_text}</p>
-                      </div>
+                      <p className="text-white text-sm font-semibold mb-2">{q.question_text}</p>
+                      {/* Image management */}
+                      {q.image_url && imageEditId !== q.id && (
+                        <div className="relative inline-block mt-1">
+                          <img
+                            src={q.image_url}
+                            alt=""
+                            className="h-20 rounded-lg object-cover cursor-pointer"
+                            onClick={() => setLightboxUrl(q.image_url!)}
+                          />
+                          <div className="flex gap-1 mt-1">
+                            <button
+                              onClick={() => { setImageEditId(q.id); setImageDraft(""); }}
+                              className="text-xs px-2 py-0.5 rounded bg-zinc-700 hover:bg-zinc-600 text-zinc-300"
+                            >Replace</button>
+                            <button
+                              onClick={() => handleSaveImage(q.id, "")}
+                              className="text-xs px-2 py-0.5 rounded bg-red-900/60 hover:bg-red-800 text-red-400"
+                            >Delete</button>
+                          </div>
+                        </div>
+                      )}
+                      {!q.image_url && imageEditId !== q.id && (
+                        <button
+                          onClick={() => { setImageEditId(q.id); setImageDraft(""); }}
+                          className="text-xs px-2 py-0.5 rounded bg-zinc-700 hover:bg-zinc-600 text-zinc-400 mt-1"
+                        >+ Add image</button>
+                      )}
+                      {imageEditId === q.id && (
+                        <div className="flex gap-2 mt-2">
+                          <input
+                            autoFocus
+                            className="flex-1 bg-zinc-900 border border-zinc-600 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-[#6c47ff]"
+                            placeholder="Paste image URL (Cloudinary, etc.)"
+                            value={imageDraft}
+                            onChange={(e) => setImageDraft(e.target.value)}
+                            onKeyDown={(e) => { if (e.key === "Enter") handleSaveImage(q.id, imageDraft); if (e.key === "Escape") setImageEditId(null); }}
+                          />
+                          <button onClick={() => handleSaveImage(q.id, imageDraft)} className="text-xs px-3 py-1 rounded bg-[#6c47ff] hover:bg-[#5a38e0] text-white font-bold">Save</button>
+                          <button onClick={() => setImageEditId(null)} className="text-xs px-2 py-1 rounded bg-zinc-700 text-zinc-400">Cancel</button>
+                        </div>
+                      )}
                     </div>
                     <div className="flex gap-2 flex-shrink-0">
                       {q.status === "REVEALED" && (
@@ -582,5 +633,16 @@ export default function HostPanel() {
         </div>
       </div>
     </div>
+
+    {/* Lightbox */}
+    {lightboxUrl && (
+      <div
+        className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6"
+        onClick={() => setLightboxUrl(null)}
+      >
+        <img src={lightboxUrl} alt="" className="max-w-full max-h-full rounded-xl object-contain" />
+      </div>
+    )}
+    </>
   );
 }
