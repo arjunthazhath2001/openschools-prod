@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { prisma } from "@repo/database";
 import { quizService } from "./quiz.service.js";
 import { getIo } from "../../ws/socket.js";
 import { setQuestionActive } from "../../ws/quiz.ws.js";
@@ -174,6 +175,15 @@ export const quizController = {
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }
     await quizService.deleteQuestion(questionId);
     res.json({ ok: true });
+  },
+
+  async updateQuestionImage(req: Request, res: Response) {
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }
+    const { image_url } = req.body as { image_url?: string };
+    if (!image_url) { res.status(400).json({ error: "image_url required" }); return; }
+    const q = await prisma.quizQuestion.update({ where: { id: questionId }, data: { image_url } });
+    res.json(q);
   },
 
   // ── Game flow ─────────────────────────────────────────────────────────────
