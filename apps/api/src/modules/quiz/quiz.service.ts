@@ -607,11 +607,16 @@ Output format:
       include: { questions: { orderBy: { order_index: "asc" } } },
     });
 
+    console.error(`[replace] showId=${showId} questionId=${questionId} order_index=${order_index}`);
+    console.error(`[replace] show.title="${show.title}" show.niche="${show.niche}" show.is_image_based=${show.is_image_based}`);
+
     // Build dedup context from the questions that will remain
     const otherQuestions = show.questions.filter((q) => q.id !== questionId);
     const contextLines = otherQuestions
       .map((q) => `- Q${q.order_index + 1}: ${q.question_text}`)
       .join("\n");
+
+    console.error(`[replace] context questions:\n${contextLines || "(none)"}`);
 
     // Delete old question and its buzzes
     await prisma.quizBuzz.deleteMany({ where: { question_id: questionId } });
@@ -647,6 +652,8 @@ IMAGE RULE: ${imageMode}
 Return ONLY valid JSON (no markdown, no extra text):
 {"question_text":"...","options":["A","B","C","D"],"correct_index":0}`;
 
+      console.error(`[replace] sending niche prompt (targeting: "${show.niche}"):\n${prompt}`);
+
       const msg = await anthropic.messages.create({
         model: "claude-sonnet-4-6",
         max_tokens: 400,
@@ -654,9 +661,11 @@ Return ONLY valid JSON (no markdown, no extra text):
       });
 
       const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+      console.error(`[replace] Claude raw response: ${raw}`);
       const jsonStart = raw.indexOf("{");
       const jsonEnd = raw.lastIndexOf("}") + 1;
       newParsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
+      console.error(`[replace] parsed question: "${newParsed.question_text}"`);
     } else {
       const genreLabel = genre.replace(/_/g, " ").toLowerCase();
       const contextNote = contextLines
@@ -677,6 +686,8 @@ Rules:
 
 Format: {"question_text":"...","image_subject":"...","options":["A","B","C","D"],"correct_index":0}`;
 
+      console.error(`[replace] sending legacy prompt (genre: "${genreLabel}"):\n${prompt}`);
+
       const msg = await anthropic.messages.create({
         model: "claude-sonnet-4-6",
         max_tokens: 400,
@@ -684,9 +695,11 @@ Format: {"question_text":"...","image_subject":"...","options":["A","B","C","D"]
       });
 
       const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+      console.error(`[replace] Claude raw response: ${raw}`);
       const jsonStart = raw.indexOf("{");
       const jsonEnd = raw.lastIndexOf("}") + 1;
       newParsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
+      console.error(`[replace] parsed question: "${newParsed.question_text}"`);
     }
 
     // Fetch image
