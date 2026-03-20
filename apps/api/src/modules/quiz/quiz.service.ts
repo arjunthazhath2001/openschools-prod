@@ -8,6 +8,23 @@ import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
+const PEXELS_API_KEY = process.env.PEXELS_API_KEY ?? "";
+
+async function fetchPexelsImage(query: string, page = 1): Promise<string | null> {
+  if (!PEXELS_API_KEY) return null;
+  try {
+    const res = await fetch(
+      `https://api.pexels.com/v1/search?query=${encodeURIComponent(query)}&per_page=1&page=${page}`,
+      { headers: { Authorization: PEXELS_API_KEY } }
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as { photos: { src: { large: string } }[] };
+    return data.photos[0]?.src?.large ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ElevenLabs TTS — best-in-class voice quality.
 // Supports multiple API keys: ELEVENLABS_API_KEY, ELEVENLABS_API_KEY_2, ELEVENLABS_API_KEY_3, …
 // When a key is exhausted (429 / quota error), the next key is tried automatically.
@@ -510,6 +527,19 @@ Output format:
         })
       )
     );
+
+    // Fetch a unique Pexels image for each question using the niche as the search term
+    if (niche) {
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i]!;
+        if (!q.image_url) {
+          const imageUrl = await fetchPexelsImage(niche, i + 1);
+          if (imageUrl) {
+            await prisma.quizQuestion.update({ where: { id: q.id }, data: { image_url: imageUrl } });
+          }
+        }
+      }
+    }
 
     return { questions, tokens: tokenUsage };
   },
