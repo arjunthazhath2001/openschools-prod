@@ -636,16 +636,26 @@ Output format:
       const prompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${show.niche}".${contextNote}
 TASK: Generate exactly 1 replacement multiple-choice question.
 
-QUESTION RULES:
-- FACTS ONLY: Based on a real, verifiable, widely-accepted fact.
+QUESTION RULES (strictly follow these):
+- FACTS ONLY: Every question must be based on a real, verifiable, widely-accepted fact. The answer must be something anyone can look up and confirm — a specific number, name, place, or event. No subjective questions. No "research suggests" vagueness.
+- FORBIDDEN question types (reject these ideas immediately): "How often do X...?", "How long does Y last?", "How many times do couples...?", "Which sense fades...?" — these are subjective/unmeasurable and UNACCEPTABLE. If an answer could vary by person, culture, or situation, skip it.
 - Every question must trigger a "wait, WHAT?!" reaction — but the answer must be a confirmed, real fact
+- The correct answer should feel surprising or counterintuitive, but still verifiably true
 - NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
-- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only.
-- QUESTION STYLE: Who / What / How much / Which / Where style questions only. Direct and punchy.
-- MAX 6 WORDS per question text
-- EXACTLY 4 options. Options: single words or short phrases (max 3 words)
-- Wrong options must be plausible — same category as correct answer
+- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only. No complex vocabulary.
+- QUESTION STYLE: Use Who / What / How much / Which / Where style questions only. Direct and punchy.
+- MAX 6 WORDS per question text (strict — count them)
+- EXACTLY 4 options per question. Options: single words or short phrases (max 3 words)
 - NEVER true/false. Always 4 distinct options
+- Wrong options must be plausible — same category as correct answer
+- NO duplicate options within the question
+
+STYLE EXAMPLES — copy this exact vibe of curiosity + surprise:
+{"question_text":"What is the only organ that cannot get cancer?","options":["Liver","Heart","Kidney","Stomach"],"correct_index":1}
+{"question_text":"Which animal cannot sleep?","options":["Shark","Bullfrog","Dolphin","Horse"],"correct_index":1}
+{"question_text":"What part of the body heals the fastest?","options":["Lips","Eye","Tongue","Fingertip"],"correct_index":2}
+{"question_text":"What was the old name of Japan?","options":["Daegu","Nippon","Cathay","Siam"],"correct_index":1}
+{"question_text":"In which country is there no night in summer?","options":["Canada","Russia","Finland","Iceland"],"correct_index":2}
 
 IMAGE RULE: ${imageMode}
 
@@ -676,13 +686,16 @@ Return ONLY valid JSON (no markdown, no extra text):
 Genre: ${genreLabel}${contextNote}
 Generate exactly 1 multiple-choice question about ${genreLabel}.
 
-Rules:
-1. Question text: maximum 20 words.
-2. EXACTLY 4 options, each a SINGLE WORD only (e.g. "Paris", "1947", "Messi").
-3. Wrong options must be plausible — same category as correct answer.
+DIFFICULTY: Easy-to-medium. General audience should have a fair chance — common knowledge, popular facts — but still tricky. Wrong options must tempt people to second-guess.
+
+RULES:
+1. Question text: maximum 20 words. Write like you're talking to a 6th grader — simple, everyday words only.
+2. EXACTLY 4 options, each a SINGLE WORD only (e.g. "Paris", "1947", "Messi"). No phrases.
+3. Wrong options must be plausible — same category as the correct answer.
 4. correct_index: 0-based index of the correct option.
-5. Include "image_subject": a Wikipedia search term for a thematic/atmospheric image related to the topic — NOT the answer itself, NOT any of the 4 options.
-6. Return ONLY valid JSON — no markdown, no extra text.
+5. FACTS ONLY: The answer must be a real, verifiable, widely-accepted fact — not subjective or debatable.
+6. Include "image_subject": a Wikipedia search term for a thematic/atmospheric image related to the topic — NOT the answer itself, NOT any of the 4 options.
+7. Return ONLY valid JSON — no markdown, no extra text.
 
 Format: {"question_text":"...","image_subject":"...","options":["A","B","C","D"],"correct_index":0}`;
 
