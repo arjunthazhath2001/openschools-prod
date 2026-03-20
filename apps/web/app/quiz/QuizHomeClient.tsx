@@ -31,6 +31,7 @@ export default function QuizHomeClient() {
   const [moveTargets, setMoveTargets] = useState<Record<number, number>>({});
   const [replacingAllId, setReplacingAllId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [expandedMonths, setExpandedMonths] = useState<Set<number>>(new Set());
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -53,6 +54,14 @@ export default function QuizHomeClient() {
     setNewTitle("");
     await fetchShows();
     setCreating(false);
+  }
+
+  function toggleMonth(month: number) {
+    setExpandedMonths((prev) => {
+      const next = new Set(prev);
+      if (next.has(month)) next.delete(month); else next.add(month);
+      return next;
+    });
   }
 
   function toggleSelect(id: number) {
@@ -233,23 +242,40 @@ export default function QuizHomeClient() {
             .map(([month, monthShows]) => {
               const monthIds = monthShows.map((s) => s.id);
               const allMonthSelected = monthIds.every((id) => selectedIds.has(id));
+              const isExpanded = expandedMonths.has(Number(month));
               return (
-              <div key={month} className="mb-10">
-                <div className="flex items-center gap-3 mb-4">
-                  <h2 className="text-lg font-black text-white">Month {month}</h2>
+              <div key={month} className="mb-4">
+                {/* Month toggle header */}
+                <button
+                  onClick={() => toggleMonth(Number(month))}
+                  className="w-full flex items-center gap-3 py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 transition-colors mb-1 group"
+                >
+                  <span className="text-zinc-400 text-sm transition-transform duration-200" style={{ display: "inline-block", transform: isExpanded ? "rotate(90deg)" : "rotate(0deg)" }}>▶</span>
+                  <h2 className="text-base font-black text-white">Month {month}</h2>
                   <span className="text-xs text-zinc-500">{monthShows.length} shows</span>
-                  <button
-                    onClick={() => toggleSelectMonth(monthIds)}
-                    className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
-                  >
-                    {allMonthSelected ? "Deselect all" : "Select all"}
-                  </button>
-                  <div className="flex-1 h-px bg-zinc-800" />
+                  {selectedIds.size > 0 && monthIds.some((id) => selectedIds.has(id)) && (
+                    <span className="text-xs text-indigo-400 font-semibold">
+                      {monthIds.filter((id) => selectedIds.has(id)).length} selected
+                    </span>
+                  )}
+                  <div className="flex-1" />
                   {monthShows.filter(s => s.audio_ready).length === monthShows.length && (
                     <span className="text-xs text-emerald-400 font-bold">All Audio Ready ✓</span>
                   )}
-                </div>
-                <div className="flex flex-col gap-4">
+                </button>
+
+                {isExpanded && (
+                <div className="mb-6">
+                  {/* Select all row */}
+                  <div className="flex items-center gap-2 px-1 mb-3">
+                    <button
+                      onClick={() => toggleSelectMonth(monthIds)}
+                      className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors"
+                    >
+                      {allMonthSelected ? "Deselect all" : "Select all"}
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-4">
                   {monthShows.map((show, idx) => (
                     <div
                       key={show.id}
@@ -334,7 +360,9 @@ export default function QuizHomeClient() {
                       </div>
                     </div>
                   ))}
+                  </div>
                 </div>
+                )}
               </div>
               );
             })
