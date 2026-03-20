@@ -32,6 +32,8 @@ export default function QuizHomeClient() {
   const [replacingAllId, setReplacingAllId] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [expandedMonths, setExpandedMonths] = useState<Set<number>>(new Set());
+  const [rangeFrom, setRangeFrom] = useState(1);
+  const [rangeTo, setRangeTo] = useState(30);
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -80,6 +82,22 @@ export default function QuizHomeClient() {
       else monthShowIds.forEach((id) => next.add(id));
       return next;
     });
+  }
+
+  function selectRange(from: number, to: number) {
+    // Global order: sort by month_group asc, then id asc — same as display order
+    const ordered = [...shows].sort((a, b) =>
+      a.month_group !== b.month_group ? a.month_group - b.month_group : a.id - b.id
+    );
+    const slice = ordered.slice(from - 1, to); // 1-based
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      slice.forEach((s) => next.add(s.id));
+      return next;
+    });
+    // Also expand the months that contain these shows so they're visible
+    const monthsToOpen = new Set(slice.map((s) => s.month_group));
+    setExpandedMonths((prev) => new Set([...prev, ...monthsToOpen]));
   }
 
   async function handleRecordSelected() {
@@ -207,6 +225,59 @@ export default function QuizHomeClient() {
             </button>
           </div>
         </div>
+
+        {/* Range selector */}
+        {shows.length > 0 && (
+          <div className="rounded-2xl bg-zinc-900 p-4 mb-4 flex flex-wrap items-center gap-3">
+            <span className="text-xs text-zinc-400 font-semibold uppercase tracking-widest">Select range</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-zinc-500">From</span>
+              <input
+                type="number"
+                min={1}
+                max={shows.length}
+                value={rangeFrom}
+                onChange={(e) => setRangeFrom(Math.max(1, Number(e.target.value)))}
+                className="w-16 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white text-center focus:outline-none focus:border-indigo-500"
+              />
+              <span className="text-xs text-zinc-500">to</span>
+              <input
+                type="number"
+                min={1}
+                max={shows.length}
+                value={rangeTo}
+                onChange={(e) => setRangeTo(Math.max(1, Number(e.target.value)))}
+                className="w-16 bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white text-center focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            {/* Preset buttons */}
+            <div className="flex gap-1.5 flex-wrap">
+              {[[1,30],[31,60],[61,90],[91,120]].map(([f, t]) => (
+                <button
+                  key={f}
+                  onClick={() => { setRangeFrom(f!); setRangeTo(t!); }}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-xs transition-colors"
+                >
+                  {f}–{t}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => selectRange(rangeFrom, rangeTo)}
+              className="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors"
+            >
+              Select {Math.min(rangeTo, shows.length) - rangeFrom + 1} shows
+            </button>
+            {selectedIds.size > 0 && (
+              <button
+                onClick={() => setSelectedIds(new Set())}
+                className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Create new show */}
         <form onSubmit={handleCreate} className="rounded-2xl bg-zinc-900 p-5 mb-8 flex gap-3">
