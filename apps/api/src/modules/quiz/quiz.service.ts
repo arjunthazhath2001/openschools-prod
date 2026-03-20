@@ -669,22 +669,23 @@ Output format:
         ? "This is a visual identification question: show a famous person/animal/object and ask the viewer to identify it. The image_subject must be the exact person/thing being identified."
         : `Do NOT include image_subject. NEVER write visual identification questions — all questions must be pure fact-based trivia.`;
       const contextNote = contextLines
-        ? `\nThis quiz already has these questions — DO NOT repeat or closely resemble any of them:\n${contextLines}\n`
+        ? `\nThe quiz already has these questions:\n${contextLines}\n\nThese specific facts have already been used. Your job is to find ONE different specific fact about the same subject that has NOT been covered above. There are hundreds of interesting facts — think about: where they were born, their family, their companies and products, specific business deals, properties they own, education, early career, controversies, records they hold, daily habits, little-known trivia, events in their life. Pick one surprising fact that is DIFFERENT from everything listed above.\n`
         : "";
 
-      const prompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${show.niche}".${contextNote}
-TASK: Generate exactly 1 replacement multiple-choice question.
+      const prompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${show.niche}".
+${contextNote}
+TASK: Generate exactly 1 replacement multiple-choice question about a DIFFERENT specific fact (not covered above).
 
 QUESTION RULES (strictly follow these):
 - FACTS ONLY: Every question must be based on a real, verifiable, widely-accepted fact. The answer must be something anyone can look up and confirm — a specific number, name, place, or event. No subjective questions. No "research suggests" vagueness.
-- FORBIDDEN question types (reject these ideas immediately): "How often do X...?", "How long does Y last?", "How many times do couples...?", "Which sense fades...?" — these are subjective/unmeasurable and UNACCEPTABLE. If an answer could vary by person, culture, or situation, skip it.
+- FORBIDDEN question types: "How often do X...?", "How long does Y last?", "How many times...?" — subjective/unmeasurable. If an answer could vary by person, culture, or situation, skip it.
 - Every question must trigger a "wait, WHAT?!" reaction — but the answer must be a confirmed, real fact
 - The correct answer should feel surprising or counterintuitive, but still verifiably true
 - NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
 - LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only. No complex vocabulary.
-- QUESTION STYLE: Use Who / What / How much / Which / Where style questions only. Direct and punchy.
+- QUESTION STYLE: Who / What / How much / Which / Where only. Direct and punchy.
 - MAX 6 WORDS per question text (strict — count them)
-- EXACTLY 4 options per question. Options: single words or short phrases (max 3 words)
+- EXACTLY 4 options. Options: single words or short phrases (max 3 words)
 - NEVER true/false. Always 4 distinct options
 - Wrong options must be plausible — same category as correct answer
 - NO duplicate options within the question
