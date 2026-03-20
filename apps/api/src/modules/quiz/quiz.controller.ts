@@ -170,6 +170,13 @@ export const quizController = {
     res.json(show);
   },
 
+  async replaceAllQuestions(req: Request, res: Response) {
+    const id = Number(req.params["showId"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }
+    const show = await quizService.replaceAllQuestions(id);
+    res.json(show);
+  },
+
   async deleteShow(req: Request, res: Response) {
     const id = Number(req.params["showId"]);
     if (isNaN(id)) { res.status(400).json({ error: "Invalid showId" }); return; }

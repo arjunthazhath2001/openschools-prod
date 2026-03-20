@@ -316,15 +316,22 @@ export default function HostPanel() {
                 <button onClick={() => setTitleEdit(false)} className="px-3 py-1.5 rounded-lg bg-zinc-700 text-xs">Cancel</button>
               </div>
             ) : (
-              <div className="flex items-center gap-2 group">
-                <h1 className="text-2xl font-black">{show.title}</h1>
-                <button
-                  onClick={() => { setTitleDraft(show.title); setTitleEdit(true); }}
-                  className="text-zinc-600 hover:text-zinc-300 text-xs opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  ✎
-                </button>
-              </div>
+              <>
+                <div className="flex items-center gap-2 group">
+                  <h1 className="text-2xl font-black">{show.title}</h1>
+                  <button
+                    onClick={() => { setTitleDraft(show.title); setTitleEdit(true); }}
+                    className="text-zinc-600 hover:text-zinc-300 text-xs opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    ✎
+                  </button>
+                </div>
+                {show.niche && (
+                  <span className="mt-1 inline-block px-2.5 py-0.5 rounded-full bg-indigo-900/60 text-indigo-300 text-xs font-semibold">
+                    {show.niche}
+                  </span>
+                )}
+              </>
             )}
           </div>
           <div className="flex items-center gap-3">

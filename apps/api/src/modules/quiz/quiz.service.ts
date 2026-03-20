@@ -591,6 +591,30 @@ Output format:
     });
   },
 
+  async replaceAllQuestions(showId: number) {
+    const show = await prisma.quizShow.findUniqueOrThrow({
+      where: { id: showId },
+      include: { questions: { select: { id: true } } },
+    });
+
+    if (!show.niche) {
+      throw new Error("Show has no niche — cannot auto-replace all questions");
+    }
+
+    // Delete all existing questions and their buzzes
+    const questionIds = show.questions.map((q) => q.id);
+    if (questionIds.length > 0) {
+      await prisma.quizBuzz.deleteMany({ where: { question_id: { in: questionIds } } });
+      await prisma.quizQuestion.deleteMany({ where: { show_id: showId } });
+    }
+
+    // existingCount is now 0 → generateQuestions will also refresh hook + hook audio
+    await quizService.generateQuestions(showId, "GENERAL_KNOWLEDGE", 5, undefined, show.niche, show.is_image_based);
+
+    // Generate audio for all 5 new questions + hook
+    return quizService.generateAudioForShow(showId);
+  },
+
   async deleteShow(showId: number) {
     const questions = await prisma.quizQuestion.findMany({ where: { show_id: showId }, select: { id: true } });
     const questionIds = questions.map((q) => q.id);

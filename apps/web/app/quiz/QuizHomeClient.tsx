@@ -29,6 +29,7 @@ export default function QuizHomeClient() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [movingId, setMovingId] = useState<number | null>(null);
   const [moveTargets, setMoveTargets] = useState<Record<number, number>>({});
+  const [replacingAllId, setReplacingAllId] = useState<number | null>(null);
 
   function fetchShows() {
     return fetch(`${API}/quiz/shows`)
@@ -51,6 +52,15 @@ export default function QuizHomeClient() {
     setNewTitle("");
     await fetchShows();
     setCreating(false);
+  }
+
+  async function handleReplaceAll(showId: number) {
+    if (!confirm("Replace ALL 5 questions + audio for this show? This cannot be undone.")) return;
+    setReplacingAllId(showId);
+    const r = await fetch(`${API}/quiz/shows/${showId}/replace-all`, { method: "POST" });
+    if (!r.ok) { const err = await r.json(); alert(err.error ?? "Replace failed"); }
+    await fetchShows();
+    setReplacingAllId(null);
   }
 
   async function handleDeleteShow(showId: number) {
@@ -178,10 +188,15 @@ export default function QuizHomeClient() {
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-600 font-black text-sm w-6 text-right shrink-0">{idx + 1}</span>
                           <div>
-                          <h2 className="font-black text-lg">{show.title}</h2>
-                          <p className="text-zinc-500 text-xs mt-0.5">
-                            {show._count.questions} questions{show.niche ? ` · ${show.niche}` : ""}
-                          </p>
+                            <h2 className="font-black text-lg">{show.title}</h2>
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="text-zinc-500 text-xs">{show._count.questions} questions</span>
+                              {show.niche && (
+                                <span className="px-2 py-0.5 rounded-full bg-indigo-900/60 text-indigo-300 text-xs font-semibold">
+                                  {show.niche}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -204,6 +219,15 @@ export default function QuizHomeClient() {
                         >
                           Host Panel
                         </Link>
+                        {show.niche && (
+                          <button
+                            onClick={() => handleReplaceAll(show.id)}
+                            disabled={replacingAllId === show.id}
+                            className="px-3 py-2 rounded-lg bg-amber-700/60 hover:bg-amber-700 text-amber-300 text-xs font-bold transition-colors disabled:opacity-50"
+                          >
+                            {replacingAllId === show.id ? "Replacing All…" : "↺ Replace All"}
+                          </button>
+                        )}
                         {/* Move to month */}
                         <select
                           className="bg-zinc-800 border border-zinc-700 rounded-lg px-2 py-2 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500"
