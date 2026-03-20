@@ -33,9 +33,9 @@ function currentElevenLabsClient() {
 async function generateAndSaveAudio(text: string): Promise<string> {
   if (process.env.NODE_ENV === "development") console.log(`[audio] generating: "${text.slice(0, 60)}"`);
 
-  // Reset index so each request tries all keys from the beginning
-  elevenLabsKeyIndex = 0;
-
+  // Do NOT reset elevenLabsKeyIndex — stay on whichever key is currently active.
+  // Each time a key is exhausted (429/401) we permanently advance to the next one,
+  // so all keys get used in turn rather than key 1 bearing all load.
   let lastError: unknown;
   for (let attempt = 0; attempt < elevenLabsKeys.length; attempt++) {
     try {
@@ -59,7 +59,7 @@ async function generateAndSaveAudio(text: string): Promise<string> {
     } catch (err: any) {
       lastError = err;
       const status = err?.statusCode ?? err?.status ?? 0;
-      // 429 = quota/rate limit, 401 = invalid/exhausted key
+      // 429 = quota/rate limit, 401 = invalid/exhausted key — permanently advance to next key
       if (status === 429 || status === 401) {
         console.error(`[audio] Key ${elevenLabsKeyIndex + 1} exhausted (HTTP ${status}) — switching to next key`);
         elevenLabsKeyIndex++;
