@@ -202,8 +202,8 @@ export const quizService = {
   },
 
   async updateHook(showId: number, hook: string) {
-    // Regenerate hook audio with new text
-    const hookAudioUrl = await generateAndSaveAudio(hook).catch(() => null);
+    // Regenerate hook audio with new text — let errors propagate so the caller knows if it failed
+    const hookAudioUrl = await generateAndSaveAudio(hook);
     return prisma.quizShow.update({
       where: { id: showId },
       data: { hook, hook_audio_url: hookAudioUrl },
