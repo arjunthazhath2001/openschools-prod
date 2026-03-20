@@ -145,14 +145,17 @@ export default function QuizHomeClient() {
                   )}
                 </div>
                 <div className="flex flex-col gap-4">
-                  {monthShows.map((show) => (
+                  {monthShows.map((show, idx) => (
                     <div key={show.id} className="rounded-2xl bg-zinc-900 p-5">
                       <div className="flex items-start justify-between mb-4">
-                        <div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-zinc-600 font-black text-sm w-6 text-right shrink-0">{idx + 1}</span>
+                          <div>
                           <h2 className="font-black text-lg">{show.title}</h2>
                           <p className="text-zinc-500 text-xs mt-0.5">
                             {show._count.questions} questions{show.niche ? ` · ${show.niche}` : ""}
                           </p>
+                          </div>
                         </div>
                         <div className="flex items-center gap-2">
                           {show.audio_ready && (
