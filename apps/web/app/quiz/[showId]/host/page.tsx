@@ -110,6 +110,7 @@ export default function HostPanel() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [generatingAudio, setGeneratingAudio] = useState(false);
+  const [replacingId, setReplacingId] = useState<number | null>(null);
   const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
   const [recordStatus, setRecordStatus] = useState<"idle" | "recording" | "done" | "error">("idle");
   const recordPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -259,6 +260,14 @@ export default function HostPanel() {
   async function handleDeleteQuestion(questionId: number) {
     await del(`/shows/${showId}/questions/${questionId}`);
     await fetchShow();
+  }
+
+  async function handleReplaceQuestion(questionId: number) {
+    setReplacingId(questionId);
+    const r = await fetch(`${API}/quiz/shows/${showId}/questions/${questionId}/replace`, { method: "POST" });
+    if (!r.ok) { const err = await r.json(); alert(err.error ?? "Replace failed"); }
+    await fetchShow();
+    setReplacingId(null);
   }
 
   async function handleSaveImage(questionId: number, url: string) {
@@ -596,6 +605,13 @@ export default function HostPanel() {
                           Unreveal
                         </button>
                       )}
+                      <button
+                        onClick={() => handleReplaceQuestion(q.id)}
+                        disabled={replacingId === q.id}
+                        className="px-3 py-1.5 rounded-lg bg-amber-700/60 hover:bg-amber-700 text-amber-300 text-xs transition-colors disabled:opacity-50"
+                      >
+                        {replacingId === q.id ? "Replacing…" : "Replace"}
+                      </button>
                       <button
                         onClick={() => handleDeleteQuestion(q.id)}
                         className="px-3 py-1.5 rounded-lg bg-red-900/60 hover:bg-red-800 text-red-400 text-xs transition-colors"

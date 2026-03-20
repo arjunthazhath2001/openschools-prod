@@ -595,6 +595,153 @@ Output format:
     return prisma.quizQuestion.delete({ where: { id: questionId } });
   },
 
+  async replaceQuestion(showId: number, questionId: number) {
+    // Fetch the question being replaced and show data (including other questions for context)
+    const oldQ = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
+    const { order_index, genre } = oldQ;
+
+    const show = await prisma.quizShow.findUniqueOrThrow({
+      where: { id: showId },
+      include: { questions: { orderBy: { order_index: "asc" } } },
+    });
+
+    // Build dedup context from the questions that will remain
+    const otherQuestions = show.questions.filter((q) => q.id !== questionId);
+    const contextLines = otherQuestions
+      .map((q) => `- Q${q.order_index + 1}: ${q.question_text}`)
+      .join("\n");
+
+    // Delete old question and its buzzes
+    await prisma.quizBuzz.deleteMany({ where: { question_id: questionId } });
+    await prisma.quizQuestion.delete({ where: { id: questionId } });
+
+    // Generate 1 replacement question
+    let newParsed: { question_text: string; options: string[]; correct_index: number; image_subject?: string };
+
+    if (show.niche) {
+      const imageMode = show.is_image_based
+        ? "This is a visual identification question: show a famous person/animal/object and ask the viewer to identify it. The image_subject must be the exact person/thing being identified."
+        : `Do NOT include image_subject. NEVER write visual identification questions — all questions must be pure fact-based trivia.`;
+      const contextNote = contextLines
+        ? `\nThis quiz already has these questions — DO NOT repeat or closely resemble any of them:\n${contextLines}\n`
+        : "";
+
+      const prompt = `You write questions for a short-form video quiz (Instagram Reels / TikTok) targeting "${show.niche}".${contextNote}
+TASK: Generate exactly 1 replacement multiple-choice question.
+
+QUESTION RULES:
+- FACTS ONLY: Based on a real, verifiable, widely-accepted fact.
+- Every question must trigger a "wait, WHAT?!" reaction — but the answer must be a confirmed, real fact
+- NOT too easy (boring) and NOT too obscure — sweet spot: feels familiar but answer shocks
+- LANGUAGE: Write like you're talking to a 6th grader. Simple, everyday words only.
+- QUESTION STYLE: Who / What / How much / Which / Where style questions only. Direct and punchy.
+- MAX 6 WORDS per question text
+- EXACTLY 4 options. Options: single words or short phrases (max 3 words)
+- Wrong options must be plausible — same category as correct answer
+- NEVER true/false. Always 4 distinct options
+
+IMAGE RULE: ${imageMode}
+
+Return ONLY valid JSON (no markdown, no extra text):
+{"question_text":"...","options":["A","B","C","D"],"correct_index":0}`;
+
+      const msg = await anthropic.messages.create({
+        model: "claude-sonnet-4-6",
+        max_tokens: 400,
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+      const jsonStart = raw.indexOf("{");
+      const jsonEnd = raw.lastIndexOf("}") + 1;
+      newParsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
+    } else {
+      const genreLabel = genre.replace(/_/g, " ").toLowerCase();
+      const contextNote = contextLines
+        ? `\nThis quiz already has these questions — DO NOT repeat these topics:\n${contextLines}\n`
+        : "";
+
+      const prompt = `You are writing a single replacement question for a live quiz show.
+Genre: ${genreLabel}${contextNote}
+Generate exactly 1 multiple-choice question about ${genreLabel}.
+
+Rules:
+1. Question text: maximum 20 words.
+2. EXACTLY 4 options, each a SINGLE WORD only (e.g. "Paris", "1947", "Messi").
+3. Wrong options must be plausible — same category as correct answer.
+4. correct_index: 0-based index of the correct option.
+5. Include "image_subject": a Wikipedia search term for a thematic/atmospheric image related to the topic — NOT the answer itself, NOT any of the 4 options.
+6. Return ONLY valid JSON — no markdown, no extra text.
+
+Format: {"question_text":"...","image_subject":"...","options":["A","B","C","D"],"correct_index":0}`;
+
+      const msg = await anthropic.messages.create({
+        model: "claude-sonnet-4-6",
+        max_tokens: 400,
+        messages: [{ role: "user", content: prompt }],
+      });
+
+      const raw = (msg.content[0] as { type: string; text: string }).text.trim();
+      const jsonStart = raw.indexOf("{");
+      const jsonEnd = raw.lastIndexOf("}") + 1;
+      newParsed = JSON.parse(raw.slice(jsonStart, jsonEnd));
+    }
+
+    // Fetch image
+    let imageUrl: string | null = null;
+    if (newParsed.image_subject) {
+      imageUrl = show.niche
+        ? await fetchWikimediaCommonsImage(newParsed.image_subject)
+        : await fetchWikipediaImage(newParsed.image_subject);
+    }
+
+    // Server-side shuffle: randomise correct answer position
+    const correctWord = newParsed.options[newParsed.correct_index]!;
+    const newCorrectIndex = Math.floor(Math.random() * 4);
+    const wrongs = newParsed.options.filter((_, i) => i !== newParsed.correct_index);
+    const newOptions: string[] = [];
+    let w = 0;
+    for (let i = 0; i < 4; i++) {
+      newOptions.push(i === newCorrectIndex ? correctWord : wrongs[w++]!);
+    }
+
+    // Save at the same order_index so numbering stays intact
+    let newQ = await prisma.quizQuestion.create({
+      data: {
+        show_id: showId,
+        order_index,
+        genre: genre as any,
+        question_text: newParsed.question_text,
+        options: newOptions,
+        correct_index: newCorrectIndex,
+        image_url: imageUrl,
+      },
+    });
+
+    // Pexels fallback for niche mode
+    if (show.niche && !imageUrl) {
+      const images = await fetchImagesForNiche(show.niche, 1);
+      if (images[0]) {
+        newQ = await prisma.quizQuestion.update({
+          where: { id: newQ.id },
+          data: { image_url: images[0] },
+        });
+      }
+    }
+
+    // Generate audio immediately: "Question N. <question text>"
+    const spokenText = `Question ${order_index + 1}. ${newQ.question_text}`;
+    const audioUrl = await generateAndSaveAudio(spokenText).catch(() => null);
+    if (audioUrl) {
+      newQ = await prisma.quizQuestion.update({
+        where: { id: newQ.id },
+        data: { audio_url: audioUrl },
+      });
+    }
+
+    return newQ;
+  },
+
   async activateQuestion(questionId: number) {
     const q = await prisma.quizQuestion.findUniqueOrThrow({ where: { id: questionId } });
     // Allow re-activation of PENDING, ACTIVE, and BUZZED questions.

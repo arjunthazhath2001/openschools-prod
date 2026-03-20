@@ -177,6 +177,14 @@ export const quizController = {
     res.json({ ok: true });
   },
 
+  async replaceQuestion(req: Request, res: Response) {
+    const showId = Number(req.params["showId"]);
+    const questionId = Number(req.params["questionId"]);
+    if (isNaN(showId) || isNaN(questionId)) { res.status(400).json({ error: "Invalid showId or questionId" }); return; }
+    const newQuestion = await quizService.replaceQuestion(showId, questionId);
+    res.json(newQuestion);
+  },
+
   async updateQuestionImage(req: Request, res: Response) {
     const questionId = Number(req.params["questionId"]);
     if (isNaN(questionId)) { res.status(400).json({ error: "Invalid questionId" }); return; }

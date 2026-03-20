@@ -23,6 +23,7 @@ router.patch("/shows/:showId/video-path",                    quizController.save
 router.patch("/shows/:showId/title",                         quizController.updateTitle);
 router.patch("/shows/:showId/hook",                          quizController.updateHook);
 router.delete("/shows/:showId/questions/:questionId",        quizController.deleteQuestion);
+router.post("/shows/:showId/questions/:questionId/replace",  quizController.replaceQuestion);
 router.patch("/shows/:showId/questions/:questionId/image",   quizController.updateQuestionImage);
 
 // Game flow (host-only)
