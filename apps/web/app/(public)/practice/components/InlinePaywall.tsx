@@ -179,7 +179,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 border:     isDark ? "1px solid rgba(255,255,255,0.1)" : "1px solid rgba(59,130,246,0.2)",
               }}
             >
-              <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹100</div>
+              <div className="text-3xl font-bold mb-0.5" style={{ color: isDark ? "#fff" : "#111827" }}>₹220</div>
               <div className="text-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
                 per subject · per year · 1,000+ questions
               </div>
@@ -195,7 +195,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
                 boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)",
               }}
             >
-              {paying ? "Processing…" : "Proceed to Payment · ₹100"}
+              {paying ? "Processing…" : "Proceed to Payment · ₹220"}
             </button>
             <p className="text-xs max-w-xs" style={{ color: isDark ? "var(--muted)" : "#9CA3AF" }}>
               Each subject is purchased separately. Switch to any other subject and get 10 free questions before unlocking.

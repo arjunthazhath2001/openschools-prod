@@ -18,7 +18,7 @@ interface Subscription {
   syllabus: { id: number; title: string } | null;
 }
 
-const AMOUNT: Record<string, string> = { SINGLE: "₹100", ALL: "₹499" };
+const AMOUNT: Record<string, string> = { SINGLE: "₹220", ALL: "₹499" };
 
 export default function PurchasesPage() {
   const [subs,    setSubs]    = useState<Subscription[]>([]);
