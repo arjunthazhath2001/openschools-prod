@@ -127,6 +127,7 @@ export const academicRepository = {
     }),
 
   // ─── Slug lookup helpers (by ID) ─────────────────────────────────────────
+  getLanguageById:             (id: number) => prisma.language.findUnique({ where: { id } }),
   getInstitutionById:          (id: number) => prisma.institution.findUnique({ where: { id } }),
   getBoardById:                (id: number) => prisma.board.findUnique({ where: { id } }),
   getCountryById:              (id: number) => prisma.country.findUnique({ where: { id } }),
@@ -151,6 +152,7 @@ export const academicRepository = {
   findSpecializationByName: (name: string) => prisma.specialization.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
   findSemesterByNumber:     (number: number) => prisma.semester.findFirst({ where: { number } }),
   findCompetitiveExamByName:(name: string) => prisma.competitiveExam.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
+  findLanguageByName:       (name: string) => prisma.language.findFirst({ where: { name: { equals: name, mode: "insensitive" } } }),
 
   // ─── Syllabi ─────────────────────────────────────────────────────────────
   getSyllabi: (where: Record<string, unknown>) =>
@@ -171,6 +173,7 @@ export const academicRepository = {
         competitive_exam:      { select: { name: true } },
         exam_level:            { select: { name: true } },
         exam_paper:            { select: { name: true } },
+        medium:                { select: { name: true, code: true } },
       },
     }),
 
@@ -191,6 +194,7 @@ export const academicRepository = {
         exam_level:            { select: { name: true } },
         exam_paper:            { select: { name: true } },
         subject:               { select: { name: true } },
+        medium:                { select: { name: true, code: true } },
       },
     }),
 
@@ -209,6 +213,7 @@ export const academicRepository = {
         semester:              conn(data.semester_id),
         grade:                 conn(data.grade_id),
         competitive_exam:      conn(data.competitive_exam_id),
+        medium:                conn(data.medium_id),
         container_slug:        data.container_slug,
         title:                 data.title            ?? "",
         meta_title:            data.meta_title       ?? "",

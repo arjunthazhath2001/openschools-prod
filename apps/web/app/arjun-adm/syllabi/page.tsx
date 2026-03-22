@@ -19,6 +19,7 @@ interface Specialization    { id: number; name: string; program_id: number; }
 interface Semester          { id: number; number: number; }
 interface CompExam          { id: number; name: string; }
 interface Subject           { id: number; name: string; }
+interface Language          { id: number; name: string; code: string; }
 interface MasterMark        { id: number; value: number; is_active: boolean; }
 
 interface Syllabus {
@@ -427,6 +428,7 @@ export default function SyllabiPage() {
   const [compExams,        setCompExams]        = useState<CompExam[]>([]);
   const [subjects,         setSubjects]         = useState<Subject[]>([]);
   const [masterMarks,      setMasterMarks]      = useState<MasterMark[]>([]);
+  const [languages,        setLanguages]        = useState<Language[]>([]);
 
   // Syllabi list
   const [syllabi,        setSyllabi]        = useState<Syllabus[]>([]);
@@ -522,6 +524,7 @@ export default function SyllabiPage() {
   const [formSpec,    setFormSpec]    = useState("");
   const [formSem,     setFormSem]     = useState("");
   const [formExam,    setFormExam]    = useState("");
+  const [formMedium,  setFormMedium]  = useState("");
   const [formSubject, setFormSubject] = useState("");
   const [formTitle,   setFormTitle]   = useState("");
   const [formMeta,    setFormMeta]    = useState("");
@@ -552,10 +555,11 @@ export default function SyllabiPage() {
       fetch(`${API}/competitive-exams`).then((r) => r.json()),
       fetch(`${API}/academic/subjects`).then((r) => r.json()),
       fetch(`${API}/academic/master-marks`).then((r) => r.json()),
-    ]).then(([inst, cntry, brd, grd, uni, prog, spec, sem, exam, subj, marks]) => {
+      fetch(`${API}/languages`).then((r) => r.json()),
+    ]).then(([inst, cntry, brd, grd, uni, prog, spec, sem, exam, subj, marks, langs]) => {
       setInstitutions(inst); setCountries(cntry); setBoards(brd); setGrades(grd);
       setUniversities(uni); setPrograms(prog); setSpecializations(spec); setSemesters(sem);
-      setCompExams(exam); setSubjects(subj); setMasterMarks(marks);
+      setCompExams(exam); setSubjects(subj); setMasterMarks(marks); setLanguages(langs);
     }).catch(() => setError("Failed to load lookup data"));
   }, []);
 
@@ -755,6 +759,7 @@ export default function SyllabiPage() {
       if (formSpec)    body.specialization_id        = Number(formSpec);
       if (formSem)     body.semester_id              = Number(formSem);
       if (formExam)    body.competitive_exam_id      = Number(formExam);
+      if (formMedium)  body.medium_id                = Number(formMedium);
 
       const res = await fetch(`${API}/academic/syllabi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.message ?? `Server error: ${res.status}`); }
@@ -771,7 +776,7 @@ export default function SyllabiPage() {
   function resetForm() {
     setFormInstId(""); setFormCountry(""); setFormState(""); setFormBoard("");
     setFormGrade(""); setFormUni(""); setFormProgram(""); setFormSpec("");
-    setFormSem(""); setFormExam(""); setFormSubject(""); setFormTitle("");
+    setFormSem(""); setFormExam(""); setFormMedium(""); setFormSubject(""); setFormTitle("");
     setFormMeta(""); setFormMetaD("");
   }
 
@@ -1029,21 +1034,21 @@ export default function SyllabiPage() {
               <p className="text-gray-400 mb-1">Required:</p>
               <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>board<br/>grade<br/>subject</p>
               <p className="text-gray-400 mt-2 mb-1">Optional:</p>
-              <p className="font-mono text-gray-500 leading-relaxed">state<br/>title<br/>meta_title<br/>meta_description</p>
+              <p className="font-mono text-gray-500 leading-relaxed">state<br/>medium<br/>title<br/>meta_title<br/>meta_description</p>
             </div>
             <div>
               <p className="text-gray-300 font-medium mb-2">College (UG / PG)</p>
               <p className="text-gray-400 mb-1">Required:</p>
               <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>affiliated_university<br/>program<br/>semester<br/>subject</p>
               <p className="text-gray-400 mt-2 mb-1">Optional:</p>
-              <p className="font-mono text-gray-500 leading-relaxed">specialization<br/>title<br/>meta_title<br/>meta_description</p>
+              <p className="font-mono text-gray-500 leading-relaxed">specialization<br/>medium<br/>title<br/>meta_title<br/>meta_description</p>
             </div>
             <div>
               <p className="text-gray-300 font-medium mb-2">Competitive Exam</p>
               <p className="text-gray-400 mb-1">Required:</p>
               <p className="font-mono text-gray-200 leading-relaxed">institution<br/>country<br/>competitive_exam<br/>subject</p>
               <p className="text-gray-400 mt-2 mb-1">Optional:</p>
-              <p className="font-mono text-gray-500 leading-relaxed">title<br/>meta_title<br/>meta_description</p>
+              <p className="font-mono text-gray-500 leading-relaxed">medium<br/>title<br/>meta_title<br/>meta_description</p>
             </div>
           </div>
           <p className="text-xs text-gray-600 mt-3 border-t border-gray-800 pt-2">
@@ -1158,6 +1163,15 @@ export default function SyllabiPage() {
                 </select>
               </div>
             )}
+
+            {/* Medium of instruction */}
+            <div>
+              <label className="block text-xs text-gray-500 mb-1">Medium of Instruction</label>
+              <select value={formMedium} onChange={(e) => setFormMedium(e.target.value)} className={`${selectCls} w-full`}>
+                <option value="">None (medium-neutral)</option>
+                {languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-3">

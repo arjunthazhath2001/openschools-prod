@@ -40,12 +40,16 @@ async function generateSlug(data: {
   grade_id?:                 number;
   competitive_exam_id?:      number;
   subject_id:                number;
+  medium_id?:                number;
 }): Promise<string> {
   const institution = await academicRepository.getInstitutionById(data.institution_id);
   if (!institution) throw new Error(`Institution ${data.institution_id} not found`);
 
   const subject = await academicRepository.getSubjectById(data.subject_id);
   if (!subject) throw new Error(`Subject ${data.subject_id} not found`);
+
+  const medium      = data.medium_id ? await academicRepository.getLanguageById(data.medium_id) : null;
+  const mediumSuffix = medium ? `-${toSlug(medium.code)}` : "";
 
   const subjectSlug = toCamelCase(subject.name);
   const instName    = institution.name.toLowerCase();
@@ -69,7 +73,7 @@ async function generateSlug(data: {
       if (state) parts.push(toSlug(state.name));
     }
     parts.push(gradeSlug, subjectSlug);
-    return parts.join("-");
+    return parts.join("-") + mediumSuffix;
 
   } else if (instName === "ug" || instName === "pg") {
     // {prefix}-{university}-{program}[-{specAbbrev}]-sem{n}-{subjectCamelCase}
@@ -86,14 +90,14 @@ async function generateSlug(data: {
     const parts = [instName, toSlug(university.name), toSlug(program.name)];
     if (specialization) parts.push(toAbbrev(specialization.name));
     parts.push(`sem${semester.number}`, subjectSlug);
-    return parts.join("-");
+    return parts.join("-") + mediumSuffix;
 
   } else {
     // Competitive exam: compexam-{exam}-{subjectCamelCase}
     const exam = data.competitive_exam_id
       ? await academicRepository.getCompetitiveExamById(data.competitive_exam_id) : null;
     if (!exam) throw new Error("competitive_exam_id required for Competitive Exam syllabus");
-    return ["compexam", toSlug(exam.name), subjectSlug].join("-");
+    return ["compexam", toSlug(exam.name), subjectSlug].join("-") + mediumSuffix;
   }
 }
 
@@ -233,6 +237,7 @@ export const academicService = {
         const specName      = s("specialization");
         const semNumber     = n("semester");
         const examName      = s("competitive_exam");
+        const mediumName    = s("medium");
 
         if (boardName) {
           const board = await academicRepository.findBoardByName(boardName);
@@ -273,6 +278,11 @@ export const academicService = {
           const exam = await academicRepository.findCompetitiveExamByName(examName);
           if (!exam) throw new Error(`Competitive exam "${examName}" not found`);
           data.competitive_exam_id = exam.id;
+        }
+        if (mediumName) {
+          const lang = await academicRepository.findLanguageByName(mediumName);
+          if (!lang) throw new Error(`Language/medium "${mediumName}" not found`);
+          data.medium_id = lang.id;
         }
 
         const slug = await generateSlug(data);

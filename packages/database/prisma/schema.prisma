@@ -91,6 +91,7 @@ model Language {
 
   student_profiles           StudentProfile[]
   teacher_school_assignments TeacherSchoolAssignment[]
+  syllabi                    Syllabus[]
 
   @@map("languages")
 }
@@ -310,6 +311,7 @@ model Syllabus {
   exam_level_id            Int?
   exam_paper_id            Int?
   subject_id               Int
+  medium_id                Int?
   container_slug           String   @unique
   supermemory_api_key      String?
   has_exam_tracks          Boolean  @default(false)
@@ -337,6 +339,7 @@ model Syllabus {
   exam_level            ExamLevel?            @relation(fields: [exam_level_id], references: [id])
   exam_paper            ExamPaper?            @relation(fields: [exam_paper_id], references: [id])
   subject               Subject               @relation(fields: [subject_id], references: [id])
+  medium                Language?             @relation(fields: [medium_id], references: [id])
 
   units                        Unit[]
   syllabus_yearly_papers       SyllabusYearlyPaper[]
