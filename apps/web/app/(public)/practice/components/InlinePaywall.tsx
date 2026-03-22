@@ -140,7 +140,7 @@ export default function InlinePaywall({ userId, syllabusId, syllabusTitle, onSuc
               <h2 className="text-lg font-bold mb-2" style={{ color: isDark ? "#fff" : "#111827" }}>
                 Unlock {subjectLabel}
               </h2>
-              <p className="text-sm max-w-xs" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
+              <p className="text-sm max-w-xs mx-auto" style={{ color: isDark ? "var(--muted)" : "#6B7280" }}>
                 Free preview covers Unit 1 · Chapter 1 (up to 10 questions). Subscribe to unlock all units and chapters.
               </p>
             </div>
