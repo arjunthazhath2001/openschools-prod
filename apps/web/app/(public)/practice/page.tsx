@@ -570,16 +570,18 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
           {loading ? (
             <PracticePageSkeleton />
           ) : isPaywalled ? (
-            <div className="max-w-6xl mx-auto w-full">
-              <InlinePaywall
-                userId={dbUserId}
-                syllabusId={filters.syllabusId}
-                syllabusTitle={filters.syllabusTitle ?? undefined}
-                onSuccess={() => {
-                  setIsPaywalled(false);
-                  if (dbUserId) fetchSubStatus(dbUserId);
-                }}
-              />
+            <div className="flex items-center justify-center" style={{ minHeight: "calc(100vh - 10rem)" }}>
+              <div className="w-full max-w-xl">
+                <InlinePaywall
+                  userId={dbUserId}
+                  syllabusId={filters.syllabusId}
+                  syllabusTitle={filters.syllabusTitle ?? undefined}
+                  onSuccess={() => {
+                    setIsPaywalled(false);
+                    if (dbUserId) fetchSubStatus(dbUserId);
+                  }}
+                />
+              </div>
             </div>
           ) : questions.length === 0 && !hasFetchedRef.current ? (
             <PracticePageSkeleton />
