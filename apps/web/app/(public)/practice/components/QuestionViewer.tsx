@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -85,8 +85,58 @@ function MarkdownBody({ content }: { content: string }) {
     if (typeof window === "undefined") return restoreMath(rawHtml, blocks);
     return restoreMath(DOMPurify.sanitize(rawHtml), blocks);
   }, [rawHtml, blocks]);
+
+  const divRef = useRef<HTMLDivElement>(null);
+
+  // DEBUG: detect re-renders
+  console.log("[MarkdownBody] render — html length:", html.length);
+
+  useEffect(() => {
+    const container = divRef.current;
+    if (!container) return;
+
+    const tables = container.querySelectorAll("table");
+    console.log("[MarkdownBody] useEffect — tables found:", tables.length);
+
+    const cleanups: (() => void)[] = [];
+
+    tables.forEach((table, i) => {
+      let lastScrollLeft = table.scrollLeft;
+
+      const onScroll = () => {
+        console.log(`[Table ${i}] scroll → scrollLeft: ${table.scrollLeft} (was: ${lastScrollLeft})`);
+        if (table.scrollLeft === 0 && lastScrollLeft > 0) {
+          console.warn(`[Table ${i}] SNAP-BACK DETECTED — jumped from ${lastScrollLeft} to 0`);
+        }
+        lastScrollLeft = table.scrollLeft;
+      };
+
+      table.addEventListener("scroll", onScroll);
+      cleanups.push(() => table.removeEventListener("scroll", onScroll));
+
+      // Also watch parent chain for unexpected scrolls
+      let el: Element | null = table.parentElement;
+      while (el) {
+        const style = window.getComputedStyle(el);
+        const overflowX = style.overflowX;
+        if (overflowX === "auto" || overflowX === "scroll") {
+          const parent = el;
+          const parentOnScroll = () => {
+            console.log(`[Parent scroll container] tag=${parent.tagName} class="${parent.className}" scrollLeft=${parent.scrollLeft}`);
+          };
+          parent.addEventListener("scroll", parentOnScroll);
+          cleanups.push(() => parent.removeEventListener("scroll", parentOnScroll));
+        }
+        el = el.parentElement;
+      }
+    });
+
+    return () => cleanups.forEach(fn => fn());
+  }, [html]);
+
   return (
     <div
+      ref={divRef}
       suppressHydrationWarning
       className="markdown-body"
       dangerouslySetInnerHTML={{ __html: html }}
