@@ -899,7 +899,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(59,130,246,0.25)",
             }}
           >
-            {saved ? <><Check size={14} /> Saved!</> : "Save Filters"}
+            {saved ? <><Check size={14} /> Saved!</> : "Lock Filters"}
           </button>
         )}
 
