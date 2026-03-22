@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
@@ -78,7 +78,7 @@ function restoreMath(html: string, blocks: string[]): string {
   return html.replace(/KATEX_(\d+)_END/g, (_, i) => blocks[parseInt(i, 10)] ?? "");
 }
 
-function MarkdownBody({ content }: { content: string }) {
+const MarkdownBody = memo(function MarkdownBody({ content }: { content: string }) {
   const { text: mathSafe, blocks } = useMemo(() => extractMath(content), [content]);
   const rawHtml = useMemo(() => marked(mathSafe, { async: false }) as string, [mathSafe]);
   const html = useMemo(() => {
@@ -142,7 +142,7 @@ function MarkdownBody({ content }: { content: string }) {
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
-}
+});
 
 export default function QuestionViewer({ question, questionNumber, isSeen, view, onToggle, onVideoClick, onPrev, onNext, hasPrev, hasNext, totalCount, nav }: Props) {
   const content = view === "question" ? question.question_text : question.answer_text;

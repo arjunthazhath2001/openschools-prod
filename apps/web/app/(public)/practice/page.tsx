@@ -72,10 +72,6 @@ export default function PracticePage() {
   useEffect(() => { if (window.innerWidth < 1024) setSidebarOpen(true); }, []);
   const [showAuthGate, setShowAuthGate] = useState(false);
   const [isPaywalled, setIsPaywalled]   = useState(false);
-  // Fixed initial value avoids hydration mismatch (Math.random differs server vs client).
-  // The fluctuating useEffect below takes over immediately after mount.
-  const [onlineCount, setOnlineCount]   = useState(1065);
-
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
 
@@ -197,15 +193,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
     try { localStorage.setItem("openschools_saved_filters", JSON.stringify(f)); } catch { /* ignore */ }
   }, []);
 
-  // Fluctuate online count every 2–4 s by ±1–3, clamped to 100–180.
-  useEffect(() => {
-    const tick = () => {
-      setOnlineCount((n) => Math.min(1100, Math.max(1000, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
-    };
-    const schedule = () => setTimeout(() => { tick(); id = schedule(); }, 2000 + Math.random() * 2000);
-    let id = schedule();
-    return () => clearTimeout(id);
-  }, []);
 
   const current = questions[index] ?? null;
 
@@ -501,18 +488,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
               <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
             </Link>
 
-            {/* Online count pill — desktop only (sidebar already shows branding on desktop) */}
-            <div
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
-              style={
-                theme === "dark"
-                  ? { background: "rgba(37,99,235,0.12)", border: "1px solid rgba(59,130,246,0.3)", color: "#60a5fa" }
-                  : { background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.25)", color: "#2563eb" }
-              }
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              {onlineCount} online
-            </div>
           </div>
 
           <div className="flex items-center gap-3">

@@ -62,8 +62,6 @@ export default function PaperAnswerClient({
   const [paperTitle,   setPaperTitle]   = useState(initialTitle);
   const [paperSubject, setPaperSubject] = useState(initialSubject);
   const [error,        setError]        = useState(initialError);
-  const [onlineCount,  setOnlineCount]  = useState(1065);
-
   const [dbUserId,   setDbUserId]   = useState<number | null>(null);
   const [dbUsername, setDbUsername] = useState<string | null>(null);
   const [showAuthGate, setShowAuthGate] = useState(false);
@@ -118,16 +116,6 @@ export default function PaperAnswerClient({
     }
     window.addEventListener("usersync", onUserSync);
     return () => window.removeEventListener("usersync", onUserSync);
-  }, []);
-
-  // Fluctuate online count
-  useEffect(() => {
-    const schedule = () => setTimeout(() => {
-      setOnlineCount((n) => Math.min(1100, Math.max(1000, n + (Math.random() < 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3)))));
-      id = schedule();
-    }, 2000 + Math.random() * 2000);
-    let id = schedule();
-    return () => clearTimeout(id);
   }, []);
 
   const current = questions[index] ?? null;
@@ -203,19 +191,6 @@ export default function PaperAnswerClient({
           </Link>
 
           <div className="flex items-center gap-3">
-            {/* Online count */}
-            <div
-              className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium"
-              style={
-                theme === "dark"
-                  ? { background: "rgba(37,99,235,0.15)", border: "1px solid rgba(59,130,246,0.3)", color: "#93c5fd" }
-                  : { background: "rgba(37,99,235,0.08)", border: "1px solid rgba(59,130,246,0.25)", color: "#2563eb" }
-              }
-            >
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              {onlineCount} online
-            </div>
-
             {/* Paper context badge */}
             {paperTitle && (
               <div
