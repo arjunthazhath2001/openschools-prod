@@ -523,4 +523,40 @@ export const academicController = {
     const data = await academicService.getAllSubPageSlugsForSitemap();
     res.json(data);
   },
+
+  // ─── Questions (admin) ────────────────────────────────────────────────────
+  async getQuestions(req: Request, res: Response) {
+    const data = await academicService.getQuestions(Number(req.params.id));
+    res.json(data);
+  },
+
+  async createQuestion(req: Request, res: Response) {
+    try {
+      const result = await academicService.createQuestion(Number(req.params.id), req.body);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+
+  async updateQuestion(req: Request, res: Response) {
+    const result = await academicService.updateQuestion(Number(req.params.id), req.body);
+    res.json(result);
+  },
+
+  async deleteQuestion(req: Request, res: Response) {
+    await academicService.deleteQuestion(Number(req.params.id));
+    res.json({ message: "Deleted" });
+  },
+
+  // ─── Questions (public) ───────────────────────────────────────────────────
+  async getQuestionPublic(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug } = req.params;
+    const data = await academicService.getQuestionPublic(boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug);
+    if (!data) { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+
+  async getAllQuestionSlugsForSitemap(req: Request, res: Response) {
+    const data = await academicService.getAllQuestionSlugsForSitemap();
+    res.json(data);
+  },
 };

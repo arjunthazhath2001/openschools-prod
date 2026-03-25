@@ -115,4 +115,17 @@ router.get(
   academicController.getSubPagePublic,
 );
 
+// ─── Questions (admin CRUD) ───────────────────────────────────────────────────
+router.get("/sub-pages/:id/questions",   academicController.getQuestions);
+router.post("/sub-pages/:id/questions",  academicController.createQuestion);
+router.patch("/questions/:id",           academicController.updateQuestion);
+router.delete("/questions/:id",          academicController.deleteQuestion);
+
+// ─── Questions (public) ───────────────────────────────────────────────────────
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/sub-pages/:pageSlug/questions/:questionSlug",
+  academicController.getQuestionPublic,
+);
+router.get("/seo/questions/sitemap", academicController.getAllQuestionSlugsForSitemap);
+
 export default router;

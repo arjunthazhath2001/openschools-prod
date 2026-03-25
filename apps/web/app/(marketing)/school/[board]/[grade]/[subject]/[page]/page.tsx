@@ -8,9 +8,9 @@ export const revalidate = 3600;
 
 /* ─── Types ───────────────────────────────────────────────── */
 
-type SubPageFaq = { id: number; question: string; answer: string };
-
-type SiblingPage = { slug: string; page_type: string; title: string };
+type SubPageFaq      = { id: number; question: string; answer: string };
+type SiblingPage     = { slug: string; page_type: string; title: string };
+type QuestionSummary = { slug: string; question_number: number; meta_title: string };
 
 type SubPageDetail = {
   id:               number;
@@ -21,6 +21,7 @@ type SubPageDetail = {
   meta_description: string;
   content:          string;
   faqs:             SubPageFaq[];
+  questions:        QuestionSummary[];
   syllabus: {
     id:             number;
     title:          string;
@@ -126,6 +127,7 @@ export default async function SyllabusSubPage({
 
   const contentHtml = subPage.content ? await marked(subPage.content) : null;
   const faqs        = subPage.faqs ?? [];
+  const questions   = subPage.questions ?? [];
 
   const faqJsonLd = faqs.length > 0 ? {
     "@context": "https://schema.org",
@@ -213,6 +215,43 @@ export default async function SyllabusSubPage({
         {contentHtml && (
           <section>
             <div className="markdown-body text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+          </section>
+        )}
+
+        {/* ── Questions list (for chapter/author-solutions pages) ──── */}
+        {questions.length > 0 && (
+          <section className="space-y-5">
+            <h2 className="text-xl font-semibold text-white">
+              All Questions — {subPage.title}
+            </h2>
+            <p className="text-sm text-gray-400">
+              Click any question to view its complete step-by-step solution.
+            </p>
+            <div className="rounded-xl border border-gray-800 bg-gray-900 overflow-hidden">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-800 bg-gray-800/60">
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400 w-16">Q. No</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-400">Question</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {questions.map((q) => (
+                    <tr key={q.slug} className="border-b border-gray-800/50 last:border-0 hover:bg-gray-800/40 transition-colors">
+                      <td className="px-4 py-3 text-gray-500 font-mono text-xs">{q.question_number}</td>
+                      <td className="px-4 py-3">
+                        <Link
+                          href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${pageSlug}/${q.slug}`}
+                          className="text-blue-400 hover:text-blue-300 hover:underline transition-colors"
+                        >
+                          {q.meta_title || `Question ${q.question_number} Solution`}
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
 

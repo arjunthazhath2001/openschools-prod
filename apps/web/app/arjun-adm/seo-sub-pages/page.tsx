@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 
 const API      = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-full";
@@ -221,6 +222,9 @@ function SubPagePanel({ subPage, onRefresh }: { subPage: SubPage; onRefresh: () 
           <button onClick={() => setExpanded((v) => !v)} className={`${btnCls} bg-gray-800 text-gray-300 hover:bg-gray-700`}>
             {expanded ? "Collapse" : "Edit"}
           </button>
+          <Link href={`/arjun-adm/seo-sub-pages/questions/${subPage.id}`} className={`${btnCls} bg-green-700/20 text-green-400 hover:bg-green-700/30`}>
+            Questions
+          </Link>
           <button onClick={() => { setExpanded(true); setShowFaqs((v) => !v); }} className={`${btnCls} bg-indigo-700/20 text-indigo-400 hover:bg-indigo-700/30`}>
             FAQs
           </button>

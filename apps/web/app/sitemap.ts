@@ -46,6 +46,31 @@ type SubPageSitemapRow = {
   };
 };
 
+type QuestionSitemapRow = {
+  slug:       string;
+  updated_at: string;
+  sub_page: {
+    slug: string;
+    syllabus: {
+      board:   { slug: string } | null;
+      grade:   { slug: string } | null;
+      subject: { slug: string } | null;
+    };
+  };
+};
+
+async function getQuestionSlugs(): Promise<QuestionSitemapRow[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/questions/sitemap`, {
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
 async function getSubPageSlugs(): Promise<SubPageSitemapRow[]> {
   try {
     const res = await fetch(`${API}/academic/seo/sub-pages/sitemap`, {
@@ -76,7 +101,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/what-we-do`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
   ];
 
-  const [posts, learnSlugs, subPageRows] = await Promise.all([getPublishedPosts(), getLearnSlugs(), getSubPageSlugs()]);
+  const [posts, learnSlugs, subPageRows, questionRows] = await Promise.all([
+    getPublishedPosts(), getLearnSlugs(), getSubPageSlugs(), getQuestionSlugs(),
+  ]);
 
   const blogEntries: MetadataRoute.Sitemap = posts.map((post) => ({
     url:             `${BASE}/blog/${post.slug}`,
@@ -101,5 +128,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority:        0.8,
     }));
 
-  return [...staticPages, ...learnEntries, ...subPageEntries, ...blogEntries];
+  const questionEntries: MetadataRoute.Sitemap = questionRows
+    .filter((r) => r.sub_page.syllabus.board && r.sub_page.syllabus.grade && r.sub_page.syllabus.subject)
+    .map((r) => ({
+      url:             `${BASE}/school/${r.sub_page.syllabus.board!.slug}/${r.sub_page.syllabus.grade!.slug}/${r.sub_page.syllabus.subject!.slug}/${r.sub_page.slug}/${r.slug}`,
+      lastModified:    r.updated_at ? new Date(r.updated_at) : new Date(),
+      changeFrequency: "monthly" as const,
+      priority:        0.75,
+    }));
+
+  return [...staticPages, ...learnEntries, ...subPageEntries, ...questionEntries, ...blogEntries];
 }

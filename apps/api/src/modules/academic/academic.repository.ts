@@ -631,6 +631,109 @@ export const academicRepository = {
   deleteSubPageFaq: (id: number) =>
     prisma.syllabusSubPageFaq.delete({ where: { id } }),
 
+  // ─── Questions ────────────────────────────────────────────────────────────
+  getQuestions: (sub_page_id: number) =>
+    prisma.subPageQuestion.findMany({
+      where:   { sub_page_id },
+      orderBy: { sort_order: "asc" },
+    }),
+
+  getQuestionBySlug: (sub_page_id: number, slug: string) =>
+    prisma.subPageQuestion.findUnique({
+      where: { sub_page_id_slug: { sub_page_id, slug } },
+    }),
+
+  // Public: get one question with its chapter context (sibling questions + syllabus nav)
+  getQuestionPublic: (
+    boardSlug: string, gradeSlug: string, subjectSlug: string,
+    pageSlug: string, questionSlug: string,
+  ) =>
+    prisma.subPageQuestion.findFirst({
+      where: {
+        slug:      questionSlug,
+        is_active: true,
+        sub_page: {
+          slug:      pageSlug,
+          is_active: true,
+          syllabus: {
+            is_active: true,
+            board:   { slug: boardSlug },
+            grade:   { slug: gradeSlug },
+            subject: { slug: subjectSlug },
+          },
+        },
+      },
+      include: {
+        sub_page: {
+          select: {
+            id: true, slug: true, title: true, page_type: true,
+            questions: {
+              where:   { is_active: true },
+              orderBy: { sort_order: "asc" },
+              select:  { slug: true, question_number: true, meta_title: true },
+            },
+            syllabus: {
+              select: {
+                board:   { select: { name: true, slug: true } },
+                grade:   { select: { name: true, slug: true } },
+                subject: { select: { name: true, slug: true } },
+                syllabus_sub_pages: {
+                  where:   { is_active: true },
+                  orderBy: { sort_order: "asc" },
+                  select:  { slug: true, title: true, page_type: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    }),
+
+  createQuestion: (data: {
+    sub_page_id: number; question_number: number; slug: string;
+    question_text: string; answer_text: string;
+    meta_title: string; meta_description: string; sort_order: number;
+  }) => prisma.subPageQuestion.create({ data }),
+
+  updateQuestion: (id: number, data: any) =>
+    prisma.subPageQuestion.update({ where: { id }, data }),
+
+  deleteQuestion: (id: number) =>
+    prisma.subPageQuestion.delete({ where: { id } }),
+
+  // Sitemap: all active question slugs across all syllabi
+  getAllQuestionSlugsForSitemap: () =>
+    prisma.subPageQuestion.findMany({
+      where: {
+        is_active: true,
+        sub_page: {
+          is_active: true,
+          syllabus: {
+            is_active: true,
+            board:   { isNot: null },
+            grade:   { isNot: null },
+            subject: { isNot: null },
+          },
+        },
+      },
+      select: {
+        slug:       true,
+        updated_at: true,
+        sub_page: {
+          select: {
+            slug: true,
+            syllabus: {
+              select: {
+                board:   { select: { slug: true } },
+                grade:   { select: { slug: true } },
+                subject: { select: { slug: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+
   // Sitemap: all active sub-page slugs across all syllabi
   getAllSubPageSlugsForSitemap: () =>
     prisma.syllabusSubPage.findMany({

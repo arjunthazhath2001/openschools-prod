@@ -430,8 +430,9 @@ model SyllabusSubPage {
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
-  syllabus Syllabus             @relation(fields: [syllabus_id], references: [id])
-  faqs     SyllabusSubPageFaq[]
+  syllabus  Syllabus             @relation(fields: [syllabus_id], references: [id])
+  faqs      SyllabusSubPageFaq[]
+  questions SubPageQuestion[]
 
   @@unique([syllabus_id, slug])
   @@index([syllabus_id])
@@ -450,6 +451,27 @@ model SyllabusSubPageFaq {
 
   @@index([sub_page_id])
   @@map("syllabus_sub_page_faqs")
+}
+
+model SubPageQuestion {
+  id               Int      @id @default(autoincrement())
+  sub_page_id      Int
+  question_number  Int      // e.g. 3
+  slug             String   // e.g. "q-3"
+  question_text    String   @db.Text
+  answer_text      String   @db.Text
+  meta_title       String   @default("")
+  meta_description String   @default("")
+  is_active        Boolean  @default(true)
+  sort_order       Int      @default(0)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  sub_page SyllabusSubPage @relation(fields: [sub_page_id], references: [id], onDelete: Cascade)
+
+  @@unique([sub_page_id, slug])
+  @@index([sub_page_id])
+  @@map("sub_page_questions")
 }
 
 model Unit {

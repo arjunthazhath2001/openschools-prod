@@ -439,6 +439,33 @@ export const academicService = {
   updateSubPageFaq: (id: number, data: any) => academicRepository.updateSubPageFaq(id, data),
   deleteSubPageFaq: (id: number)             => academicRepository.deleteSubPageFaq(id),
 
+  // ─── Questions ──────────────────────────────────────────────────────────
+  getQuestions: (sub_page_id: number) => academicRepository.getQuestions(sub_page_id),
+
+  getQuestionPublic: (
+    boardSlug: string, gradeSlug: string, subjectSlug: string,
+    pageSlug: string, questionSlug: string,
+  ) => academicRepository.getQuestionPublic(boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug),
+
+  getAllQuestionSlugsForSitemap: () => academicRepository.getAllQuestionSlugsForSitemap(),
+
+  createQuestion: (sub_page_id: number, data: any) => {
+    const qNum = Number(data.question_number);
+    return academicRepository.createQuestion({
+      sub_page_id,
+      question_number:  qNum,
+      slug:             data.slug?.trim() || `q-${qNum}`,
+      question_text:    String(data.question_text    ?? "").trim(),
+      answer_text:      String(data.answer_text      ?? ""),
+      meta_title:       String(data.meta_title       ?? "").trim(),
+      meta_description: String(data.meta_description ?? "").trim(),
+      sort_order:       Number(data.sort_order ?? qNum),
+    });
+  },
+
+  updateQuestion: (id: number, data: any) => academicRepository.updateQuestion(id, data),
+  deleteQuestion: (id: number)             => academicRepository.deleteQuestion(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>
