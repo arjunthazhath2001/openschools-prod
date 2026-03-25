@@ -466,6 +466,69 @@ export const academicService = {
   updateQuestion: (id: number, data: any) => academicRepository.updateQuestion(id, data),
   deleteQuestion: (id: number)             => academicRepository.deleteQuestion(id),
 
+  // ─── Books ──────────────────────────────────────────────────────────────
+  getBooks:    (syllabus_id: number) => academicRepository.getBooks(syllabus_id),
+  getBookBySlug: (boardSlug: string, gradeSlug: string, subjectSlug: string, bookSlug: string) =>
+    academicRepository.getBookBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug),
+  getBooksForSyllabus: (b: string, g: string, s: string) => academicRepository.getBooksForSyllabus(b, g, s),
+  getAllBookSlugsForSitemap: () => academicRepository.getAllBookSlugsForSitemap(),
+  createBook: (syllabus_id: number, data: any) =>
+    academicRepository.createBook({
+      syllabus_id,
+      name:             String(data.name    ?? "").trim(),
+      author:           String(data.author  ?? "").trim(),
+      edition:          String(data.edition ?? "").trim(),
+      slug:             String(data.slug    ?? "").trim().toLowerCase(),
+      meta_title:       String(data.meta_title       ?? "").trim(),
+      meta_description: String(data.meta_description ?? "").trim(),
+      content:          String(data.content ?? ""),
+      sort_order:       Number(data.sort_order ?? 0),
+    }),
+  updateBook: (id: number, data: any) => academicRepository.updateBook(id, data),
+  deleteBook: (id: number)             => academicRepository.deleteBook(id),
+
+  // ─── Book Chapters ──────────────────────────────────────────────────────
+  getBookChapters: (book_id: number) => academicRepository.getBookChapters(book_id),
+  getChapterBySlug: (b: string, g: string, s: string, book: string, ch: string) =>
+    academicRepository.getChapterBySlug(b, g, s, book, ch),
+  getAllChapterSlugsForSitemap: () => academicRepository.getAllChapterSlugsForSitemap(),
+  createBookChapter: (book_id: number, data: any) => {
+    const num = Number(data.chapter_number);
+    return academicRepository.createBookChapter({
+      book_id,
+      chapter_number:   num,
+      name:             String(data.name ?? "").trim(),
+      slug:             data.slug?.trim().toLowerCase() || `ch-${num}`,
+      meta_title:       String(data.meta_title       ?? "").trim(),
+      meta_description: String(data.meta_description ?? "").trim(),
+      content:          String(data.content ?? ""),
+      sort_order:       Number(data.sort_order ?? num),
+    });
+  },
+  updateBookChapter: (id: number, data: any) => academicRepository.updateBookChapter(id, data),
+  deleteBookChapter: (id: number)             => academicRepository.deleteBookChapter(id),
+
+  // ─── Book Questions ─────────────────────────────────────────────────────
+  getBookQuestions: (chapter_id: number) => academicRepository.getBookQuestions(chapter_id),
+  getBookQuestionBySlug: (b: string, g: string, s: string, book: string, ch: string, q: string) =>
+    academicRepository.getBookQuestionBySlug(b, g, s, book, ch, q),
+  getAllBookQuestionSlugsForSitemap: () => academicRepository.getAllBookQuestionSlugsForSitemap(),
+  createBookQuestion: (chapter_id: number, data: any) => {
+    const qNum = Number(data.question_number);
+    return academicRepository.createBookQuestion({
+      chapter_id,
+      question_number:  qNum,
+      slug:             data.slug?.trim() || `q-${qNum}`,
+      question_text:    String(data.question_text    ?? "").trim(),
+      answer_text:      String(data.answer_text      ?? ""),
+      meta_title:       String(data.meta_title       ?? "").trim(),
+      meta_description: String(data.meta_description ?? "").trim(),
+      sort_order:       Number(data.sort_order ?? qNum),
+    });
+  },
+  updateBookQuestion: (id: number, data: any) => academicRepository.updateBookQuestion(id, data),
+  deleteBookQuestion: (id: number)             => academicRepository.deleteBookQuestion(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>

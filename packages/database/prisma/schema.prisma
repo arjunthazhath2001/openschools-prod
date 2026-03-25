@@ -358,6 +358,7 @@ model Syllabus {
   syllabus_config              SyllabusConfig[]
   subscriptions                Subscription[]
   syllabus_sub_pages           SyllabusSubPage[]
+  syllabus_books               SyllabusBook[]
 
   @@map("syllabi")
 }
@@ -472,6 +473,74 @@ model SubPageQuestion {
   @@unique([sub_page_id, slug])
   @@index([sub_page_id])
   @@map("sub_page_questions")
+}
+
+// ─── Book / Chapter / Question hierarchy ─────────────────────────────────────
+
+model SyllabusBook {
+  id               Int      @id @default(autoincrement())
+  syllabus_id      Int
+  name             String   // e.g. "T.S. Grewal's Double Entry Book Keeping"
+  author           String   // e.g. "T.S. Grewal"
+  edition          String   @default("")  // e.g. "2025-26"
+  slug             String   // e.g. "ts-grewal-2025-26"
+  meta_title       String   @default("")
+  meta_description String   @default("")
+  content          String   @db.Text
+  is_active        Boolean  @default(true)
+  sort_order       Int      @default(0)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  syllabus Syllabus      @relation(fields: [syllabus_id], references: [id])
+  chapters BookChapter[]
+
+  @@unique([syllabus_id, slug])
+  @@index([syllabus_id])
+  @@map("syllabus_books")
+}
+
+model BookChapter {
+  id               Int      @id @default(autoincrement())
+  book_id          Int
+  chapter_number   Int
+  name             String   // e.g. "Fundamentals of Partnership Firms"
+  slug             String   // e.g. "ch-2-fundamentals"
+  meta_title       String   @default("")
+  meta_description String   @default("")
+  content          String   @db.Text
+  is_active        Boolean  @default(true)
+  sort_order       Int      @default(0)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  book      SyllabusBook   @relation(fields: [book_id], references: [id], onDelete: Cascade)
+  questions BookQuestion[]
+
+  @@unique([book_id, slug])
+  @@index([book_id])
+  @@map("book_chapters")
+}
+
+model BookQuestion {
+  id               Int      @id @default(autoincrement())
+  chapter_id       Int
+  question_number  Int
+  slug             String   // e.g. "q-3"
+  question_text    String   @db.Text
+  answer_text      String   @db.Text
+  meta_title       String   @default("")
+  meta_description String   @default("")
+  is_active        Boolean  @default(true)
+  sort_order       Int      @default(0)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  chapter BookChapter @relation(fields: [chapter_id], references: [id], onDelete: Cascade)
+
+  @@unique([chapter_id, slug])
+  @@index([chapter_id])
+  @@map("book_questions")
 }
 
 model Unit {

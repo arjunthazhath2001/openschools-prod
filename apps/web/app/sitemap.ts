@@ -59,16 +59,51 @@ type QuestionSitemapRow = {
   };
 };
 
+type BookSitemapRow = {
+  slug: string; updated_at: string;
+  syllabus: { board: { slug: string } | null; grade: { slug: string } | null; subject: { slug: string } | null };
+};
+
+type BookChapterSitemapRow = {
+  slug: string; updated_at: string;
+  book: { slug: string; syllabus: { board: { slug: string } | null; grade: { slug: string } | null; subject: { slug: string } | null } };
+};
+
+type BookQuestionSitemapRow = {
+  slug: string; updated_at: string;
+  chapter: { slug: string; book: { slug: string; syllabus: { board: { slug: string } | null; grade: { slug: string } | null; subject: { slug: string } | null } } };
+};
+
 async function getQuestionSlugs(): Promise<QuestionSitemapRow[]> {
   try {
-    const res = await fetch(`${API}/academic/seo/questions/sitemap`, {
-      next: { revalidate: 3600 },
-    });
+    const res = await fetch(`${API}/academic/seo/questions/sitemap`, { next: { revalidate: 3600 } });
     if (!res.ok) return [];
     return res.json();
-  } catch {
-    return [];
-  }
+  } catch { return []; }
+}
+
+async function getBookSlugs(): Promise<BookSitemapRow[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/books/sitemap`, { next: { revalidate: 3600 } });
+    if (!res.ok) return [];
+    return res.json();
+  } catch { return []; }
+}
+
+async function getBookChapterSlugs(): Promise<BookChapterSitemapRow[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/chapters/sitemap`, { next: { revalidate: 3600 } });
+    if (!res.ok) return [];
+    return res.json();
+  } catch { return []; }
+}
+
+async function getBookQuestionSlugs(): Promise<BookQuestionSitemapRow[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/book-questions/sitemap`, { next: { revalidate: 3600 } });
+    if (!res.ok) return [];
+    return res.json();
+  } catch { return []; }
 }
 
 async function getSubPageSlugs(): Promise<SubPageSitemapRow[]> {
@@ -101,8 +136,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/what-we-do`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
   ];
 
-  const [posts, learnSlugs, subPageRows, questionRows] = await Promise.all([
+  const [posts, learnSlugs, subPageRows, questionRows, bookRows, bookChapterRows, bookQuestionRows] = await Promise.all([
     getPublishedPosts(), getLearnSlugs(), getSubPageSlugs(), getQuestionSlugs(),
+    getBookSlugs(), getBookChapterSlugs(), getBookQuestionSlugs(),
   ]);
 
   const blogEntries: MetadataRoute.Sitemap = posts.map((post) => ({
@@ -137,5 +173,32 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority:        0.75,
     }));
 
-  return [...staticPages, ...learnEntries, ...subPageEntries, ...questionEntries, ...blogEntries];
+  const bookEntries: MetadataRoute.Sitemap = bookRows
+    .filter((r) => r.syllabus.board && r.syllabus.grade && r.syllabus.subject)
+    .map((r) => ({
+      url:             `${BASE}/school/${r.syllabus.board!.slug}/${r.syllabus.grade!.slug}/${r.syllabus.subject!.slug}/books/${r.slug}`,
+      lastModified:    r.updated_at ? new Date(r.updated_at) : new Date(),
+      changeFrequency: "weekly" as const,
+      priority:        0.8,
+    }));
+
+  const bookChapterEntries: MetadataRoute.Sitemap = bookChapterRows
+    .filter((r) => r.book.syllabus.board && r.book.syllabus.grade && r.book.syllabus.subject)
+    .map((r) => ({
+      url:             `${BASE}/school/${r.book.syllabus.board!.slug}/${r.book.syllabus.grade!.slug}/${r.book.syllabus.subject!.slug}/books/${r.book.slug}/${r.slug}`,
+      lastModified:    r.updated_at ? new Date(r.updated_at) : new Date(),
+      changeFrequency: "weekly" as const,
+      priority:        0.78,
+    }));
+
+  const bookQuestionEntries: MetadataRoute.Sitemap = bookQuestionRows
+    .filter((r) => r.chapter.book.syllabus.board && r.chapter.book.syllabus.grade && r.chapter.book.syllabus.subject)
+    .map((r) => ({
+      url:             `${BASE}/school/${r.chapter.book.syllabus.board!.slug}/${r.chapter.book.syllabus.grade!.slug}/${r.chapter.book.syllabus.subject!.slug}/books/${r.chapter.book.slug}/${r.chapter.slug}/${r.slug}`,
+      lastModified:    r.updated_at ? new Date(r.updated_at) : new Date(),
+      changeFrequency: "monthly" as const,
+      priority:        0.75,
+    }));
+
+  return [...staticPages, ...learnEntries, ...subPageEntries, ...questionEntries, ...bookEntries, ...bookChapterEntries, ...bookQuestionEntries, ...blogEntries];
 }

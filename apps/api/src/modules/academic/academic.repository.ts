@@ -734,6 +734,151 @@ export const academicRepository = {
       },
     }),
 
+  // ─── Books ────────────────────────────────────────────────────────────────
+  getBooks: (syllabus_id: number) =>
+    prisma.syllabusBook.findMany({
+      where:   { syllabus_id },
+      orderBy: { sort_order: "asc" },
+      include: { chapters: { orderBy: { sort_order: "asc" }, select: { id: true, slug: true, name: true, chapter_number: true, is_active: true } } },
+    }),
+
+  getBookBySlug: (boardSlug: string, gradeSlug: string, subjectSlug: string, bookSlug: string) =>
+    prisma.syllabusBook.findFirst({
+      where: {
+        slug:      bookSlug,
+        is_active: true,
+        syllabus:  { is_active: true, board: { slug: boardSlug }, grade: { slug: gradeSlug }, subject: { slug: subjectSlug } },
+      },
+      include: {
+        chapters: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+          select:  { id: true, slug: true, name: true, chapter_number: true, meta_title: true, meta_description: true },
+        },
+        syllabus: { select: { board: { select: { name: true, slug: true } }, grade: { select: { name: true, slug: true } }, subject: { select: { name: true, slug: true } } } },
+      },
+    }),
+
+  createBook: (data: { syllabus_id: number; name: string; author: string; edition: string; slug: string; meta_title: string; meta_description: string; content: string; sort_order: number }) =>
+    prisma.syllabusBook.create({ data }),
+
+  updateBook: (id: number, data: any) => prisma.syllabusBook.update({ where: { id }, data }),
+  deleteBook: (id: number)             => prisma.syllabusBook.delete({ where: { id } }),
+
+  getAllBookSlugsForSitemap: () =>
+    prisma.syllabusBook.findMany({
+      where: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } },
+      select: { slug: true, updated_at: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } },
+    }),
+
+  // ─── Book Chapters ────────────────────────────────────────────────────────
+  getBookChapters: (book_id: number) =>
+    prisma.bookChapter.findMany({
+      where:   { book_id },
+      orderBy: { sort_order: "asc" },
+      include: { questions: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { id: true, slug: true, question_number: true, meta_title: true } } },
+    }),
+
+  getChapterBySlug: (boardSlug: string, gradeSlug: string, subjectSlug: string, bookSlug: string, chapterSlug: string) =>
+    prisma.bookChapter.findFirst({
+      where: {
+        slug:     chapterSlug,
+        is_active: true,
+        book: {
+          slug:     bookSlug,
+          is_active: true,
+          syllabus: { is_active: true, board: { slug: boardSlug }, grade: { slug: gradeSlug }, subject: { slug: subjectSlug } },
+        },
+      },
+      include: {
+        questions: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { slug: true, question_number: true, meta_title: true } },
+        book: {
+          select: {
+            id: true, slug: true, name: true, author: true, edition: true,
+            chapters: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { slug: true, chapter_number: true, name: true } },
+            syllabus: { select: { board: { select: { name: true, slug: true } }, grade: { select: { name: true, slug: true } }, subject: { select: { name: true, slug: true } } } },
+          },
+        },
+      },
+    }),
+
+  createBookChapter: (data: { book_id: number; chapter_number: number; name: string; slug: string; meta_title: string; meta_description: string; content: string; sort_order: number }) =>
+    prisma.bookChapter.create({ data }),
+
+  updateBookChapter: (id: number, data: any) => prisma.bookChapter.update({ where: { id }, data }),
+  deleteBookChapter: (id: number)             => prisma.bookChapter.delete({ where: { id } }),
+
+  getAllChapterSlugsForSitemap: () =>
+    prisma.bookChapter.findMany({
+      where: { is_active: true, book: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } } },
+      select: { slug: true, updated_at: true, book: { select: { slug: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } } } },
+    }),
+
+  // ─── Book Questions ───────────────────────────────────────────────────────
+  getBookQuestions: (chapter_id: number) =>
+    prisma.bookQuestion.findMany({
+      where:   { chapter_id },
+      orderBy: { sort_order: "asc" },
+    }),
+
+  getBookQuestionBySlug: (
+    boardSlug: string, gradeSlug: string, subjectSlug: string,
+    bookSlug: string, chapterSlug: string, questionSlug: string,
+  ) =>
+    prisma.bookQuestion.findFirst({
+      where: {
+        slug:      questionSlug,
+        is_active: true,
+        chapter: {
+          slug:      chapterSlug,
+          is_active: true,
+          book: {
+            slug:      bookSlug,
+            is_active: true,
+            syllabus:  { is_active: true, board: { slug: boardSlug }, grade: { slug: gradeSlug }, subject: { slug: subjectSlug } },
+          },
+        },
+      },
+      include: {
+        chapter: {
+          select: {
+            id: true, slug: true, name: true, chapter_number: true,
+            questions: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { slug: true, question_number: true, meta_title: true } },
+            book: {
+              select: {
+                id: true, slug: true, name: true, author: true, edition: true,
+                chapters: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { slug: true, chapter_number: true, name: true } },
+                syllabus: { select: { board: { select: { name: true, slug: true } }, grade: { select: { name: true, slug: true } }, subject: { select: { name: true, slug: true } } } },
+              },
+            },
+          },
+        },
+      },
+    }),
+
+  createBookQuestion: (data: { chapter_id: number; question_number: number; slug: string; question_text: string; answer_text: string; meta_title: string; meta_description: string; sort_order: number }) =>
+    prisma.bookQuestion.create({ data }),
+
+  updateBookQuestion: (id: number, data: any) => prisma.bookQuestion.update({ where: { id }, data }),
+  deleteBookQuestion: (id: number)             => prisma.bookQuestion.delete({ where: { id } }),
+
+  getAllBookQuestionSlugsForSitemap: () =>
+    prisma.bookQuestion.findMany({
+      where: { is_active: true, chapter: { is_active: true, book: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } } } },
+      select: {
+        slug: true, updated_at: true,
+        chapter: { select: { slug: true, book: { select: { slug: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } } } } },
+      },
+    }),
+
+  // Sidebar: all books for a syllabus (for subject hub page nav)
+  getBooksForSyllabus: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
+    prisma.syllabusBook.findMany({
+      where: { is_active: true, syllabus: { is_active: true, board: { slug: boardSlug }, grade: { slug: gradeSlug }, subject: { slug: subjectSlug } } },
+      orderBy: { sort_order: "asc" },
+      select:  { slug: true, name: true, author: true, edition: true },
+    }),
+
   // Sitemap: all active sub-page slugs across all syllabi
   getAllSubPageSlugsForSitemap: () =>
     prisma.syllabusSubPage.findMany({

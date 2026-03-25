@@ -128,4 +128,45 @@ router.get(
 );
 router.get("/seo/questions/sitemap", academicController.getAllQuestionSlugsForSitemap);
 
+// ─── Books (admin CRUD) ───────────────────────────────────────────────────────
+router.get("/syllabi/:id/books",   academicController.getBooks);
+router.post("/syllabi/:id/books",  academicController.createBook);
+router.patch("/books/:id",         academicController.updateBook);
+router.delete("/books/:id",        academicController.deleteBook);
+
+// ─── Book Chapters (admin CRUD) ───────────────────────────────────────────────
+router.get("/books/:id/chapters",      academicController.getBookChapters);
+router.post("/books/:id/chapters",     academicController.createBookChapter);
+router.patch("/book-chapters/:id",     academicController.updateBookChapter);
+router.delete("/book-chapters/:id",    academicController.deleteBookChapter);
+
+// ─── Book Questions (admin CRUD) ──────────────────────────────────────────────
+router.get("/book-chapters/:id/questions",  academicController.getBookQuestions);
+router.post("/book-chapters/:id/questions", academicController.createBookQuestion);
+router.patch("/book-questions/:id",         academicController.updateBookQuestion);
+router.delete("/book-questions/:id",        academicController.deleteBookQuestion);
+
+// ─── Books / Chapters / Questions (public) ────────────────────────────────────
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/books",
+  academicController.getBooksForSyllabus,
+);
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/books/:bookSlug",
+  academicController.getBookBySlug,
+);
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/books/:bookSlug/chapters/:chapterSlug",
+  academicController.getChapterBySlug,
+);
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/books/:bookSlug/chapters/:chapterSlug/questions/:questionSlug",
+  academicController.getBookQuestionBySlug,
+);
+
+// ─── Sitemap ─────────────────────────────────────────────────────────────────
+router.get("/seo/books/sitemap",    academicController.getAllBookSlugsForSitemap);
+router.get("/seo/chapters/sitemap", academicController.getAllChapterSlugsForSitemap);
+router.get("/seo/book-questions/sitemap", academicController.getAllBookQuestionSlugsForSitemap);
+
 export default router;

@@ -559,4 +559,83 @@ export const academicController = {
     const data = await academicService.getAllQuestionSlugsForSitemap();
     res.json(data);
   },
+
+  // ─── Books ────────────────────────────────────────────────────────────────
+  async getBooks(req: Request, res: Response) {
+    res.json(await academicService.getBooks(Number(req.params.id)));
+  },
+  async getBookBySlug(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug, bookSlug } = req.params;
+    const data = await academicService.getBookBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug);
+    if (!data) { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+  async getBooksForSyllabus(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug } = req.params;
+    res.json(await academicService.getBooksForSyllabus(boardSlug, gradeSlug, subjectSlug));
+  },
+  async getAllBookSlugsForSitemap(req: Request, res: Response) {
+    res.json(await academicService.getAllBookSlugsForSitemap());
+  },
+  async createBook(req: Request, res: Response) {
+    try { res.status(201).json(await academicService.createBook(Number(req.params.id), req.body)); }
+    catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateBook(req: Request, res: Response) {
+    res.json(await academicService.updateBook(Number(req.params.id), req.body));
+  },
+  async deleteBook(req: Request, res: Response) {
+    await academicService.deleteBook(Number(req.params.id));
+    res.json({ message: "Deleted" });
+  },
+
+  // ─── Book Chapters ────────────────────────────────────────────────────────
+  async getBookChapters(req: Request, res: Response) {
+    res.json(await academicService.getBookChapters(Number(req.params.id)));
+  },
+  async getChapterBySlug(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug } = req.params;
+    const data = await academicService.getChapterBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug);
+    if (!data) { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+  async getAllChapterSlugsForSitemap(req: Request, res: Response) {
+    res.json(await academicService.getAllChapterSlugsForSitemap());
+  },
+  async createBookChapter(req: Request, res: Response) {
+    try { res.status(201).json(await academicService.createBookChapter(Number(req.params.id), req.body)); }
+    catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateBookChapter(req: Request, res: Response) {
+    res.json(await academicService.updateBookChapter(Number(req.params.id), req.body));
+  },
+  async deleteBookChapter(req: Request, res: Response) {
+    await academicService.deleteBookChapter(Number(req.params.id));
+    res.json({ message: "Deleted" });
+  },
+
+  // ─── Book Questions ───────────────────────────────────────────────────────
+  async getBookQuestions(req: Request, res: Response) {
+    res.json(await academicService.getBookQuestions(Number(req.params.id)));
+  },
+  async getBookQuestionBySlug(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug, questionSlug } = req.params;
+    const data = await academicService.getBookQuestionBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug, questionSlug);
+    if (!data) { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+  async getAllBookQuestionSlugsForSitemap(req: Request, res: Response) {
+    res.json(await academicService.getAllBookQuestionSlugsForSitemap());
+  },
+  async createBookQuestion(req: Request, res: Response) {
+    try { res.status(201).json(await academicService.createBookQuestion(Number(req.params.id), req.body)); }
+    catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+  async updateBookQuestion(req: Request, res: Response) {
+    res.json(await academicService.updateBookQuestion(Number(req.params.id), req.body));
+  },
+  async deleteBookQuestion(req: Request, res: Response) {
+    await academicService.deleteBookQuestion(Number(req.params.id));
+    res.json({ message: "Deleted" });
+  },
 };
