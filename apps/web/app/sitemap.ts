@@ -36,6 +36,28 @@ async function getLearnSlugs(): Promise<string[]> {
   }
 }
 
+type SubPageSitemapRow = {
+  slug:       string;
+  updated_at: string;
+  syllabus: {
+    board:   { slug: string } | null;
+    grade:   { slug: string } | null;
+    subject: { slug: string } | null;
+  };
+};
+
+async function getSubPageSlugs(): Promise<SubPageSitemapRow[]> {
+  try {
+    const res = await fetch(`${API}/academic/seo/sub-pages/sitemap`, {
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) return [];
+    return res.json();
+  } catch {
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${BASE}/`,              priority: 1.0, changeFrequency: "weekly",  lastModified: new Date() },
@@ -54,7 +76,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/what-we-do`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
   ];
 
-  const [posts, learnSlugs] = await Promise.all([getPublishedPosts(), getLearnSlugs()]);
+  const [posts, learnSlugs, subPageRows] = await Promise.all([getPublishedPosts(), getLearnSlugs(), getSubPageSlugs()]);
 
   const blogEntries: MetadataRoute.Sitemap = posts.map((post) => ({
     url:             `${BASE}/blog/${post.slug}`,
@@ -70,5 +92,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified:    new Date(),
   }));
 
-  return [...staticPages, ...learnEntries, ...blogEntries];
+  const subPageEntries: MetadataRoute.Sitemap = subPageRows
+    .filter((r) => r.syllabus.board && r.syllabus.grade && r.syllabus.subject)
+    .map((r) => ({
+      url:             `${BASE}/school/${r.syllabus.board!.slug}/${r.syllabus.grade!.slug}/${r.syllabus.subject!.slug}/${r.slug}`,
+      lastModified:    r.updated_at ? new Date(r.updated_at) : new Date(),
+      changeFrequency: "weekly" as const,
+      priority:        0.8,
+    }));
+
+  return [...staticPages, ...learnEntries, ...subPageEntries, ...blogEntries];
 }

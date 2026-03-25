@@ -357,6 +357,7 @@ model Syllabus {
   syllabus_prompts             SyllabusPrompt[]
   syllabus_config              SyllabusConfig[]
   subscriptions                Subscription[]
+  syllabus_sub_pages           SyllabusSubPage[]
 
   @@map("syllabi")
 }
@@ -413,6 +414,42 @@ model SyllabusFaq {
 
   @@index([syllabus_id])
   @@map("syllabus_faqs")
+}
+
+model SyllabusSubPage {
+  id               Int      @id @default(autoincrement())
+  syllabus_id      Int
+  slug             String   // URL segment, e.g. "syllabus", "ts-grewal-solutions"
+  page_type        String   // template: "syllabus" | "revision-notes" | "important-questions" | "previous-year-papers" | "sample-papers" | "ncert-solutions" | "author-solutions" | "chapters" | "generic"
+  title            String
+  meta_title       String   @default("")
+  meta_description String   @default("")
+  content          String   @db.Text
+  is_active        Boolean  @default(true)
+  sort_order       Int      @default(0)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  syllabus Syllabus             @relation(fields: [syllabus_id], references: [id])
+  faqs     SyllabusSubPageFaq[]
+
+  @@unique([syllabus_id, slug])
+  @@index([syllabus_id])
+  @@map("syllabus_sub_pages")
+}
+
+model SyllabusSubPageFaq {
+  id          Int     @id @default(autoincrement())
+  sub_page_id Int
+  question    String  @db.Text
+  answer      String  @db.Text
+  sort_order  Int     @default(0)
+  is_active   Boolean @default(true)
+
+  sub_page SyllabusSubPage @relation(fields: [sub_page_id], references: [id], onDelete: Cascade)
+
+  @@index([sub_page_id])
+  @@map("syllabus_sub_page_faqs")
 }
 
 model Unit {

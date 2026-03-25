@@ -542,4 +542,117 @@ export const academicRepository = {
 
   deleteFaq: (id: number) =>
     prisma.syllabusFaq.delete({ where: { id } }),
+
+  // ─── Sub-pages (admin) ────────────────────────────────────────────────────
+  getSubPages: (syllabus_id: number) =>
+    prisma.syllabusSubPage.findMany({
+      where:   { syllabus_id },
+      orderBy: { sort_order: "asc" },
+      include: { faqs: { where: { is_active: true }, orderBy: { sort_order: "asc" } } },
+    }),
+
+  getSubPageBySlug: (syllabus_id: number, slug: string) =>
+    prisma.syllabusSubPage.findUnique({
+      where:   { syllabus_id_slug: { syllabus_id, slug } },
+      include: { faqs: { where: { is_active: true }, orderBy: { sort_order: "asc" } } },
+    }),
+
+  // Public: find sub-page by board/grade/subject slugs + page slug
+  getSubPagePublic: (boardSlug: string, gradeSlug: string, subjectSlug: string, pageSlug: string) =>
+    prisma.syllabusSubPage.findFirst({
+      where: {
+        slug:      pageSlug,
+        is_active: true,
+        syllabus: {
+          board:   { slug: boardSlug },
+          grade:   { slug: gradeSlug },
+          subject: { slug: subjectSlug },
+          is_active: true,
+        },
+      },
+      include: {
+        faqs:    { where: { is_active: true }, orderBy: { sort_order: "asc" } },
+        syllabus: {
+          select: {
+            id: true, title: true, container_slug: true,
+            board:   { select: { name: true, slug: true } },
+            grade:   { select: { name: true, slug: true } },
+            subject: { select: { name: true, slug: true } },
+            syllabus_sub_pages: {
+              where:   { is_active: true },
+              orderBy: { sort_order: "asc" },
+              select:  { slug: true, page_type: true, title: true },
+            },
+          },
+        },
+      },
+    }),
+
+  // List all active sub-pages for a syllabus (for nav / sitemap)
+  listSubPageSlugs: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
+    prisma.syllabusSubPage.findMany({
+      where: {
+        is_active: true,
+        syllabus: {
+          board:   { slug: boardSlug },
+          grade:   { slug: gradeSlug },
+          subject: { slug: subjectSlug },
+          is_active: true,
+        },
+      },
+      orderBy: { sort_order: "asc" },
+      select:  { slug: true, page_type: true, title: true },
+    }),
+
+  createSubPage: (data: {
+    syllabus_id: number; slug: string; page_type: string; title: string;
+    meta_title: string; meta_description: string; content: string; sort_order: number;
+  }) => prisma.syllabusSubPage.create({ data }),
+
+  updateSubPage: (id: number, data: any) =>
+    prisma.syllabusSubPage.update({ where: { id }, data }),
+
+  deleteSubPage: (id: number) =>
+    prisma.syllabusSubPage.delete({ where: { id } }),
+
+  // ─── Sub-page FAQs ────────────────────────────────────────────────────────
+  getSubPageFaqs: (sub_page_id: number) =>
+    prisma.syllabusSubPageFaq.findMany({
+      where:   { sub_page_id },
+      orderBy: { sort_order: "asc" },
+    }),
+
+  createSubPageFaq: (data: { sub_page_id: number; question: string; answer: string; sort_order: number }) =>
+    prisma.syllabusSubPageFaq.create({ data }),
+
+  updateSubPageFaq: (id: number, data: any) =>
+    prisma.syllabusSubPageFaq.update({ where: { id }, data }),
+
+  deleteSubPageFaq: (id: number) =>
+    prisma.syllabusSubPageFaq.delete({ where: { id } }),
+
+  // Sitemap: all active sub-page slugs across all syllabi
+  getAllSubPageSlugsForSitemap: () =>
+    prisma.syllabusSubPage.findMany({
+      where: {
+        is_active: true,
+        syllabus: {
+          is_active: true,
+          board:   { isNot: null },
+          grade:   { isNot: null },
+          subject: { isNot: null },
+        },
+      },
+      select: {
+        slug:    true,
+        updated_at: true,
+        syllabus: {
+          select: {
+            board:   { select: { slug: true } },
+            grade:   { select: { slug: true } },
+            subject: { select: { slug: true } },
+          },
+        },
+      },
+    }),
 };

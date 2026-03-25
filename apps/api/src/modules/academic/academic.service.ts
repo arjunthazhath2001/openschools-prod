@@ -396,6 +396,49 @@ export const academicService = {
   updateFaq: (id: number, data: any) => academicRepository.updateFaq(id, data),
   deleteFaq: (id: number)             => academicRepository.deleteFaq(id),
 
+  // ─── Sub-pages ──────────────────────────────────────────────────────────
+  getSubPages:    (syllabus_id: number) => academicRepository.getSubPages(syllabus_id),
+
+  getSubPageBySlug: (syllabus_id: number, slug: string) =>
+    academicRepository.getSubPageBySlug(syllabus_id, slug),
+
+  getSubPagePublic: (boardSlug: string, gradeSlug: string, subjectSlug: string, pageSlug: string) =>
+    academicRepository.getSubPagePublic(boardSlug, gradeSlug, subjectSlug, pageSlug),
+
+  listSubPageSlugs: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
+    academicRepository.listSubPageSlugs(boardSlug, gradeSlug, subjectSlug),
+
+  getAllSubPageSlugsForSitemap: () => academicRepository.getAllSubPageSlugsForSitemap(),
+
+  createSubPage: (syllabus_id: number, data: any) =>
+    academicRepository.createSubPage({
+      syllabus_id,
+      slug:             String(data.slug             ?? "").trim().toLowerCase(),
+      page_type:        String(data.page_type        ?? "generic").trim(),
+      title:            String(data.title            ?? "").trim(),
+      meta_title:       String(data.meta_title       ?? "").trim(),
+      meta_description: String(data.meta_description ?? "").trim(),
+      content:          String(data.content          ?? ""),
+      sort_order:       Number(data.sort_order ?? 0),
+    }),
+
+  updateSubPage: (id: number, data: any) => academicRepository.updateSubPage(id, data),
+  deleteSubPage: (id: number)             => academicRepository.deleteSubPage(id),
+
+  // ─── Sub-page FAQs ──────────────────────────────────────────────────────
+  getSubPageFaqs: (sub_page_id: number) => academicRepository.getSubPageFaqs(sub_page_id),
+
+  createSubPageFaq: (sub_page_id: number, data: any) =>
+    academicRepository.createSubPageFaq({
+      sub_page_id,
+      question:   String(data.question ?? "").trim(),
+      answer:     String(data.answer   ?? "").trim(),
+      sort_order: Number(data.sort_order ?? 0),
+    }),
+
+  updateSubPageFaq: (id: number, data: any) => academicRepository.updateSubPageFaq(id, data),
+  deleteSubPageFaq: (id: number)             => academicRepository.deleteSubPageFaq(id),
+
   // ─── Bulk: Units + Chapters + Subtopics ────────────────────────────────
   bulkUploadContent: async (
     rows: Array<{ syllabus_id: number; unit: string; chapter: string; subtopic: string }>

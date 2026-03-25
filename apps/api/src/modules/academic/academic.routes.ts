@@ -78,6 +78,7 @@ router.delete("/syllabus-config/:id",      academicController.deleteSyllabusConf
 
 // ─── SEO landing pages (public, no auth) ─────────────────────────────────────
 router.get("/seo/syllabi",                 academicController.getSeoSyllabusList);
+router.get("/seo/sub-pages/sitemap",       academicController.getAllSubPageSlugsForSitemap);
 router.get("/seo/:slug",                   academicController.getSyllabusLandingBySlug);
 
 // ─── Yearly papers ───────────────────────────────────────────────────────────
@@ -91,5 +92,27 @@ router.get("/syllabi/:id/faqs",   academicController.getFaqs);
 router.post("/syllabi/:id/faqs",  academicController.createFaq);
 router.patch("/faqs/:id",         academicController.updateFaq);
 router.delete("/faqs/:id",        academicController.deleteFaq);
+
+// ─── Sub-pages (admin CRUD) ───────────────────────────────────────────────────
+router.get("/syllabi/:id/sub-pages",     academicController.getSubPages);
+router.post("/syllabi/:id/sub-pages",    academicController.createSubPage);
+router.patch("/sub-pages/:id",           academicController.updateSubPage);
+router.delete("/sub-pages/:id",          academicController.deleteSubPage);
+
+// ─── Sub-page FAQs (admin CRUD) ───────────────────────────────────────────────
+router.get("/sub-pages/:id/faqs",        academicController.getSubPageFaqs);
+router.post("/sub-pages/:id/faqs",       academicController.createSubPageFaq);
+router.patch("/sub-page-faqs/:id",       academicController.updateSubPageFaq);
+router.delete("/sub-page-faqs/:id",      academicController.deleteSubPageFaq);
+
+// ─── Sub-pages (public) ───────────────────────────────────────────────────────
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/sub-pages",
+  academicController.listSubPageSlugs,
+);
+router.get(
+  "/school/boards/:boardSlug/grades/:gradeSlug/subjects/:subjectSlug/sub-pages/:pageSlug",
+  academicController.getSubPagePublic,
+);
 
 export default router;

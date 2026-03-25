@@ -450,4 +450,77 @@ export const academicController = {
     await academicService.deleteFaq(id);
     res.json({ message: "Deleted" });
   },
+
+  // ─── Sub-pages (admin) ────────────────────────────────────────────────────
+  async getSubPages(req: Request, res: Response) {
+    const id   = Number(req.params.id);
+    const data = await academicService.getSubPages(id);
+    res.json(data);
+  },
+
+  async createSubPage(req: Request, res: Response) {
+    try {
+      const id     = Number(req.params.id);
+      const result = await academicService.createSubPage(id, req.body);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+
+  async updateSubPage(req: Request, res: Response) {
+    const id     = Number(req.params.id);
+    const result = await academicService.updateSubPage(id, req.body);
+    res.json(result);
+  },
+
+  async deleteSubPage(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    await academicService.deleteSubPage(id);
+    res.json({ message: "Deleted" });
+  },
+
+  // ─── Sub-page FAQs (admin) ────────────────────────────────────────────────
+  async getSubPageFaqs(req: Request, res: Response) {
+    const id   = Number(req.params.id);
+    const data = await academicService.getSubPageFaqs(id);
+    res.json(data);
+  },
+
+  async createSubPageFaq(req: Request, res: Response) {
+    try {
+      const id     = Number(req.params.id);
+      const result = await academicService.createSubPageFaq(id, req.body);
+      res.status(201).json(result);
+    } catch (err: any) { res.status(400).json({ message: err?.message ?? "Failed" }); }
+  },
+
+  async updateSubPageFaq(req: Request, res: Response) {
+    const id     = Number(req.params.id);
+    const result = await academicService.updateSubPageFaq(id, req.body);
+    res.json(result);
+  },
+
+  async deleteSubPageFaq(req: Request, res: Response) {
+    const id = Number(req.params.id);
+    await academicService.deleteSubPageFaq(id);
+    res.json({ message: "Deleted" });
+  },
+
+  // ─── Sub-pages (public) ───────────────────────────────────────────────────
+  async getSubPagePublic(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug, pageSlug } = req.params;
+    const data = await academicService.getSubPagePublic(boardSlug, gradeSlug, subjectSlug, pageSlug);
+    if (!data) { res.status(404).json({ message: "Not found" }); return; }
+    res.json(data);
+  },
+
+  async listSubPageSlugs(req: Request, res: Response) {
+    const { boardSlug, gradeSlug, subjectSlug } = req.params;
+    const data = await academicService.listSubPageSlugs(boardSlug, gradeSlug, subjectSlug);
+    res.json(data);
+  },
+
+  async getAllSubPageSlugsForSitemap(req: Request, res: Response) {
+    const data = await academicService.getAllSubPageSlugsForSitemap();
+    res.json(data);
+  },
 };
