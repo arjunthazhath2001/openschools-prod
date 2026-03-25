@@ -708,12 +708,7 @@ export const academicRepository = {
         is_active: true,
         sub_page: {
           is_active: true,
-          syllabus: {
-            is_active: true,
-            board:   { isNot: null },
-            grade:   { isNot: null },
-            subject: { isNot: null },
-          },
+          syllabus: { is_active: true },
         },
       },
       select: {
@@ -767,7 +762,7 @@ export const academicRepository = {
 
   getAllBookSlugsForSitemap: () =>
     prisma.syllabusBook.findMany({
-      where: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } },
+      where: { is_active: true, syllabus: { is_active: true } },
       select: { slug: true, updated_at: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } },
     }),
 
@@ -810,7 +805,7 @@ export const academicRepository = {
 
   getAllChapterSlugsForSitemap: () =>
     prisma.bookChapter.findMany({
-      where: { is_active: true, book: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } } },
+      where: { is_active: true, book: { is_active: true, syllabus: { is_active: true } } },
       select: { slug: true, updated_at: true, book: { select: { slug: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } } } },
     }),
 
@@ -864,7 +859,7 @@ export const academicRepository = {
 
   getAllBookQuestionSlugsForSitemap: () =>
     prisma.bookQuestion.findMany({
-      where: { is_active: true, chapter: { is_active: true, book: { is_active: true, syllabus: { is_active: true, board: { isNot: null }, grade: { isNot: null }, subject: { isNot: null } } } } },
+      where: { is_active: true, chapter: { is_active: true, book: { is_active: true, syllabus: { is_active: true } } } },
       select: {
         slug: true, updated_at: true,
         chapter: { select: { slug: true, book: { select: { slug: true, syllabus: { select: { board: { select: { slug: true } }, grade: { select: { slug: true } }, subject: { select: { slug: true } } } } } } } },
@@ -884,12 +879,7 @@ export const academicRepository = {
     prisma.syllabusSubPage.findMany({
       where: {
         is_active: true,
-        syllabus: {
-          is_active: true,
-          board:   { isNot: null },
-          grade:   { isNot: null },
-          subject: { isNot: null },
-        },
+        syllabus: { is_active: true },
       },
       select: {
         slug:    true,

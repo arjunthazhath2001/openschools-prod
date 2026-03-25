@@ -508,14 +508,14 @@ export const academicController = {
   // ─── Sub-pages (public) ───────────────────────────────────────────────────
   async getSubPagePublic(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug, pageSlug } = req.params;
-    const data = await academicService.getSubPagePublic(boardSlug, gradeSlug, subjectSlug, pageSlug);
+    const data = await academicService.getSubPagePublic(String(boardSlug), String(gradeSlug), String(subjectSlug), String(pageSlug));
     if (!data) { res.status(404).json({ message: "Not found" }); return; }
     res.json(data);
   },
 
   async listSubPageSlugs(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug } = req.params;
-    const data = await academicService.listSubPageSlugs(boardSlug, gradeSlug, subjectSlug);
+    const data = await academicService.listSubPageSlugs(String(boardSlug), String(gradeSlug), String(subjectSlug));
     res.json(data);
   },
 
@@ -550,7 +550,7 @@ export const academicController = {
   // ─── Questions (public) ───────────────────────────────────────────────────
   async getQuestionPublic(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug } = req.params;
-    const data = await academicService.getQuestionPublic(boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug);
+    const data = await academicService.getQuestionPublic(String(boardSlug), String(gradeSlug), String(subjectSlug), String(pageSlug), String(questionSlug));
     if (!data) { res.status(404).json({ message: "Not found" }); return; }
     res.json(data);
   },
@@ -566,13 +566,13 @@ export const academicController = {
   },
   async getBookBySlug(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug, bookSlug } = req.params;
-    const data = await academicService.getBookBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug);
+    const data = await academicService.getBookBySlug(String(boardSlug), String(gradeSlug), String(subjectSlug), String(bookSlug));
     if (!data) { res.status(404).json({ message: "Not found" }); return; }
     res.json(data);
   },
   async getBooksForSyllabus(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug } = req.params;
-    res.json(await academicService.getBooksForSyllabus(boardSlug, gradeSlug, subjectSlug));
+    res.json(await academicService.getBooksForSyllabus(String(boardSlug), String(gradeSlug), String(subjectSlug)));
   },
   async getAllBookSlugsForSitemap(req: Request, res: Response) {
     res.json(await academicService.getAllBookSlugsForSitemap());
@@ -595,7 +595,7 @@ export const academicController = {
   },
   async getChapterBySlug(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug } = req.params;
-    const data = await academicService.getChapterBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug);
+    const data = await academicService.getChapterBySlug(String(boardSlug), String(gradeSlug), String(subjectSlug), String(bookSlug), String(chapterSlug));
     if (!data) { res.status(404).json({ message: "Not found" }); return; }
     res.json(data);
   },
@@ -620,7 +620,7 @@ export const academicController = {
   },
   async getBookQuestionBySlug(req: Request, res: Response) {
     const { boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug, questionSlug } = req.params;
-    const data = await academicService.getBookQuestionBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug, chapterSlug, questionSlug);
+    const data = await academicService.getBookQuestionBySlug(String(boardSlug), String(gradeSlug), String(subjectSlug), String(bookSlug), String(chapterSlug), String(questionSlug));
     if (!data) { res.status(404).json({ message: "Not found" }); return; }
     res.json(data);
   },
