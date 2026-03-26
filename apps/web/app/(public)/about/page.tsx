@@ -52,7 +52,7 @@ export default function AboutPage() {
           <h1 className="text-2xl font-bold text-white">About OpenSchools</h1>
         </div>
 
-        <div className="max-w-xl space-y-10 text-[var(--muted-foreground)]">
+        <div className="max-w-xl space-y-10 text-gray-100">
 
           {/* Section 1 */}
           <section>
@@ -141,7 +141,7 @@ export default function AboutPage() {
           </section>
 
           {/* Footer note */}
-          <p className="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--card-border)]">
+          <p className="text-xs text-gray-400 pt-2 border-t border-gray-800">
             Questions or thoughts? Write to us at{" "}
             <a href="mailto:founder@openschools.space" className="text-blue-400 hover:underline">
               founder@openschools.space
