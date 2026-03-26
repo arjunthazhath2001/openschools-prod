@@ -420,6 +420,9 @@ export const academicService = {
       meta_description: String(data.meta_description ?? "").trim(),
       content:          String(data.content          ?? ""),
       sort_order:       Number(data.sort_order ?? 0),
+      ...(data.parent_sub_page_id != null && data.parent_sub_page_id !== ""
+        ? { parent_sub_page_id: Number(data.parent_sub_page_id) }
+        : {}),
     }),
 
   updateSubPage: (id: number, data: any) => academicRepository.updateSubPage(id, data),

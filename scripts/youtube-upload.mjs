@@ -21,7 +21,7 @@
  */
 
 import { google } from "googleapis";
-import { createReadStream, statSync, existsSync, readdirSync, readFileSync } from "fs";
+import { createReadStream, statSync, existsSync, readdirSync, readFileSync, writeFileSync } from "fs";
 import { fileURLToPath } from "url";
 import path from "path";
 
@@ -89,18 +89,21 @@ if (!existsSync(TOKEN_FILE)) {
   process.exit(1);
 }
 
-// Find all reel-N.mp4 files sorted by N
-const files = readdirSync(dirArg)
-  .filter((f) => /^reel-\d+\.(mp4|mkv|mov)$/i.test(f))
-  .sort((a, b) => {
-    const na = parseInt(a.match(/\d+/)[0], 10);
-    const nb = parseInt(b.match(/\d+/)[0], 10);
-    return na - nb;
-  })
-  .map((f) => path.join(dirArg, f));
+// Find reel-N.mp4 files first; fall back to any mp4/mkv/mov sorted by name (OBS timestamp names)
+const allFiles = readdirSync(dirArg).filter((f) => /\.(mp4|mkv|mov)$/i.test(f));
+const reelFiles = allFiles.filter((f) => /^reel-\d+\.(mp4|mkv|mov)$/i.test(f));
+
+const files = (reelFiles.length > 0
+  ? reelFiles.sort((a, b) => {
+      const na = parseInt(a.match(/\d+/)[0], 10);
+      const nb = parseInt(b.match(/\d+/)[0], 10);
+      return na - nb;
+    })
+  : allFiles.sort() // OBS timestamp names sort chronologically
+).map((f) => path.join(dirArg, f));
 
 if (files.length === 0) {
-  console.error(`❌ No reel-N.mp4 files found in: ${dirArg}`);
+  console.error(`❌ No video files found in: ${dirArg}`);
   process.exit(1);
 }
 
@@ -130,7 +133,6 @@ oauth2Client.setCredentials(tokens);
 // Auto-refresh tokens and save updated tokens
 oauth2Client.on("tokens", (newTokens) => {
   const merged = { ...tokens, ...newTokens };
-  const { writeFileSync } = await import("fs");
   writeFileSync(TOKEN_FILE, JSON.stringify(merged, null, 2));
 });
 
@@ -146,19 +148,15 @@ for (let i = 0; i < files.length; i++) {
   const fileSize  = statSync(file).size;
 
   const title = show?.hook
-    ? `${show.hook} 🤔`
+    ? `${show.hook} 🤔 Comment your score!`
     : show?.title
-    ? show.title
-    : `Quiz Show ${i + 1}`;
+    ? `${show.title} Comment your score!`
+    : `Quiz Show ${i + 1} Comment your score!`;
 
   const niche = show?.niche ?? "Quiz";
   const nicheTag = niche.replace(/\s+/g, "");
 
-  const description = [
-    `Test your knowledge! 🧠`,
-    ``,
-    `#Shorts #Quiz #Trivia #${nicheTag} #GK`,
-  ].join("\n");
+  const description = `Practice, score 100% in your exams using openschools.space platform. An AI-predicted question bank for CBSE, ICSE, IB, IGCSE, JEE, NEET, CAT, SAT, and university students.\n\n#Shorts #Quiz #${nicheTag}`;
 
   console.log(`[${i + 1}/${files.length}] Uploading: ${path.basename(file)}`);
   console.log(`         Title     : ${title}`);

@@ -431,12 +431,17 @@ model SyllabusSubPage {
   created_at       DateTime @default(now())
   updated_at       DateTime @updatedAt
 
+  parent_sub_page_id Int?              @map("parent_sub_page_id")
+  parent             SyllabusSubPage?  @relation("SubPageChildren", fields: [parent_sub_page_id], references: [id], onDelete: SetNull)
+  children           SyllabusSubPage[] @relation("SubPageChildren")
+
   syllabus  Syllabus             @relation(fields: [syllabus_id], references: [id])
   faqs      SyllabusSubPageFaq[]
   questions SubPageQuestion[]
 
   @@unique([syllabus_id, slug])
   @@index([syllabus_id])
+  @@index([parent_sub_page_id])
   @@map("syllabus_sub_pages")
 }
 

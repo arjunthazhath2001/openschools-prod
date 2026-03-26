@@ -1,5 +1,5 @@
-import { SignIn } from "@clerk/nextjs";
 import { Inter } from "next/font/google";
+import { SignInTimingWrapper } from "./SignInDebug";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -67,17 +67,7 @@ export default function SignInPage() {
           }}
         />
         <div className="relative z-10 w-full max-w-sm">
-          <SignIn
-            appearance={{
-              variables: {
-                colorPrimary: "#2563eb",
-              },
-              elements: {
-                rootBox: "w-full",
-                card: "rounded-2xl shadow-[0_32px_80px_rgba(0,0,0,0.35)]",
-              },
-            }}
-          />
+          <SignInTimingWrapper />
         </div>
       </div>
     </div>

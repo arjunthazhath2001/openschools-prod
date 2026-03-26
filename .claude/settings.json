@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/arjun/Desktop/wa-outreach/**)",
+      "Bash(DATABASE_URL=\"postgresql://postgres:arjunomia@localhost:5432/openschools\" npx prisma migrate dev --name add_medium_to_syllabus)",
+      "WebFetch(domain:www.vedantu.com)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\arjun\\Desktop\\wa-outreach"
+    ]
+  }
+}

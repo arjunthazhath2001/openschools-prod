@@ -21,17 +21,19 @@ interface SyllabusSummary {
 }
 
 interface SubPage {
-  id:               number;
-  syllabus_id:      number;
-  slug:             string;
-  page_type:        string;
-  title:            string;
-  meta_title:       string;
-  meta_description: string;
-  content:          string;
-  is_active:        boolean;
-  sort_order:       number;
-  faqs:             SubPageFaq[];
+  id:                 number;
+  syllabus_id:        number;
+  slug:               string;
+  page_type:          string;
+  title:              string;
+  meta_title:         string;
+  meta_description:   string;
+  content:            string;
+  is_active:          boolean;
+  sort_order:         number;
+  parent_sub_page_id: number | null;
+  faqs:               SubPageFaq[];
+  children:           { id: number; slug: string; title: string }[];
 }
 
 interface SubPageFaq {
@@ -166,19 +168,20 @@ function FaqsPanel({ subPageId }: { subPageId: number }) {
 
 // ─── Sub-page edit panel ──────────────────────────────────────────────────────
 
-function SubPagePanel({ subPage, onRefresh }: { subPage: SubPage; onRefresh: () => void }) {
+function SubPagePanel({ subPage, allSubPages, onRefresh }: { subPage: SubPage; allSubPages: SubPage[]; onRefresh: () => void }) {
   const [expanded,  setExpanded]  = useState(false);
   const [showFaqs,  setShowFaqs]  = useState(false);
   const [editing,   setEditing]   = useState(false);
   const [saving,    setSaving]    = useState(false);
   const [form, setForm] = useState({
-    title:            subPage.title,
-    meta_title:       subPage.meta_title,
-    meta_description: subPage.meta_description,
-    content:          subPage.content,
-    page_type:        subPage.page_type,
-    sort_order:       String(subPage.sort_order),
-    is_active:        subPage.is_active,
+    title:              subPage.title,
+    meta_title:         subPage.meta_title,
+    meta_description:   subPage.meta_description,
+    content:            subPage.content,
+    page_type:          subPage.page_type,
+    sort_order:         String(subPage.sort_order),
+    is_active:          subPage.is_active,
+    parent_sub_page_id: subPage.parent_sub_page_id != null ? String(subPage.parent_sub_page_id) : "",
   });
 
   const handleSave = async () => {
@@ -187,13 +190,14 @@ function SubPagePanel({ subPage, onRefresh }: { subPage: SubPage; onRefresh: () 
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        title:            form.title.trim(),
-        meta_title:       form.meta_title.trim(),
-        meta_description: form.meta_description.trim(),
-        content:          form.content,
-        page_type:        form.page_type,
-        sort_order:       Number(form.sort_order),
-        is_active:        form.is_active,
+        title:              form.title.trim(),
+        meta_title:         form.meta_title.trim(),
+        meta_description:   form.meta_description.trim(),
+        content:            form.content,
+        page_type:          form.page_type,
+        sort_order:         Number(form.sort_order),
+        is_active:          form.is_active,
+        parent_sub_page_id: form.parent_sub_page_id !== "" ? Number(form.parent_sub_page_id) : null,
       }),
     });
     if (r.ok) { setEditing(false); onRefresh(); }
@@ -216,6 +220,12 @@ function SubPagePanel({ subPage, onRefresh }: { subPage: SubPage; onRefresh: () 
           <p className="text-xs text-gray-500">
             <span className="font-mono text-blue-400">/{subPage.slug}</span>
             &nbsp;·&nbsp;{subPage.page_type}&nbsp;·&nbsp;order {subPage.sort_order}
+            {subPage.children.length > 0 && (
+              <span className="ml-1 text-amber-400">({subPage.children.length} children)</span>
+            )}
+            {subPage.parent_sub_page_id != null && (
+              <span className="ml-1 text-blue-300">↳ child</span>
+            )}
           </p>
         </div>
         <div className="flex gap-2 flex-shrink-0">
@@ -255,13 +265,26 @@ function SubPagePanel({ subPage, onRefresh }: { subPage: SubPage; onRefresh: () 
             <label className={labelCls}>Content (Markdown)</label>
             <textarea className={areaCls} rows={14} value={form.content} onChange={(e) => setForm((p) => ({ ...p, content: e.target.value }))} />
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Page Type</label>
               <select className={inputCls} value={form.page_type} onChange={(e) => setForm((p) => ({ ...p, page_type: e.target.value }))}>
                 {PAGE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
+            <div>
+              <label className={labelCls}>Parent Sub-page (optional)</label>
+              <select className={inputCls} value={form.parent_sub_page_id} onChange={(e) => setForm((p) => ({ ...p, parent_sub_page_id: e.target.value }))}>
+                <option value="">— none (top-level) —</option>
+                {allSubPages
+                  .filter((sp) => sp.id !== subPage.id && !sp.parent_sub_page_id)
+                  .map((sp) => (
+                    <option key={sp.id} value={sp.id}>{sp.title} (/{sp.slug})</option>
+                  ))}
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label className={labelCls}>Sort Order</label>
               <input type="number" className={inputCls} value={form.sort_order} onChange={(e) => setForm((p) => ({ ...p, sort_order: e.target.value }))} />
@@ -300,7 +323,7 @@ export default function SeoSubPagesAdmin() {
   const [adding,        setAdding]        = useState(false);
   const [savingNew,     setSavingNew]     = useState(false);
   const [newForm, setNewForm] = useState({
-    slug: "", page_type: "generic", title: "", meta_title: "", meta_description: "", content: "", sort_order: "0",
+    slug: "", page_type: "generic", title: "", meta_title: "", meta_description: "", content: "", sort_order: "0", parent_sub_page_id: "",
   });
 
   // Load syllabi list
@@ -338,10 +361,11 @@ export default function SeoSubPagesAdmin() {
         meta_description: newForm.meta_description.trim(),
         content:          newForm.content,
         sort_order:       Number(newForm.sort_order),
+        ...(newForm.parent_sub_page_id !== "" ? { parent_sub_page_id: Number(newForm.parent_sub_page_id) } : {}),
       }),
     });
     if (r.ok) {
-      setNewForm({ slug: "", page_type: "generic", title: "", meta_title: "", meta_description: "", content: "", sort_order: "0" });
+      setNewForm({ slug: "", page_type: "generic", title: "", meta_title: "", meta_description: "", content: "", sort_order: "0", parent_sub_page_id: "" });
       setAdding(false);
       loadSubPages();
     }
@@ -413,6 +437,17 @@ export default function SeoSubPagesAdmin() {
                   </select>
                 </div>
                 <div>
+                  <label className={labelCls}>Parent Sub-page (optional)</label>
+                  <select className={inputCls} value={newForm.parent_sub_page_id} onChange={(e) => setNewForm((p) => ({ ...p, parent_sub_page_id: e.target.value }))}>
+                    <option value="">— none (top-level) —</option>
+                    {subPages
+                      .filter((sp) => !sp.parent_sub_page_id)
+                      .map((sp) => (
+                        <option key={sp.id} value={sp.id}>{sp.title} (/{sp.slug})</option>
+                      ))}
+                  </select>
+                </div>
+                <div>
                   <label className={labelCls}>Title (H1)*</label>
                   <input className={inputCls} value={newForm.title} onChange={(e) => setNewForm((p) => ({ ...p, title: e.target.value }))} />
                 </div>
@@ -449,7 +484,7 @@ export default function SeoSubPagesAdmin() {
           ) : (
             <div className="space-y-3">
               {subPages.map((sp) => (
-                <SubPagePanel key={sp.id} subPage={sp} onRefresh={loadSubPages} />
+                <SubPagePanel key={sp.id} subPage={sp} allSubPages={subPages} onRefresh={loadSubPages} />
               ))}
             </div>
           )}

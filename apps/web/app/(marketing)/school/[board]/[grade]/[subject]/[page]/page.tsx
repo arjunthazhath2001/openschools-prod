@@ -11,6 +11,7 @@ export const revalidate = 3600;
 type SubPageFaq      = { id: number; question: string; answer: string };
 type SiblingPage     = { slug: string; page_type: string; title: string };
 type QuestionSummary = { slug: string; question_number: number; meta_title: string };
+type ChildPage       = { id: number; slug: string; title: string; page_type: string; sort_order: number };
 
 type SubPageDetail = {
   id:               number;
@@ -22,6 +23,7 @@ type SubPageDetail = {
   content:          string;
   faqs:             SubPageFaq[];
   questions:        QuestionSummary[];
+  children:         ChildPage[];
   syllabus: {
     id:             number;
     title:          string;
@@ -128,6 +130,7 @@ export default async function SyllabusSubPage({
   const contentHtml = subPage.content ? await marked(subPage.content) : null;
   const faqs        = subPage.faqs ?? [];
   const questions   = subPage.questions ?? [];
+  const children    = subPage.children ?? [];
 
   const faqJsonLd = faqs.length > 0 ? {
     "@context": "https://schema.org",
@@ -215,6 +218,34 @@ export default async function SyllabusSubPage({
         {contentHtml && (
           <section>
             <div className="markdown-body text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+          </section>
+        )}
+
+        {/* ── Child sub-pages (hub pages listing chapters) ────────── */}
+        {children.length > 0 && (
+          <section className="space-y-5">
+            <h2 className="text-xl font-semibold text-white">
+              Chapters — {subPage.title}
+            </h2>
+            <p className="text-sm text-gray-400">
+              Select a chapter to view its questions and solutions.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {children.map((child) => (
+                <Link
+                  key={child.slug}
+                  href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${child.slug}`}
+                  className="group flex items-center gap-3 rounded-xl border border-gray-800 bg-gray-900 px-4 py-3.5 hover:border-blue-500/50 hover:bg-gray-800/60 transition-colors"
+                >
+                  <span className="text-sm font-medium text-gray-200 group-hover:text-white transition-colors flex-1">
+                    {child.title}
+                  </span>
+                  <svg className="w-4 h-4 text-gray-600 group-hover:text-blue-400 flex-shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              ))}
+            </div>
           </section>
         )}
 

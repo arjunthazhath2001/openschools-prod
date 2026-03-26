@@ -15,28 +15,7 @@ const API     = process.env.API_URL ?? "https://api.openschools.space";
 const COUNT   = Number(process.env.QUESTIONS_PER_SHOW ?? 5);
 const DELAY   = 2000; // ms between shows — be kind to ElevenLabs rate limits
 
-const NICHES = [
-  "Dog Lovers",
-  "Cat Lovers",
-  "Food Lovers",
-  "Couples",
-  "Travelers",
-  "Fitness Freaks",
-  "Movie Fans",
-  "Sports Fans",
-  "Students",
-  "Tech Fans",
-  "Music Lovers",
-  "Parents",
-  "Cricket Fans",
-  "Gamers",
-  "Book Lovers",
-  "Entrepreneurs",
-  "Coffee Lovers",
-  "Nature Lovers",
-  "Fashion Lovers",
-  "Anime Fans",
-];
+import { NICHES } from "./niches.mjs";
 
 const log = (msg) => console.log(`[${new Date().toISOString()}] ${msg}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

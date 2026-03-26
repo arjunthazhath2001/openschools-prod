@@ -548,7 +548,10 @@ export const academicRepository = {
     prisma.syllabusSubPage.findMany({
       where:   { syllabus_id },
       orderBy: { sort_order: "asc" },
-      include: { faqs: { where: { is_active: true }, orderBy: { sort_order: "asc" } } },
+      include: {
+        faqs:     { where: { is_active: true }, orderBy: { sort_order: "asc" } },
+        children: { where: { is_active: true }, orderBy: { sort_order: "asc" }, select: { id: true, slug: true, title: true } },
+      },
     }),
 
   getSubPageBySlug: (syllabus_id: number, slug: string) =>
@@ -571,7 +574,12 @@ export const academicRepository = {
         },
       },
       include: {
-        faqs:    { where: { is_active: true }, orderBy: { sort_order: "asc" } },
+        faqs:     { where: { is_active: true }, orderBy: { sort_order: "asc" } },
+        children: {
+          where:   { is_active: true },
+          orderBy: { sort_order: "asc" },
+          select:  { id: true, slug: true, title: true, page_type: true, sort_order: true },
+        },
         syllabus: {
           select: {
             id: true, title: true, container_slug: true,
@@ -607,6 +615,7 @@ export const academicRepository = {
   createSubPage: (data: {
     syllabus_id: number; slug: string; page_type: string; title: string;
     meta_title: string; meta_description: string; content: string; sort_order: number;
+    parent_sub_page_id?: number;
   }) => prisma.syllabusSubPage.create({ data }),
 
   updateSubPage: (id: number, data: any) =>
