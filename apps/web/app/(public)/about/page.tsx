@@ -52,7 +52,7 @@ export default function AboutPage() {
           <h1 className="text-2xl font-bold text-white">About OpenSchools</h1>
         </div>
 
-        <div className="max-w-xl space-y-10 text-gray-100">
+        <div className="max-w-xl space-y-10 text-white">
 
           {/* Section 1 */}
           <section>
