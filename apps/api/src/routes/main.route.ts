@@ -16,6 +16,7 @@ import subscriptionsRoutes      from "../modules/subscriptions/subscriptions.rou
 import filterInitRoutes         from "../modules/filter-init/filter-init.routes.js";
 import papersRoutes             from "../modules/papers/papers.routes.js";
 import quizRoutes               from "../modules/quiz/quiz.routes.js";
+import interestsRoutes          from "../modules/interests/interests.routes.js";
 
 const router = Router();
 
@@ -47,5 +48,6 @@ router.use("/subscriptions",      subscriptionsRoutes);
 router.use("/filter-init",        filterInitRoutes);
 router.use("/papers",             papersRoutes);
 router.use("/quiz",               quizRoutes);
+router.use("/interests",          interestsRoutes);
 
 export const mainRouter = router;

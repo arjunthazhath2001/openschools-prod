@@ -359,6 +359,7 @@ model Syllabus {
   subscriptions                Subscription[]
   syllabus_sub_pages           SyllabusSubPage[]
   syllabus_books               SyllabusBook[]
+  subject_interests            SubjectInterest[]
 
   @@map("syllabi")
 }
@@ -757,6 +758,7 @@ model User {
   reported_questions         QuestionReport[]       @relation("ReportedBy")
   reviewed_questions         QuestionReport[]       @relation("ReviewedBy")
   subscriptions              Subscription[]
+  subject_interests          SubjectInterest[]
 
   @@map("users")
 }
@@ -1317,4 +1319,22 @@ model QuizBuzz {
   contestant QuizContestant @relation(fields: [contestant_id], references: [id])
 
   @@map("quiz_buzzes")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// SUBJECT INTEREST — demand signalling for free question banks
+// ─────────────────────────────────────────────────────────────────────────────
+
+model SubjectInterest {
+  id          Int      @id @default(autoincrement())
+  user_id     Int
+  syllabus_id Int
+  created_at  DateTime @default(now())
+
+  user     User     @relation(fields: [user_id], references: [id])
+  syllabus Syllabus @relation(fields: [syllabus_id], references: [id])
+
+  @@unique([user_id, syllabus_id])
+  @@index([syllabus_id])
+  @@map("subject_interests")
 }

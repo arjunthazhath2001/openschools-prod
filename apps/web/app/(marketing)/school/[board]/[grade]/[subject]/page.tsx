@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
 import PracticeLink from "@/components/PracticeLink";
+import InterestWidget from "@/components/InterestWidget";
 import { marked } from "marked";
 import "github-markdown-css/github-markdown-dark.css";
 import type { Metadata } from "next";
@@ -200,6 +201,9 @@ export default async function SchoolSubjectPage({
             </div>
           )}
         </section>
+
+        {/* ── Interest Widget ───────────────────────────────── */}
+        <InterestWidget syllabusId={syllabus.id} subjectName={subjectName} />
 
         {/* ── NCERT Book Download ──────────────────────────── */}
         {syllabus.ncert_books && syllabus.ncert_books.length > 0 && (

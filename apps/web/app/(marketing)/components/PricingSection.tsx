@@ -120,16 +120,20 @@ export default function PricingSection() {
               className="text-xs font-bold uppercase tracking-widest mb-4"
               style={{ color: "rgba(96,165,250,0.7)" }}
             >
-              Affordable · Comprehensive · Exam-Ready
+              100% Free · Built on Demand · For Every Student
             </p>
             <h2 className="text-4xl sm:text-5xl font-bold tracking-tight leading-tight text-white mb-5">
-              Say No to{" "}
-              <span style={{ color: "#60a5fa" }}>Expensive</span>{" "}
-              Question Banks
+              A{" "}
+              <span style={{ color: "#60a5fa" }}>Free</span>{" "}
+              Question Bank — Built When You Ask
             </h2>
-            <p className="text-base leading-relaxed" style={{ color: "rgba(147,197,253,0.7)" }}>
-              2,000+ curated questions per subject — every board, every grade.
-              Stop paying hundreds of rupees for a single book. Get everything in one place.
+            <p className="text-base leading-relaxed mb-6" style={{ color: "rgba(147,197,253,0.7)" }}>
+              Our goal is a completely free question bank for every subject, every board, every grade.
+              Questions are created when enough students and teachers request them — so your voice matters.
+              Find your subject and tell us you need it. It&apos;s free.
+            </p>
+            <p className="text-sm font-medium" style={{ color: "rgba(96,165,250,0.9)" }}>
+              → Browse a subject page and click &quot;I need questions&quot; to register your demand.
             </p>
           </div>
 
