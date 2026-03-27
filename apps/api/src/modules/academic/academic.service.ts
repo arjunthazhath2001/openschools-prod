@@ -1,5 +1,30 @@
 import { academicRepository } from "./academic.repository.js";
 
+// ─── Academic year utilities ──────────────────────────────────────────────────
+
+/** Returns the current Indian academic year string, e.g. "2026-27".
+ *  The academic year starts in April, so Jan-Mar still belong to the previous year. */
+function academicYear(): string {
+  const now = new Date();
+  const y   = now.getFullYear();
+  const m   = now.getMonth() + 1; // 1-indexed
+  return m >= 4
+    ? `${y}-${String(y + 1).slice(2)}`
+    : `${y - 1}-${String(y).slice(2)}`;
+}
+
+/** Recursively replace {year} in all string fields of an object/array. */
+function deepSubYear<T>(obj: T): T {
+  if (typeof obj === "string") return obj.replace(/\{year\}/g, academicYear()) as unknown as T;
+  if (Array.isArray(obj))     return (obj as unknown[]).map(deepSubYear) as unknown as T;
+  if (obj !== null && typeof obj === "object") {
+    return Object.fromEntries(
+      Object.entries(obj as Record<string, unknown>).map(([k, v]) => [k, deepSubYear(v)]),
+    ) as T;
+  }
+  return obj;
+}
+
 // ─── Slug utilities ───────────────────────────────────────────────────────────
 
 /** Lowercase, strip dots, strip all non-alphanumeric */
@@ -402,8 +427,8 @@ export const academicService = {
   getSubPageBySlug: (syllabus_id: number, slug: string) =>
     academicRepository.getSubPageBySlug(syllabus_id, slug),
 
-  getSubPagePublic: (boardSlug: string, gradeSlug: string, subjectSlug: string, pageSlug: string) =>
-    academicRepository.getSubPagePublic(boardSlug, gradeSlug, subjectSlug, pageSlug),
+  getSubPagePublic: async (boardSlug: string, gradeSlug: string, subjectSlug: string, pageSlug: string) =>
+    deepSubYear(await academicRepository.getSubPagePublic(boardSlug, gradeSlug, subjectSlug, pageSlug)),
 
   listSubPageSlugs: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
     academicRepository.listSubPageSlugs(boardSlug, gradeSlug, subjectSlug),
@@ -445,10 +470,10 @@ export const academicService = {
   // ─── Questions ──────────────────────────────────────────────────────────
   getQuestions: (sub_page_id: number) => academicRepository.getQuestions(sub_page_id),
 
-  getQuestionPublic: (
+  getQuestionPublic: async (
     boardSlug: string, gradeSlug: string, subjectSlug: string,
     pageSlug: string, questionSlug: string,
-  ) => academicRepository.getQuestionPublic(boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug),
+  ) => deepSubYear(await academicRepository.getQuestionPublic(boardSlug, gradeSlug, subjectSlug, pageSlug, questionSlug)),
 
   getAllQuestionSlugsForSitemap: () => academicRepository.getAllQuestionSlugsForSitemap(),
 
@@ -471,9 +496,10 @@ export const academicService = {
 
   // ─── Books ──────────────────────────────────────────────────────────────
   getBooks:    (syllabus_id: number) => academicRepository.getBooks(syllabus_id),
-  getBookBySlug: (boardSlug: string, gradeSlug: string, subjectSlug: string, bookSlug: string) =>
-    academicRepository.getBookBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug),
-  getBooksForSyllabus: (b: string, g: string, s: string) => academicRepository.getBooksForSyllabus(b, g, s),
+  getBookBySlug: async (boardSlug: string, gradeSlug: string, subjectSlug: string, bookSlug: string) =>
+    deepSubYear(await academicRepository.getBookBySlug(boardSlug, gradeSlug, subjectSlug, bookSlug)),
+  getBooksForSyllabus: async (b: string, g: string, s: string) =>
+    deepSubYear(await academicRepository.getBooksForSyllabus(b, g, s)),
   getAllBookSlugsForSitemap: () => academicRepository.getAllBookSlugsForSitemap(),
   createBook: (syllabus_id: number, data: any) =>
     academicRepository.createBook({
@@ -492,8 +518,8 @@ export const academicService = {
 
   // ─── Book Chapters ──────────────────────────────────────────────────────
   getBookChapters: (book_id: number) => academicRepository.getBookChapters(book_id),
-  getChapterBySlug: (b: string, g: string, s: string, book: string, ch: string) =>
-    academicRepository.getChapterBySlug(b, g, s, book, ch),
+  getChapterBySlug: async (b: string, g: string, s: string, book: string, ch: string) =>
+    deepSubYear(await academicRepository.getChapterBySlug(b, g, s, book, ch)),
   getAllChapterSlugsForSitemap: () => academicRepository.getAllChapterSlugsForSitemap(),
   createBookChapter: (book_id: number, data: any) => {
     const num = Number(data.chapter_number);
@@ -513,8 +539,8 @@ export const academicService = {
 
   // ─── Book Questions ─────────────────────────────────────────────────────
   getBookQuestions: (chapter_id: number) => academicRepository.getBookQuestions(chapter_id),
-  getBookQuestionBySlug: (b: string, g: string, s: string, book: string, ch: string, q: string) =>
-    academicRepository.getBookQuestionBySlug(b, g, s, book, ch, q),
+  getBookQuestionBySlug: async (b: string, g: string, s: string, book: string, ch: string, q: string) =>
+    deepSubYear(await academicRepository.getBookQuestionBySlug(b, g, s, book, ch, q)),
   getAllBookQuestionSlugsForSitemap: () => academicRepository.getAllBookQuestionSlugsForSitemap(),
   createBookQuestion: (chapter_id: number, data: any) => {
     const qNum = Number(data.question_number);

@@ -18,7 +18,8 @@ type Subtopic   = { id: number; name: string };
 type Chapter    = { id: number; name: string; subtopics: Subtopic[] };
 type Unit       = { id: number; name: string; chapters: Chapter[] };
 
-type NcertBook = { title: string; url: string };
+type SubPageLink = { slug: string; page_type: string; title: string };
+type NcertBook   = { title: string; url: string };
 
 type SyllabusDetail = {
   id:               number;
@@ -52,6 +53,18 @@ async function getSyllabus(
   );
   if (!res.ok) return null;
   return res.json();
+}
+
+async function getSubPages(boardSlug: string, gradeSlug: string, subjectSlug: string): Promise<SubPageLink[]> {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+  try {
+    const res = await fetch(
+      `${apiUrl}/academic/school/boards/${boardSlug}/grades/${gradeSlug}/subjects/${subjectSlug}/sub-pages`,
+      { next: { revalidate: 3600 } },
+    );
+    if (!res.ok) return [];
+    return res.json();
+  } catch { return []; }
 }
 
 /* ─── Metadata ────────────────────────────────────────────── */
@@ -105,7 +118,10 @@ export default async function SchoolSubjectPage({
   params: Promise<{ board: string; grade: string; subject: string }>;
 }) {
   const { board: boardSlug, grade: gradeSlug, subject: subjectSlug } = await params;
-  const syllabus = await getSyllabus(boardSlug, gradeSlug, subjectSlug);
+  const [syllabus, subPages] = await Promise.all([
+    getSyllabus(boardSlug, gradeSlug, subjectSlug),
+    getSubPages(boardSlug, gradeSlug, subjectSlug),
+  ]);
 
   if (!syllabus) notFound();
 
@@ -204,6 +220,28 @@ export default async function SchoolSubjectPage({
 
         {/* ── Interest Widget ───────────────────────────────── */}
         <InterestWidget syllabusId={syllabus.id} subjectName={subjectName} />
+
+        {/* ── Study Resources (SEO sub-pages) ─────────────── */}
+        {subPages.length > 0 && (
+          <section className="space-y-5">
+            <h2 className="text-xl font-semibold text-white">{qualifier} Study Resources</h2>
+            <p className="text-sm text-gray-400">Free study material for {qualifier} — syllabus, notes, solutions, and more.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {subPages.map((sp) => (
+                <Link
+                  key={sp.slug}
+                  href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${sp.slug}`}
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-gray-800 bg-gray-900 px-4 py-3.5 hover:border-blue-500/50 hover:bg-gray-800/60 transition-colors"
+                >
+                  <span className="text-sm font-medium text-gray-200 group-hover:text-white transition-colors">{sp.title}</span>
+                  <svg className="w-4 h-4 text-gray-600 group-hover:text-blue-400 flex-shrink-0 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* ── NCERT Book Download ──────────────────────────── */}
         {syllabus.ncert_books && syllabus.ncert_books.length > 0 && (

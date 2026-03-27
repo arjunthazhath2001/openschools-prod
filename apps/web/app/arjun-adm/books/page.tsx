@@ -4,6 +4,11 @@ import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 
 const API      = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+function academicYear(): string {
+  const now = new Date(); const y = now.getFullYear(); const m = now.getMonth() + 1;
+  return m >= 4 ? `${y}-${String(y + 1).slice(2)}` : `${y - 1}-${String(y).slice(2)}`;
+}
 const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-full";
 const labelCls = "block text-xs text-gray-500 mb-1";
 const btnCls   = "px-3 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50";
@@ -116,11 +121,11 @@ function BookRow({ book, syllabusId, onRefresh }: { book: Book; syllabusId: numb
             </div>
             <div>
               <label className={labelCls}>Edition / Year</label>
-              <input className={inputCls} value={form.edition} onChange={(e) => setForm((p) => ({ ...p, edition: e.target.value }))} placeholder="e.g. 2025-26" />
+              <input className={inputCls} value={form.edition} onChange={(e) => setForm((p) => ({ ...p, edition: e.target.value }))} placeholder={`e.g. ${academicYear()}`} />
             </div>
             <div>
               <label className={labelCls}>Slug (URL)*</label>
-              <input className={inputCls} value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} placeholder="e.g. ts-grewal-2025-26" />
+              <input className={inputCls} value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} placeholder={`e.g. ts-grewal-${academicYear()}`} />
             </div>
             <div>
               <label className={labelCls}>Meta Title</label>
@@ -258,18 +263,18 @@ export default function BooksAdmin() {
                 </div>
                 <div>
                   <label className={labelCls}>Edition / Year</label>
-                  <input className={inputCls} value={form.edition} onChange={(e) => setForm((p) => ({ ...p, edition: e.target.value }))} placeholder="e.g. 2025-26" />
+                  <input className={inputCls} value={form.edition} onChange={(e) => setForm((p) => ({ ...p, edition: e.target.value }))} placeholder={`e.g. ${academicYear()}`} />
                 </div>
                 <div>
                   <label className={labelCls}>Slug (URL)*</label>
                   <div className="flex gap-2">
-                    <input className={inputCls} value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} placeholder="e.g. ts-grewal-2025-26" />
+                    <input className={inputCls} value={form.slug} onChange={(e) => setForm((p) => ({ ...p, slug: e.target.value }))} placeholder={`e.g. ts-grewal-${academicYear()}`} />
                     <button onClick={autoSlug} className={`${btnCls} bg-gray-700 text-gray-300 hover:bg-gray-600 flex-shrink-0`}>Auto</button>
                   </div>
                 </div>
                 <div>
                   <label className={labelCls}>Meta Title</label>
-                  <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder="e.g. T.S. Grewal Solutions Class 12 Accountancy 2025-26" />
+                  <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder={`e.g. T.S. Grewal Solutions Class 12 Accountancy ${academicYear()}`} />
                 </div>
                 <div>
                   <label className={labelCls}>Meta Description</label>

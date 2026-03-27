@@ -596,11 +596,12 @@ export const academicRepository = {
       },
     }),
 
-  // List all active sub-pages for a syllabus (for nav / sitemap)
+  // List top-level active sub-pages for a syllabus (for nav / hub page)
   listSubPageSlugs: (boardSlug: string, gradeSlug: string, subjectSlug: string) =>
     prisma.syllabusSubPage.findMany({
       where: {
-        is_active: true,
+        is_active:          true,
+        parent_sub_page_id: null,
         syllabus: {
           board:   { slug: boardSlug },
           grade:   { slug: gradeSlug },

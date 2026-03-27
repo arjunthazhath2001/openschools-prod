@@ -5,6 +5,11 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 
 const API      = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
+
+function academicYear(): string {
+  const now = new Date(); const y = now.getFullYear(); const m = now.getMonth() + 1;
+  return m >= 4 ? `${y}-${String(y + 1).slice(2)}` : `${y - 1}-${String(y).slice(2)}`;
+}
 const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 w-full";
 const labelCls = "block text-xs text-gray-500 mb-1";
 const btnCls   = "px-3 py-1.5 rounded-md text-xs font-medium transition-colors disabled:opacity-50";
@@ -162,7 +167,7 @@ function QuestionRow({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={labelCls}>Meta Title (Google snippet)</label>
-              <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder="e.g. Q.3 Solution — Fundamentals of Partnership TS Grewal 2025-26" />
+              <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder={`e.g. Q.3 Solution — Fundamentals of Partnership TS Grewal ${academicYear()}`} />
             </div>
             <div>
               <label className={labelCls}>Meta Description</label>
@@ -308,7 +313,7 @@ export default function QuestionsAdmin() {
             </div>
             <div className="col-span-3">
               <label className={labelCls}>Meta Title (Google)</label>
-              <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder="e.g. Q.3 Solution — Fundamentals of Partnership TS Grewal 2025-26" />
+              <input className={inputCls} value={form.meta_title} onChange={(e) => setForm((p) => ({ ...p, meta_title: e.target.value }))} placeholder={`e.g. Q.3 Solution — Fundamentals of Partnership TS Grewal ${academicYear()}`} />
             </div>
           </div>
           <div>
