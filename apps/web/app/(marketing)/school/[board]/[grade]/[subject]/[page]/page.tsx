@@ -192,8 +192,10 @@ export default async function SyllabusSubPage({
         {contentHtml && (
           <section>
             <style>{`
-              .markdown-body table { display: table; width: 100%; overflow: visible; white-space: normal; }
-              .markdown-body table th, .markdown-body table td { white-space: normal; word-break: break-word; vertical-align: top; }
+              .markdown-body table { display: table; width: 100%; overflow: visible; white-space: normal; border-collapse: collapse; border: 1px solid #4b5563; }
+              .markdown-body table th { white-space: normal; word-break: break-word; vertical-align: top; background-color: #1f2937; color: #f9fafb; border: 1px solid #4b5563; padding: 10px 14px; }
+              .markdown-body table td { white-space: normal; word-break: break-word; vertical-align: top; border: 1px solid #374151; padding: 10px 14px; }
+              .markdown-body table tr:nth-child(even) td { background-color: #111827; }
             `}</style>
             <div className="markdown-body text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: contentHtml }} />
           </section>
