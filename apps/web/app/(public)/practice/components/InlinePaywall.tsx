@@ -72,17 +72,16 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
     }
   };
 
-  const text   = isDark ? "#fff"           : "#111827";
-  const muted  = isDark ? "rgba(156,163,175,0.8)" : "#6B7280";
-  const subtle = isDark ? "rgba(147,197,253,0.5)" : "#9CA3AF";
+  const text   = isDark ? "#fff"                    : "#111827";
+  const muted  = isDark ? "rgba(156,163,175,0.9)"   : "#6B7280";
+  const subtle = isDark ? "rgba(147,197,253,0.5)"   : "#9CA3AF";
 
   return (
     <div
       ref={cardRef}
       className="relative rounded-2xl p-2"
       style={{
-        minHeight: "520px",
-        border:    isDark ? "1px solid rgba(255,255,255,0.08)" : "none",
+        border: isDark ? "1px solid rgba(255,255,255,0.08)" : "none",
       }}
     >
       {isDark && (
@@ -97,25 +96,18 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
       )}
 
       <div
-        className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-6 py-16 px-8"
-        style={{ background: isDark ? "#0a0a0a" : "#ffffff", minHeight: "496px" }}
+        className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-8 py-20 px-10"
+        style={{ background: isDark ? "#0a0a0a" : "#ffffff" }}
       >
-        {/* Icon */}
-        <div
-          className="w-16 h-16 rounded-full flex items-center justify-center text-2xl"
-          style={{ background: "rgba(59,130,246,0.12)", border: "1px solid rgba(59,130,246,0.3)" }}
-        >
-          📝
-        </div>
-
         {/* Heading */}
-        <div className="space-y-2 max-w-xs">
-          <h2 className="text-lg font-bold" style={{ color: text }}>
-            Questions coming soon
-          </h2>
-          <p className="text-sm leading-relaxed" style={{ color: muted }}>
-            We&apos;re working on questions for <strong style={{ color: text }}>{subjectLabel}</strong>.
-            Tell us you need them — it&apos;s 100% free and helps us prioritise.
+        <div className="space-y-4 max-w-lg">
+          <h1 className="text-3xl font-extrabold tracking-tight" style={{ color: text }}>
+            Free questions coming soon
+          </h1>
+          <p className="text-base leading-relaxed" style={{ color: muted }}>
+            We&apos;re building free questions for{" "}
+            <strong style={{ color: text }}>{subjectLabel}</strong>.{" "}
+            Hit the button below to tell us you need them — it helps us prioritise what to build next.
           </p>
         </div>
 
@@ -126,18 +118,18 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
               <img
                 src={user.imageUrl}
                 alt={user.fullName ?? "You"}
-                className="w-9 h-9 rounded-full border-2"
+                className="w-10 h-10 rounded-full border-2"
                 style={{ borderColor: "rgba(59,130,246,0.5)" }}
               />
             ) : (
               <div
-                className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white"
+                className="w-10 h-10 rounded-full flex items-center justify-center text-base font-bold text-white"
                 style={{ background: "rgba(59,130,246,0.4)" }}
               >
                 {(user.fullName ?? user.username ?? "U")[0].toUpperCase()}
               </div>
             )}
-            <span className="text-sm" style={{ color: muted }}>
+            <span className="text-base" style={{ color: muted }}>
               Signed in as{" "}
               <span style={{ color: text, fontWeight: 600 }}>{user.fullName ?? user.username}</span>
             </span>
@@ -145,7 +137,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
         ) : (
           <button
             onClick={() => openSignIn()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-colors"
+            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-base font-semibold text-white transition-colors"
             style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.2)" }}
           >
             Sign in first
@@ -156,14 +148,14 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
         <button
           onClick={handleInterest}
           disabled={loading || (isLoaded && !isSignedIn)}
-          className="px-7 py-3 rounded-2xl text-sm font-semibold text-white transition-all disabled:opacity-50 cursor-pointer"
+          className="px-10 py-4 rounded-2xl text-base font-bold text-white transition-all disabled:opacity-50 cursor-pointer"
           style={
             hasInterest
               ? { background: "rgba(34,197,94,0.2)", border: "1px solid rgba(34,197,94,0.5)", color: "#4ade80" }
               : {
                   background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
                   border:     "1px solid rgba(255,255,255,0.18)",
-                  boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)",
+                  boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 16px rgba(59,130,246,0.4)",
                 }
           }
         >
@@ -171,7 +163,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
         </button>
 
         {isLoaded && !isSignedIn && (
-          <p className="text-xs" style={{ color: subtle }}>
+          <p className="text-sm" style={{ color: subtle }}>
             Sign in above, then click the button to register your interest.
           </p>
         )}
