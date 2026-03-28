@@ -508,9 +508,11 @@ export default function SyllabiPage() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   // Supermemory key
-  const [smKey,        setSmKey]        = useState("");
-  const [savingSmKey,  setSavingSmKey]  = useState(false);
-  const [smKeySaved,   setSmKeySaved]   = useState(false);
+  const [smKey,         setSmKey]         = useState("");
+  const [smKeyVisible,  setSmKeyVisible]  = useState(false);
+  const [smKeyConfirm,  setSmKeyConfirm]  = useState(false);
+  const [savingSmKey,   setSavingSmKey]   = useState(false);
+  const [smKeySaved,    setSmKeySaved]    = useState(false);
 
   // Add syllabus form
   const [showAddForm,   setShowAddForm]   = useState(false);
@@ -674,12 +676,12 @@ export default function SyllabiPage() {
       setUnits([]); setAllowedMarks([]); setContentCounts(null);
       setSyllabusPrompt(null); setPromptRules(""); setSyllabusConfig([]);
       setQTypes([]); setTypesLoaded(false); setShowAddType(false);
-      setSmKey(""); setSmKeySaved(false);
+      setSmKey(""); setSmKeySaved(false); setSmKeyConfirm(false); setSmKeyVisible(false);
       return;
     }
     // Reset types state whenever a (different) syllabus is selected
     setQTypes([]); setTypesLoaded(false); setShowAddType(false);
-    setSmKey(selectedSyl.supermemory_api_key ?? ""); setSmKeySaved(false);
+    setSmKey(selectedSyl.supermemory_api_key ?? ""); setSmKeySaved(false); setSmKeyConfirm(false); setSmKeyVisible(false);
     setLoadingUnits(true);
     fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
@@ -743,7 +745,7 @@ export default function SyllabiPage() {
       if (!res.ok) throw new Error(`Server error: ${res.status}`);
       setSyllabi((p) => p.map((x) => x.id === selectedSyl.id ? { ...x, supermemory_api_key: key } : x));
       setSelectedSyl((s) => s ? { ...s, supermemory_api_key: key } : s);
-      setSmKeySaved(true);
+      setSmKeyConfirm(false); setSmKeySaved(true);
       setTimeout(() => setSmKeySaved(false), 2000);
     } catch (e: any) { setError(e.message ?? "Failed"); }
     finally { setSavingSmKey(false); }
@@ -1282,20 +1284,44 @@ export default function SyllabiPage() {
               </div>
               <div className="flex items-center gap-2 mt-2">
                 <label className="text-xs text-gray-500 whitespace-nowrap">Supermemory Key</label>
-                <input
-                  type="password"
-                  value={smKey}
-                  onChange={(e) => { setSmKey(e.target.value); setSmKeySaved(false); }}
-                  placeholder={selectedSyl.supermemory_api_key ? "••••••••" : "Not set"}
-                  className="flex-1 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-xs text-gray-200 placeholder-gray-600 focus:outline-none focus:border-gray-500 font-mono"
-                />
-                <button
-                  onClick={saveSupermemoryKey}
-                  disabled={savingSmKey}
-                  className="text-xs px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-300 rounded transition-colors"
-                >
-                  {smKeySaved ? "Saved" : savingSmKey ? "Saving..." : "Save"}
-                </button>
+                <div className="flex-1 flex items-center gap-1 bg-gray-800 border border-gray-700 rounded px-2 py-1">
+                  <input
+                    type={smKeyVisible ? "text" : "password"}
+                    value={smKey}
+                    onChange={(e) => { setSmKey(e.target.value); setSmKeySaved(false); setSmKeyConfirm(false); }}
+                    placeholder={selectedSyl.supermemory_api_key ? "••••••••" : "Not set"}
+                    className="flex-1 bg-transparent text-xs text-gray-200 placeholder-gray-600 focus:outline-none font-mono min-w-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSmKeyVisible((v) => !v)}
+                    className="text-gray-500 hover:text-gray-300 transition-colors text-xs px-1 flex-shrink-0"
+                    title={smKeyVisible ? "Hide" : "Show"}
+                  >
+                    {smKeyVisible ? "Hide" : "Show"}
+                  </button>
+                </div>
+                {smKeyConfirm ? (
+                  <span className="flex items-center gap-1">
+                    <span className="text-xs text-amber-400 whitespace-nowrap">Overwrite key?</span>
+                    <button onClick={saveSupermemoryKey} disabled={savingSmKey}
+                      className="text-xs px-2 py-1 bg-amber-700 hover:bg-amber-600 disabled:opacity-50 text-white rounded transition-colors">
+                      {savingSmKey ? "..." : "Yes"}
+                    </button>
+                    <button onClick={() => setSmKeyConfirm(false)} disabled={savingSmKey}
+                      className="text-xs px-2 py-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded transition-colors">
+                      No
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    onClick={() => setSmKeyConfirm(true)}
+                    disabled={smKeySaved}
+                    className="text-xs px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-300 rounded transition-colors whitespace-nowrap"
+                  >
+                    {smKeySaved ? "Saved ✓" : "Save"}
+                  </button>
+                )}
               </div>
             </div>
 
