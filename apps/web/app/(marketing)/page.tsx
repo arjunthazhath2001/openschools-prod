@@ -4,7 +4,6 @@ import { AsciiArt } from "@/components/ui/ascii-art";
 import { CanvasText } from "@/components/ui/canvas-text";
 import VerticalFeatureColumns from "./components/VerticalFeatureColumns";
 import TeacherCarousel from "./components/TeacherCarousel";
-import { ContainerScroll } from "@/components/ui/container-scroll-animation";
 import { StarsBackground } from "@/components/ui/stars-background";
 import PricingSection from "./components/PricingSection";
 
@@ -248,82 +247,58 @@ function ForTeachers() {
   );
 }
 
-/* ─── Section: How It Works ─────────────────────────────────── */
 /* ─── Section: Product Demo ─────────────────────────────────── */
-/* Set PRODUCT_VIDEO to your demo video URL to show a video instead of a screenshot.
-   Leave empty ("") to fall back to the screenshot.                                  */
-const PRODUCT_VIDEO      = "";
-const PRODUCT_SCREENSHOT = "https://i.ibb.co/s9RwvNtW/hjj.png";
-
 function ProductDemo() {
   return (
-    <ContainerScroll
-      titleComponent={
-        <div className="flex flex-col items-center gap-4 mb-10">
-          <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
-            See It In Action
-          </span>
-          <h2 className="text-4xl sm:text-5xl font-bold text-white leading-tight">
-            Practice the way{" "}
-            <CanvasText
-              text="toppers do."
-              backgroundClassName="bg-blue-600 dark:bg-blue-700"
-              colors={[
-                "rgba(0,153,255,1)",
-                "rgba(0,153,255,0.9)",
-                "rgba(0,153,255,0.8)",
-                "rgba(0,153,255,0.7)",
-                "rgba(0,153,255,0.6)",
-                "rgba(0,153,255,0.5)",
-                "rgba(0,153,255,0.4)",
-                "rgba(0,153,255,0.3)",
-                "rgba(0,153,255,0.2)",
-                "rgba(0,153,255,0.1)",
-              ]}
-              lineGap={4}
-              animationDuration={20}
-              curveIntensity={55}
-            />
-          </h2>
-          <Link
-            href="/practice"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-semibold text-white mt-2"
-            style={{
-              background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-              boxShadow: "0 0 24px rgba(37,99,235,0.4)",
-            }}
-          >
-            Start for free
-            <ArrowRight size={14} />
-          </Link>
+    <section className="py-20" style={{ background: "#000000" }}>
+      <div className="max-w-5xl mx-auto px-4 flex flex-col items-center gap-8 text-center">
+        <span className="text-[12px] font-semibold uppercase tracking-widest text-blue-400">
+          See It In Action
+        </span>
+        <h2 className="text-4xl sm:text-5xl font-bold text-white leading-tight">
+          Practice the way{" "}
+          <CanvasText
+            text="toppers do."
+            backgroundClassName="bg-blue-600 dark:bg-blue-700"
+            colors={[
+              "rgba(0,153,255,1)",
+              "rgba(0,153,255,0.9)",
+              "rgba(0,153,255,0.8)",
+              "rgba(0,153,255,0.7)",
+              "rgba(0,153,255,0.6)",
+              "rgba(0,153,255,0.5)",
+              "rgba(0,153,255,0.4)",
+              "rgba(0,153,255,0.3)",
+              "rgba(0,153,255,0.2)",
+              "rgba(0,153,255,0.1)",
+            ]}
+            lineGap={4}
+            animationDuration={20}
+            curveIntensity={55}
+          />
+        </h2>
+        <Link
+          href="/practice"
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-[14px] font-semibold text-white"
+          style={{
+            background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+            boxShadow: "0 0 24px rgba(37,99,235,0.4)",
+          }}
+        >
+          Start for free
+          <ArrowRight size={14} />
+        </Link>
+        <div className="w-full rounded-2xl overflow-hidden" style={{ aspectRatio: "16/9" }}>
+          <iframe
+            src="https://www.youtube.com/embed/4fH17vcMPt0?autoplay=1&mute=1&controls=0&loop=1&playlist=4fH17vcMPt0&modestbranding=1&rel=0&playsinline=1"
+            title="OpenSchools product demo"
+            allow="autoplay; encrypted-media"
+            allowFullScreen
+            className="w-full h-full"
+          />
         </div>
-      }
-    >
-      {PRODUCT_VIDEO ? (
-        <video
-          src={PRODUCT_VIDEO}
-          autoPlay
-          muted
-          loop
-          playsInline
-          className="w-full h-full object-cover object-top"
-        />
-      ) : PRODUCT_SCREENSHOT ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={PRODUCT_SCREENSHOT}
-          alt="OpenSchools product screenshot"
-          className="w-full h-full object-cover object-top"
-        />
-      ) : (
-        <div className="w-full h-full flex items-center justify-center rounded-2xl"
-          style={{ background: "#111" }}>
-          <p className="text-[13px]" style={{ color: "rgba(255,255,255,0.15)" }}>
-            — screenshot goes here —
-          </p>
-        </div>
-      )}
-    </ContainerScroll>
+      </div>
+    </section>
   );
 }
 
