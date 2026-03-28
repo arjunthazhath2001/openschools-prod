@@ -188,32 +188,6 @@ export default async function SyllabusSubPage({
           )}
         </section>
 
-        {/* ── Sibling navigation ────────────────────────────── */}
-        {siblings.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
-              More {subjectName} Resources
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}`}
-                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 border border-gray-700 text-gray-300 hover:border-blue-500/50 hover:text-white transition-colors"
-              >
-                Overview
-              </Link>
-              {siblings.map((s) => (
-                <Link
-                  key={s.slug}
-                  href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${s.slug}`}
-                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 border border-gray-700 text-gray-300 hover:border-blue-500/50 hover:text-white transition-colors"
-                >
-                  {s.title}
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* ── Main content (markdown) ───────────────────────── */}
         {contentHtml && (
           <section>
@@ -301,6 +275,32 @@ export default async function SyllabusSubPage({
                   </summary>
                   <div className="px-5 pb-4 text-sm text-gray-400 leading-relaxed">{faq.answer}</div>
                 </details>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ── Sibling navigation ────────────────────────────── */}
+        {siblings.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider">
+              More {subjectName} Resources
+            </h2>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}`}
+                className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 border border-gray-700 text-gray-300 hover:border-blue-500/50 hover:text-white transition-colors"
+              >
+                Overview
+              </Link>
+              {siblings.map((s) => (
+                <Link
+                  key={s.slug}
+                  href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${s.slug}`}
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 border border-gray-700 text-gray-300 hover:border-blue-500/50 hover:text-white transition-colors"
+                >
+                  {s.title}
+                </Link>
               ))}
             </div>
           </section>
