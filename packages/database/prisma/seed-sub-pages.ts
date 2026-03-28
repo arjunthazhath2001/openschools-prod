@@ -14,7 +14,208 @@ const SUB_PAGES = [
     title:            "CBSE Class 12 Accountancy Syllabus 2025-26",
     meta_title:       "CBSE Class 12 Accountancy Syllabus 2025-26 | Chapters & Marks Weightage",
     meta_description: "Complete CBSE Class 12 Accountancy syllabus 2025-26 with unit-wise marks weightage, deleted topics, and chapter breakdown. Updated for current session.",
-    content:          `## CBSE Class 12 Accountancy Syllabus 2025-26\n\nThe CBSE Class 12 Accountancy syllabus is divided into two parts: **Part A – Accounting for Not-for-Profit Organisations and Partnership Firms** (60 marks) and **Part B – Company Accounts and Analysis of Financial Statements** (40 marks).\n\n### Marks Weightage\n\n| Unit | Topics | Marks |\n|---|---|---|\n| Unit 1 | Accounting for Not-for-Profit Organisations | 10 |\n| Unit 2 | Accounting for Partnership Firms | 30 |\n| Unit 3 | Accounting for Companies | 20 |\n| Unit 4 | Analysis of Financial Statements | 20 |\n| **Total** | | **80** |\n\n> 20 marks are allotted to the internal assessment / project work.\n\n### Part A — Partnership Accounts (60 marks)\n- Not-for-Profit Organisations\n- Fundamentals of Partnership\n- Change in Profit Sharing Ratio\n- Admission of a Partner\n- Retirement and Death of a Partner\n- Dissolution of Partnership Firm\n\n### Part B — Company Accounts (40 marks)\n- Share Capital\n- Issue and Redemption of Debentures\n- Financial Statements of a Company\n- Analysis of Financial Statements\n- Accounting Ratios\n- Cash Flow Statement`,
+    content:          `## CBSE Class 12 Accountancy Syllabus 2025-26 (Subject Code 055)
+
+**Theory: 80 Marks | 3 Hours**
+**Project: 20 Marks**
+
+### Marks Weightage
+
+| Units | Marks |
+|---|---|
+| **Part A: Accounting for Partnership Firms and Companies** | |
+| Unit 1: Accounting for Partnership Firms | 36 |
+| Unit 2: Accounting for Companies | 24 |
+| **Part A Total** | **60** |
+| **Part B: Financial Statement Analysis** | |
+| Unit 3: Analysis of Financial Statements | 12 |
+| Unit 4: Cash Flow Statement | 8 |
+| **Part B Total** | **20** |
+| **Part C: Project Work** | **20** |
+| **Grand Total** | **80** |
+
+> Students may opt for **Part B: Computerised Accounting** (20 marks) instead of Financial Statement Analysis.
+
+---
+
+## Part A: Accounting for Partnership Firms and Companies
+
+### Unit 1: Accounting for Partnership Firms
+
+#### Partnership: Basic Concepts and Features
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • Partnership: features, Partnership Deed | • state the meaning of partnership, partnership firm and partnership deed |
+| • Provisions of the Indian Partnership Act 1932 in the absence of partnership deed | • describe the characteristic features of partnership and the contents of partnership deed |
+| • Fixed v/s fluctuating capital accounts. Preparation of Profit and Loss Appropriation account — division of profit among partners, guarantee of profits | • discuss the significance of provision of Partnership Act in the absence of partnership deed |
+| • Past adjustments (relating to interest on capital, interest on drawing, salary and profit sharing ratio) | • differentiate between fixed and fluctuating capital, outline the process and develop the understanding and skill of preparation of Profit and Loss Appropriation Account |
+| • Goodwill: meaning, nature, factors affecting and methods of valuation — average profit, super profit and capitalization | • develop the understanding and skill of preparation of profit and loss appropriation account involving guarantee of profits |
+| | • develop the understanding and skill of making past adjustments |
+| | • state the meaning, nature and factors affecting goodwill |
+| | • develop the understanding and skill of valuation of goodwill using different methods |
+
+**Note:** Interest on partner's loan is to be treated as a charge against profits. Goodwill: meaning, factors affecting, need for valuation, methods for calculation (average profits, super profits and capitalization), adjusted through partners capital/current account.
+
+#### Reconstitution and Dissolution of Partnership Firms
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • Change in the Profit Sharing Ratio among the existing partners — sacrificing ratio, gaining ratio, accounting for revaluation of assets and reassessment of liabilities and treatment of reserves, accumulated profits and losses. Preparation of revaluation account and balance sheet | • state the meaning of sacrificing ratio, gaining ratio and the change in profit sharing ratio among existing partners |
+| • Admission of a partner — effect of admission of a partner on change in the profit sharing ratio, treatment of goodwill (as per AS 26), treatment for revaluation of assets and reassessment of liabilities, treatment of reserves, accumulated profits and losses | • develop the understanding of accounting treatment of revaluation of assets and reassessment of liabilities and treatment of reserves and accumulated profits by preparing revaluation account and balance sheet |
+| • Retirement and death of a partner: effect of retirement/death of a partner on change in profit sharing ratio, treatment of goodwill (as per AS 26), treatment for revaluation of assets and reassessment of liabilities, adjustment of accumulated profits, losses and reserves, adjustment of capital accounts and preparation of capital, current account and balance sheet. Preparation of loan account of the retiring partner | • explain the effect of change in profit sharing ratio on admission of a new partner |
+| • Calculation of deceased partner's share of profit till the date of death. Preparation of deceased partner's capital account and his executor's account | • develop the understanding and skill of adjustment of capital accounts and preparation of capital, current account and balance sheet |
+| • Dissolution of a partnership firm: meaning of dissolution of partnership and partnership firm, types of dissolution of a firm. Settlement of accounts — preparation of realization account, and other related accounts: capital accounts of partners and cash/bank a/c (excluding piecemeal distribution, sale to a company and insolvency of partner(s)) | • explain the effect of retirement/death of a partner on change in profit sharing ratio |
+| | • develop the understanding of accounting treatment of goodwill, revaluation of assets and re-assessment of liabilities and adjustment of accumulated profits, losses and reserves on retirement/death of a partner and capital adjustment |
+| | • develop the skill of calculation of deceased partner's share till the time of his death and prepare deceased partner's and executor's account |
+| | • discuss the preparation of the capital accounts of the remaining partners and the balance sheet of the firm after retirement/death of a partner |
+| | • understand the situations under which a partnership firm can be dissolved |
+| | • develop the understanding of preparation of realisation account and other related accounts |
+
+**Notes:**
+1. If the realized value of tangible assets is not given it should be considered as realized at book value itself.
+2. If the realized value of intangible assets is not given it should be considered as nil (zero value).
+3. In case, the realization expenses are borne by a partner, clear indication should be given regarding the payment thereof.
+
+---
+
+### Unit 2: Accounting for Companies
+
+#### Accounting for Share Capital
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • Features and types of companies | • state the meaning of share and share capital and differentiate between equity shares and preference shares and different types of share capital |
+| • Share and share capital: nature and types | • understand the meaning of private placement of shares and Employee Stock Option Plan |
+| • Accounting for share capital: issue and allotment of equity and preferences shares. Public subscription of shares — over subscription and under subscription of shares; issue at par and at premium, calls in advance and arrears (excluding interest), issue of shares for consideration other than cash | • explain the accounting treatment of share capital transactions regarding issue of shares |
+| • Concept of Private Placement and Employee Stock Option Plan (ESOP), Sweat Equity | • develop the understanding of accounting treatment of forfeiture and re-issue of forfeited shares |
+| • Accounting treatment of forfeiture and re-issue of shares | • describe the presentation of share capital in the balance sheet of the company as per schedule III part I of the Companies Act 2013 |
+| • Disclosure of share capital in the Balance Sheet of a company | |
+
+#### Accounting for Debentures
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • Debentures: Meaning, types, Issue of debentures at par, at a premium and at a discount. Issue of debentures for consideration other than cash; Issue of debentures with terms of redemption; debentures as collateral security — concept, interest on debentures (concept of TDS is excluded). Writing off discount/loss on issue of debentures | • explain the accounting treatment of different categories of transactions related to issue of debentures |
+| | • develop the understanding and skill of writing of discount/loss on issue of debentures |
+| | • understand the concept of collateral security and its presentation in balance sheet |
+| | • develop the skill of calculating interest on debentures and its accounting treatment |
+| | • state the meaning of redemption of debentures |
+
+**Note:** Discount or loss on issue of debentures to be written off in the year debentures are allotted from Security Premium Reserve (if it exists) and then from Statement of Profit and Loss as Financial Cost (AS 16).
+
+---
+
+## Part B: Financial Statement Analysis
+
+### Unit 3: Analysis of Financial Statements
+
+#### Financial Statements of a Company: Structure and Format
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| Meaning, Nature, Uses and importance of financial statements | • develop the understanding of major headings and sub-headings (as per Schedule III to the Companies Act, 2013) of balance sheet as per the prescribed norms/formats |
+| Statement of Profit and Loss and Balance Sheet in prescribed form with major headings and sub headings (as per Schedule III to the Companies Act, 2013) | • state the meaning, objectives and limitations of financial statement analysis |
+| **Note:** Exceptional items, extraordinary items and profit (loss) from discontinued operations are excluded | • discuss the meaning of different tools of 'financial statements analysis' |
+
+#### Tools for Financial Statement Analysis and Accounting Ratios
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • **Financial Statement Analysis:** Meaning, Significance, Objectives, importance and limitations | • develop the skill of preparation of comparative and common size statement, understand their uses and difference between the two |
+| • **Tools for Financial Statement Analysis:** Comparative statements, common size statements, Ratio analysis, Cash flow analysis | • state the meaning, objectives and significance of different types of ratios |
+| • **Accounting Ratios:** Meaning, Objectives, Advantages, classification and computation | • develop the understanding of computation of current ratio and quick ratio |
+| • **Liquidity Ratios:** Current ratio and Quick ratio | • develop the skill of computation of debt equity ratio, total asset to debt ratio, proprietary ratio and interest coverage ratio |
+| • **Solvency Ratios:** Debt to Equity Ratio, Total Asset to Debt Ratio, Proprietary Ratio and Interest Coverage Ratio. Debt to Capital Employed Ratio | • develop the skill of computation of inventory turnover ratio, trade receivables and trade payables ratio and working capital turnover ratio and others |
+| • **Activity Ratios:** Inventory Turnover Ratio, Trade Receivables Turnover Ratio, Trade Payables Turnover Ratio, Fixed Asset Turnover Ratio, Net Asset Turnover Ratio and Working Capital Turnover Ratio | • develop the skill of computation of gross profit ratio, operating ratio, operating profit ratio, net profit ratio and return on investment |
+| • **Profitability Ratios:** Gross Profit Ratio, Operating Ratio, Operating Profit Ratio, Net Profit Ratio and Return on Investment | |
+
+**Note:** Net Profit Ratio is to be calculated on the basis of profit before and after tax.
+
+---
+
+### Unit 4: Cash Flow Statement
+
+#### Preparation of Cash Flow Statement (Indirect Method as per AS 3)
+
+| Units/Topics | Learning Outcomes |
+|---|---|
+| • Meaning, objectives, Benefits, Cash and Cash Equivalents, Classification of Activities and preparation (as per AS 3 (Revised)) (Indirect Method only) | • state the meaning and objectives of cash flow statement |
+| | • develop the understanding of preparation of Cash Flow Statement using indirect method as per AS 3 with given adjustments |
+
+**Notes:**
+1. Adjustments relating to depreciation and amortization, profit or loss on sale of assets including investments, dividend (both final and interim) and tax.
+2. Bank overdraft and cash credit to be treated as short term borrowings.
+3. Current Investments to be taken as Marketable securities unless otherwise specified.
+
+**Note:** Previous years' Proposed Dividend to be given effect, as prescribed in AS-4, Events occurring after the Balance Sheet date. Current years' Proposed Dividend will be accounted for in the next year after it is declared by the shareholders.
+
+---
+
+## Part C: Project Work
+
+One specific project based on financial statement analysis of a company covering any two aspects from the following:
+
+1. Comparative and common size financial statements
+2. Accounting Ratios
+3. Segment Reports
+4. Cash Flow Statements
+
+**Project File: 12 Marks | Viva Voce: 8 Marks**
+
+---
+
+## Part B (Alternative): Computerised Accounting
+
+### Unit 4: Computerised Accounting
+
+#### Overview of Computerised Accounting System
+
+- Introduction: Application in Accounting
+- Features of Computerised Accounting System
+- Structure of CAS
+- Software Packages: Generic; Specific; Tailored
+
+#### Accounting Application of Electronic Spreadsheet
+
+- Concept of electronic spreadsheet
+- Features offered by electronic spreadsheet
+- Application in generating accounting information — bank reconciliation statement; asset accounting; loan repayment of loan schedule, ratio analysis
+- Data representation — graphs, charts and diagrams
+
+#### Using Computerized Accounting System
+
+- Steps in installation of CAS, codification and Hierarchy of account heads, creation of accounts
+- Data: Entry, validation and verification
+- Adjusting entries, preparation of balance sheet, profit and loss account with closing entries and opening entries
+- Need and security features of the system
+
+**Practical File: 12 Marks | Viva Voce: 8 Marks**
+
+---
+
+## Prescribed Books
+
+| Book | Class | Publisher |
+|---|---|---|
+| Financial Accounting -I | Class XI | NCERT Publication |
+| Accountancy -II | Class XI | NCERT Publication |
+| Accountancy -I | Class XII | NCERT Publication |
+| Accountancy -II | Class XII | NCERT Publication |
+| Accountancy – Computerised Accounting System | Class XII | NCERT Publication |
+
+---
+
+## Suggested Question Paper Design
+
+**Theory: 80 Marks | 3 Hours | Project: 20 Marks**
+
+| S.N. | Typology of Questions | Marks | Percentage |
+|---|---|---|---|
+| 1 | **Remembering and Understanding:** Exhibit memory of previously learned material by recalling facts, terms, basic concepts, and answers. Demonstrate understanding of facts and ideas by organizing, comparing, translating, interpreting, giving descriptions, and stating main ideas | 32 | 40% |
+| 3 | **Applying:** Solve problems to new situations by applying acquired knowledge, facts, techniques and rules in a different way | 24 | 30% |
+| 4 | **Analysing, Evaluating and Creating:** Examine and break information into parts by identifying motives or causes. Make inferences and find evidence to support generalizations. Present and defend opinions by making judgments about information, validity of ideas, or quality of work based on a set of criteria. Compile information together in a different way by combining elements in a new pattern or proposing alternative solutions | 24 | 30% |
+| | **TOTAL** | **80** | **100%** |`,
   },
   {
     slug:             "chapters",
@@ -90,6 +291,25 @@ const SUB_PAGES = [
   },
 ];
 
+const WEB_URL = process.env.NEXT_PUBLIC_WEB_URL ?? "https://openschools.space";
+
+async function revalidatePaths(paths: string[]) {
+  try {
+    const res = await fetch(`${WEB_URL}/api/revalidate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths }),
+    });
+    if (res.ok) {
+      console.log(`  🔄  Revalidated ${paths.length} path(s)`);
+    } else {
+      console.warn(`  ⚠️   Revalidate returned ${res.status}`);
+    }
+  } catch (e) {
+    console.warn("  ⚠️   Could not reach revalidation endpoint:", e);
+  }
+}
+
 async function main() {
   // Find CBSE Class 12 Accountancy syllabus
   const syllabus = await prisma.syllabus.findFirst({
@@ -108,22 +328,13 @@ async function main() {
 
   console.log(`✅  Found syllabus: "${syllabus.title}" (id=${syllabus.id})`);
 
-  let inserted = 0;
-  let skipped  = 0;
+  let upserted = 0;
+  const changedPaths: string[] = [];
 
   for (const page of SUB_PAGES) {
-    const existing = await prisma.syllabusSubPage.findUnique({
+    await prisma.syllabusSubPage.upsert({
       where: { syllabus_id_slug: { syllabus_id: syllabus.id, slug: page.slug } },
-    });
-
-    if (existing) {
-      console.log(`  ⏭   Skipping "${page.slug}" (already exists)`);
-      skipped++;
-      continue;
-    }
-
-    await prisma.syllabusSubPage.create({
-      data: {
+      create: {
         syllabus_id:      syllabus.id,
         slug:             page.slug,
         page_type:        page.page_type,
@@ -133,13 +344,26 @@ async function main() {
         meta_description: page.meta_description,
         content:          page.content,
       },
+      update: {
+        page_type:        page.page_type,
+        sort_order:       page.sort_order,
+        title:            page.title,
+        meta_title:       page.meta_title,
+        meta_description: page.meta_description,
+        content:          page.content,
+      },
     });
 
-    console.log(`  ✅  Created "${page.slug}"`);
-    inserted++;
+    console.log(`  ✅  Upserted "${page.slug}"`);
+    changedPaths.push(`/school/cbse/class-12/accountancy/${page.slug}`);
+    upserted++;
   }
 
-  console.log(`\nDone — ${inserted} inserted, ${skipped} skipped.`);
+  console.log(`\nDone — ${upserted} upserted.`);
+
+  if (changedPaths.length > 0) {
+    await revalidatePaths(changedPaths);
+  }
 }
 
 main()
