@@ -107,7 +107,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
           <p className="text-base leading-relaxed" style={{ color: muted }}>
             We&apos;re building free questions for{" "}
             <strong style={{ color: text }}>{subjectLabel}</strong>.{" "}
-            Hit the button below to tell us you need them — it helps us prioritise what to build next.
+            <strong style={{ color: text }}>Hit the button below to tell us you need them — it helps us prioritise what to build next.</strong>
           </p>
         </div>
 
@@ -159,7 +159,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
                 }
           }
         >
-          {loading ? "Saving…" : hasInterest ? "✓ Requested — click to undo" : "I need free questions"}
+          {loading ? "Saving…" : hasInterest ? "✓ Requested — click to undo" : "I need free questions & answers"}
         </button>
 
         {isLoaded && !isSignedIn && (
