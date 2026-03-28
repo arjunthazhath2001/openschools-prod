@@ -207,7 +207,7 @@ export default async function SyllabusSubPage({
                   href={`/school/${boardSlug}/${gradeSlug}/${subjectSlug}/${s.slug}`}
                   className="px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-900 border border-gray-700 text-gray-300 hover:border-blue-500/50 hover:text-white transition-colors"
                 >
-                  {PAGE_TYPE_LABEL[s.page_type] ?? s.title}
+                  {s.title}
                 </Link>
               ))}
             </div>
