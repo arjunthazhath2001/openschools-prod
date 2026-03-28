@@ -22,18 +22,6 @@ import PracticePageSkeleton from "./components/PracticePageSkeleton";
 import SessionTracker from "@/app/components/SessionTracker";
 import DebugOverlay from "./components/DebugOverlay";
 
-type SubscriptionStatus = {
-  free_questions_used:     number;
-  has_active_subscription: boolean;
-  plan_type:               "SINGLE" | "ALL" | null;
-  syllabus_id:             number | null;
-};
-
-type SubInfo = {
-  planType:   "SINGLE" | "ALL" | null;
-  syllabusId: number | null;
-};
-
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 const EMPTY_FILTERS: Filters = {
@@ -71,7 +59,6 @@ export default function PracticePage() {
   // Open sidebar by default on mobile (runs after mount to avoid hydration mismatch).
   useEffect(() => { if (window.innerWidth < 1024) setSidebarOpen(true); }, []);
   const [showAuthGate, setShowAuthGate] = useState(false);
-  const [isPaywalled, setIsPaywalled]   = useState(false);
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
 
@@ -79,30 +66,14 @@ export default function PracticePage() {
   const [searchId,    setSearchId]    = useState("");
   const [searchError, setSearchError] = useState(false);
 
-  // Subscription state
-  const [freeQuestionsUsed, setFreeQuestionsUsed] = useState(0);
-  const [subInfo, setSubInfo]                     = useState<SubInfo>({ planType: null, syllabusId: null });
-  // Free tier anchor — locked in once per syllabus selection, never overwritten.
-  // Only the first chapter/unit the user lands on is free; everything else is gated.
-  const [freeChapterId, setFreeChapterId]         = useState<number | null>(null);
-  const [freeUnitId,    setFreeUnitId]            = useState<number | null>(null);
+  const [freeChapterId, setFreeChapterId] = useState<number | null>(null);
+  const [freeUnitId,    setFreeUnitId]   = useState<number | null>(null);
 
 
   // Onboarding state
   const [dbUserId, setDbUserId]               = useState<number | null>(null);
   const [dbUsername, setDbUsername]           = useState<string | null>(null);
   const [showOnboarding, setShowOnboarding]   = useState(false);
-
-  // Fetch subscription status once user is known
-  const fetchSubStatus = useCallback((uid: number) => {
-    fetch(`${API}/subscriptions/status?user_id=${uid}`)
-      .then((r) => r.json())
-      .then((d: SubscriptionStatus) => {
-        setFreeQuestionsUsed(d.free_questions_used);
-setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
-      })
-      .catch(() => {});
-  }, []);
 
   useEffect(() => {
     // Read cached user immediately so dbUserId is available even if the
@@ -113,7 +84,6 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         const u = JSON.parse(cached) as { id: number; username: string; onboarding_complete: boolean };
         setDbUserId(u.id);
         setDbUsername(u.username ?? null);
-        fetchSubStatus(u.id);
       }
     } catch { /* ignore */ }
 
@@ -122,12 +92,11 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
       if (!detail) return;
       setDbUserId(detail.id);
       setDbUsername(detail.username ?? null);
-      fetchSubStatus(detail.id);
       if (!detail.onboarding_complete && detail.role !== "ADMIN") setShowOnboarding(true);
     }
     window.addEventListener("usersync", onUserSync);
     return () => window.removeEventListener("usersync", onUserSync);
-  }, [fetchSubStatus]);
+  }, []);
 
 
   // Session polling — every 30 s, verify session still valid.
@@ -275,27 +244,14 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   // synchronously — BEFORE onFreeUnitResolved fires — avoiding the race where
   // the useEffect would wipe a value that onFreeUnitResolved already set.
   useEffect(() => {
-    setIsPaywalled(false);
     try { localStorage.removeItem("openschools_cached_questions"); } catch { /* ignore */ }
   }, [filters.syllabusId]);
 
-  // When freeUnitId resolves (FilterSidebar units load completes), re-check whether the
-  // currently active filter is already gated. Handles saved-filters restore: e.g. user
-  // saved Unit 2 — on mount Unit 2 loads first, then units API fires and freeUnitId
-  // resolves to Unit 1. In that case, silently reset to the free unit rather than
-  // hard-blocking with a paywall (the paywall only appears on explicit navigation).
   useEffect(() => {
     if (freeUnitId === null) return;
-    const covered =
-      isSignedIn && (
-        subInfo.planType === "ALL" ||
-        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId)
-      );
-    if (covered) return;
     const unitGated    = filters.unitId    !== null && filters.unitId    !== freeUnitId;
     const chapterGated = freeChapterId     !== null && filters.chapterId !== null && filters.chapterId !== freeChapterId;
     if (unitGated || chapterGated) {
-      // Reset saved filters to the free unit/chapter instead of showing paywall on load.
       setFilters((f) => ({ ...f, unitId: freeUnitId, chapterId: null, subtopicId: null }));
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,76 +306,29 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
   }, [filters]);
 
   const handleNext = useCallback(() => {
-    // If already showing the inline paywall, don't advance.
-    if (isPaywalled) return;
-
     // Guest gate — prompt sign-up when viewing the 10th question.
     if (index >= 9 && !isSignedIn) { setShowAuthGate(true); return; }
 
-    // Chapter-based paywall for signed-in users:
-    // The first chapter in the loaded set is free; anything beyond requires a subscription.
-    if (isSignedIn) {
-      const nextQ = questions[index + 1];
-      if (nextQ && freeChapterId !== null && nextQ.chapter_id !== freeChapterId) {
-        const covered =
-          subInfo.planType === "ALL" ||
-          (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === filters.syllabusId);
-        if (!covered) { setIsPaywalled(true); return; }
-      }
-    }
-
     setIndex((i) => i + 1);
     setView("question");
-  }, [isPaywalled, index, isSignedIn, questions, freeChapterId, subInfo, filters.syllabusId]);
+  }, [index, isSignedIn]);
 
-  // Going back always means returning to free content — clear the paywall.
-  const handlePrev = useCallback(() => { setIsPaywalled(false); setIndex((i) => i - 1); setView("question"); }, []);
+  const handlePrev = useCallback(() => { setIndex((i) => i - 1); setView("question"); }, []);
 
-  // Intercepts every filter change from the sidebar.
-  // If the user tries to navigate to a unit or chapter beyond the free tier,
-  // show the paywall (signed-in) or auth gate (guest) and DO NOT update filters.
   const handleFiltersChange = useCallback((newFilters: Filters) => {
     const syllabusChanged = newFilters.syllabusId !== syllabusIdRef.current;
 
     if (syllabusChanged) {
-      // Subject switched — reset free-tier anchors synchronously so they're
-      // ready before onFreeUnitResolved fires (which happens before the cascade
-      // calls onChange with the new syllabusId, causing the old useEffect reset
-      // to wipe the value that onFreeUnitResolved had just written).
-      cascadeCompleteRef.current = false; // new cascade starting
+      cascadeCompleteRef.current = false;
       setFreeUnitId(newFilters.unitId ?? null);
       setFreeChapterId(null);
-      setIsPaywalled(false);
       setFilters(newFilters);
       return;
     }
 
-    const covered =
-      isSignedIn && (
-        subInfo.planType === "ALL" ||
-        (subInfo.planType === "SINGLE" && subInfo.syllabusId !== null && subInfo.syllabusId === newFilters.syllabusId)
-      );
-
-    if (!covered) {
-      const unitGated    = freeUnitId    !== null && newFilters.unitId    !== null && newFilters.unitId    !== freeUnitId;
-      const chapterGated = freeChapterId !== null && newFilters.chapterId !== null && newFilters.chapterId !== freeChapterId;
-
-      if (unitGated || chapterGated) {
-        // Don't update filters — avoids a wasted questions fetch before showing the gate.
-        if (!isSignedIn) {
-          setShowAuthGate(true);
-        } else {
-          setIsPaywalled(true);
-        }
-        return;
-      }
-    }
-    // Cascade complete (or explicit unit selection) — allow "All" to fall through
-    // to unit1 fetch in the questions effect.
     if (newFilters.unitId !== null) cascadeCompleteRef.current = true;
-    setIsPaywalled(false);
     setFilters(newFilters);
-  }, [isSignedIn, freeUnitId, freeChapterId, subInfo]);
+  }, []);
 
   const handleSearch = useCallback(async () => {
     const id = parseInt(searchId, 10);
@@ -569,25 +478,16 @@ setSubInfo({ planType: d.plan_type, syllabusId: d.syllabus_id });
         <div className="flex-1 p-4 md:p-6 pb-28 md:pb-6">
           {loading ? (
             <PracticePageSkeleton />
-          ) : isPaywalled ? (
-            <div className="flex items-center justify-center" style={{ minHeight: "calc(100vh - 10rem)" }}>
-              <div className="w-full max-w-xl">
-                <InlinePaywall
-                  userId={dbUserId}
-                  syllabusId={filters.syllabusId}
-                  syllabusTitle={filters.syllabusTitle ?? undefined}
-                  onSuccess={() => {
-                    setIsPaywalled(false);
-                    if (dbUserId) fetchSubStatus(dbUserId);
-                  }}
-                />
-              </div>
-            </div>
           ) : questions.length === 0 && !hasFetchedRef.current ? (
             <PracticePageSkeleton />
           ) : questions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-40 text-center">
-              <p className="text-[var(--muted)] text-sm">No questions found. Try adjusting your filters.</p>
+            <div className="flex items-center justify-center" style={{ minHeight: "calc(100vh - 10rem)" }}>
+              <div className="w-full max-w-xl">
+                <InlinePaywall
+                  syllabusId={filters.syllabusId}
+                  syllabusTitle={filters.syllabusTitle ?? undefined}
+                />
+              </div>
             </div>
           ) : current ? (
             <div className="flex gap-6 max-w-6xl mx-auto w-full">
