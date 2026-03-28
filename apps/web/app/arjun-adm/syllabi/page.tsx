@@ -34,6 +34,7 @@ interface Syllabus {
   title: string;
   meta_title: string;
   meta_description: string;
+  supermemory_api_key: string | null;
   institution: { name: string };
   country: { name: string };
   subject: { name: string };
@@ -506,6 +507,11 @@ export default function SyllabiPage() {
   const [editValue,  setEditValue]  = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
+  // Supermemory key
+  const [smKey,        setSmKey]        = useState("");
+  const [savingSmKey,  setSavingSmKey]  = useState(false);
+  const [smKeySaved,   setSmKeySaved]   = useState(false);
+
   // Add syllabus form
   const [showAddForm,   setShowAddForm]   = useState(false);
   const [togglingId,    setTogglingId]    = useState<string | null>(null);
@@ -668,10 +674,12 @@ export default function SyllabiPage() {
       setUnits([]); setAllowedMarks([]); setContentCounts(null);
       setSyllabusPrompt(null); setPromptRules(""); setSyllabusConfig([]);
       setQTypes([]); setTypesLoaded(false); setShowAddType(false);
+      setSmKey(""); setSmKeySaved(false);
       return;
     }
     // Reset types state whenever a (different) syllabus is selected
     setQTypes([]); setTypesLoaded(false); setShowAddType(false);
+    setSmKey(selectedSyl.supermemory_api_key ?? ""); setSmKeySaved(false);
     setLoadingUnits(true);
     fetch(`${API}/academic/units?syllabus_id=${selectedSyl.id}`)
       .then((r) => r.json()).then(setUnits).finally(() => setLoadingUnits(false));
@@ -721,6 +729,24 @@ export default function SyllabiPage() {
       setSyllabi((p) => p.map((x) => x.id === id ? { ...x, has_cb_questions: !current } : x));
       if (selectedSyl?.id === id) setSelectedSyl((s) => s ? { ...s, has_cb_questions: !current } : s);
     } catch (e: any) { setError(e.message ?? "Failed"); }
+  }
+
+  async function saveSupermemoryKey() {
+    if (!selectedSyl) return;
+    setSavingSmKey(true); setError(null);
+    try {
+      const key = smKey.trim() || null;
+      const res = await fetch(`${API}/academic/syllabi/${selectedSyl.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ supermemory_api_key: key }),
+      });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setSyllabi((p) => p.map((x) => x.id === selectedSyl.id ? { ...x, supermemory_api_key: key } : x));
+      setSelectedSyl((s) => s ? { ...s, supermemory_api_key: key } : s);
+      setSmKeySaved(true);
+      setTimeout(() => setSmKeySaved(false), 2000);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setSavingSmKey(false); }
   }
 
   async function deleteSyllabus(id: number) {
@@ -1253,6 +1279,23 @@ export default function SyllabiPage() {
                 {selectedSyl.has_exam_tracks && (
                   <span className="text-xs text-gray-500">Basic / Standard filter visible to students</span>
                 )}
+              </div>
+              <div className="flex items-center gap-2 mt-2">
+                <label className="text-xs text-gray-500 whitespace-nowrap">Supermemory Key</label>
+                <input
+                  type="password"
+                  value={smKey}
+                  onChange={(e) => { setSmKey(e.target.value); setSmKeySaved(false); }}
+                  placeholder={selectedSyl.supermemory_api_key ? "••••••••" : "Not set"}
+                  className="flex-1 bg-gray-800 border border-gray-700 rounded px-2 py-1 text-xs text-gray-200 placeholder-gray-600 focus:outline-none focus:border-gray-500 font-mono"
+                />
+                <button
+                  onClick={saveSupermemoryKey}
+                  disabled={savingSmKey}
+                  className="text-xs px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:opacity-50 border border-gray-700 text-gray-300 rounded transition-colors"
+                >
+                  {smKeySaved ? "Saved" : savingSmKey ? "Saving..." : "Save"}
+                </button>
               </div>
             </div>
 

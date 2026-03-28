@@ -42,8 +42,9 @@ export const updateSyllabusSchema  = z.object({
   meta_title:       z.string().optional(),
   meta_description: z.string().optional(),
   content:          z.string().optional(),
-  ncert_books:      z.array(z.object({ title: z.string(), url: z.string() })).nullable().optional(),
-  hero_image_url:   z.string().nullable().optional(),
+  ncert_books:         z.array(z.object({ title: z.string(), url: z.string() })).nullable().optional(),
+  hero_image_url:      z.string().nullable().optional(),
+  supermemory_api_key: z.string().nullable().optional(),
 });
 export const syllabusIdParamSchema = z.object({ id: z.coerce.number().int().positive() });
 export const syllabusQuerySchema   = z.object({
