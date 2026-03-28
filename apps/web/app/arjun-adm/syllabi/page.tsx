@@ -526,9 +526,6 @@ export default function SyllabiPage() {
   const [formExam,    setFormExam]    = useState("");
   const [formMedium,  setFormMedium]  = useState("");
   const [formSubject, setFormSubject] = useState("");
-  const [formTitle,   setFormTitle]   = useState("");
-  const [formMeta,    setFormMeta]    = useState("");
-  const [formMetaD,   setFormMetaD]   = useState("");
   const [submitting,  setSubmitting]  = useState(false);
 
   // Dynamic states for form
@@ -746,9 +743,6 @@ export default function SyllabiPage() {
         institution_id: Number(formInstId),
         country_id:     Number(formCountry),
         subject_id:     Number(formSubject),
-        title:          formTitle.trim(),
-        meta_title:     formMeta.trim(),
-        meta_description: formMetaD.trim(),
         content:        "",
       };
       if (formState)   body.state_id                 = Number(formState);
@@ -776,8 +770,7 @@ export default function SyllabiPage() {
   function resetForm() {
     setFormInstId(""); setFormCountry(""); setFormState(""); setFormBoard("");
     setFormGrade(""); setFormUni(""); setFormProgram(""); setFormSpec("");
-    setFormSem(""); setFormExam(""); setFormMedium(""); setFormSubject(""); setFormTitle("");
-    setFormMeta(""); setFormMetaD("");
+    setFormSem(""); setFormExam(""); setFormMedium(""); setFormSubject("");
   }
 
   // ─── Syllabi bulk upload ──────────────────────────────────────────────────
@@ -1174,25 +1167,10 @@ export default function SyllabiPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3">
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Title *</label>
-              <input value={formTitle} onChange={(e) => setFormTitle(e.target.value)} placeholder="e.g. CBSE Grade 10 Physics" className={`${inputCls} w-full`} required />
-            </div>
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Meta Title *</label>
-              <input value={formMeta} onChange={(e) => setFormMeta(e.target.value)} placeholder="e.g. CBSE Class 10 French Questions | Practice & Study Material | OpenSchools" className={`${inputCls} w-full`} required />
-            </div>
-            <div>
-              <label className="block text-xs text-gray-500 mb-1">Meta Description *</label>
-              <input value={formMetaD} onChange={(e) => setFormMetaD(e.target.value)} placeholder="e.g. Practice CBSE Class 10 French important questions by chapter and mark type. Access study material and prepare for board exams with OpenSchools." className={`${inputCls} w-full`} required />
-            </div>
-          </div>
-
           <div className="flex justify-end gap-2 pt-1">
             <button type="button" onClick={() => { setShowAddForm(false); resetForm(); }}
               className="text-xs px-3 py-1.5 text-gray-500 hover:text-gray-300 transition-colors">Cancel</button>
-            <button type="submit" disabled={submitting || !formInstId || !formCountry || !formSubject || !formTitle || !formMeta || !formMetaD}
+            <button type="submit" disabled={submitting || !formInstId || !formCountry || !formSubject}
               className="text-xs px-4 py-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors">
               {submitting ? "Creating..." : "Create Syllabus"}
             </button>

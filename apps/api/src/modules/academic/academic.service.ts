@@ -51,9 +51,12 @@ function toAbbrev(s: string): string {
     .join("");
 }
 
-// ─── Slug generator ───────────────────────────────────────────────────────────
+// ─── Syllabus defaults generator ─────────────────────────────────────────────
 
-async function generateSlug(data: {
+/** Generates container_slug, title, meta_title, and meta_description from the
+ *  syllabus identifiers.  All four values are derived from the same DB lookups
+ *  so we compute them together to avoid duplicate queries. */
+async function generateSyllabusDefaults(data: {
   institution_id:            number;
   country_id:                number;
   state_id?:                 number;
@@ -66,24 +69,23 @@ async function generateSlug(data: {
   competitive_exam_id?:      number;
   subject_id:                number;
   medium_id?:                number;
-}): Promise<string> {
+}): Promise<{ container_slug: string; title: string; meta_title: string; meta_description: string }> {
   const institution = await academicRepository.getInstitutionById(data.institution_id);
   if (!institution) throw new Error(`Institution ${data.institution_id} not found`);
 
   const subject = await academicRepository.getSubjectById(data.subject_id);
   if (!subject) throw new Error(`Subject ${data.subject_id} not found`);
 
-  const medium      = data.medium_id ? await academicRepository.getLanguageById(data.medium_id) : null;
+  const medium       = data.medium_id ? await academicRepository.getLanguageById(data.medium_id) : null;
   const mediumSuffix = medium ? `-${toSlug(medium.code)}` : "";
 
   const subjectSlug = toCamelCase(subject.name);
   const instName    = institution.name.toLowerCase();
 
   if (instName === "school") {
-    // school-{board}-{country}[-{state if board=state}]-{grade}-{subjectCamelCase}
-    const board   = data.board_id  ? await academicRepository.getBoardById(data.board_id)  : null;
+    const board   = data.board_id ? await academicRepository.getBoardById(data.board_id)  : null;
     const country = await academicRepository.getCountryById(data.country_id);
-    const grade   = data.grade_id  ? await academicRepository.getGradeById(data.grade_id)  : null;
+    const grade   = data.grade_id ? await academicRepository.getGradeById(data.grade_id)  : null;
     if (!board)   throw new Error("board_id required for School syllabus");
     if (!country) throw new Error(`Country ${data.country_id} not found`);
     if (!grade)   throw new Error("grade_id required for School syllabus");
@@ -98,10 +100,14 @@ async function generateSlug(data: {
       if (state) parts.push(toSlug(state.name));
     }
     parts.push(gradeSlug, subjectSlug);
-    return parts.join("-") + mediumSuffix;
+    const container_slug = parts.join("-") + mediumSuffix;
+
+    const title            = `${board.name} ${grade.name} ${subject.name}`;
+    const meta_title       = `${board.name} ${grade.name} ${subject.name} Questions | Practice & Study Material | OpenSchools`;
+    const meta_description = `Practice ${board.name} ${grade.name} ${subject.name} important questions by chapter and mark type. Access study material and prepare for board exams with OpenSchools.`;
+    return { container_slug, title, meta_title, meta_description };
 
   } else if (instName === "ug" || instName === "pg") {
-    // {prefix}-{university}-{program}[-{specAbbrev}]-sem{n}-{subjectCamelCase}
     const university     = data.affiliated_university_id
       ? await academicRepository.getAffiliatedUniversityById(data.affiliated_university_id) : null;
     const program        = data.program_id        ? await academicRepository.getProgramById(data.program_id)               : null;
@@ -115,14 +121,23 @@ async function generateSlug(data: {
     const parts = [instName, toSlug(university.name), toSlug(program.name)];
     if (specialization) parts.push(toAbbrev(specialization.name));
     parts.push(`sem${semester.number}`, subjectSlug);
-    return parts.join("-") + mediumSuffix;
+    const container_slug = parts.join("-") + mediumSuffix;
+
+    const specPart         = specialization ? ` (${specialization.name})` : "";
+    const title            = `${university.name} ${program.name}${specPart} Semester ${semester.number} ${subject.name}`;
+    const meta_title       = `${university.name} ${program.name} Sem ${semester.number} ${subject.name} Questions | Practice & Study Material | OpenSchools`;
+    const meta_description = `Practice ${university.name} ${program.name} Semester ${semester.number} ${subject.name} important questions by chapter and mark type. OpenSchools.`;
+    return { container_slug, title, meta_title, meta_description };
 
   } else {
-    // Competitive exam: compexam-{exam}-{subjectCamelCase}
     const exam = data.competitive_exam_id
       ? await academicRepository.getCompetitiveExamById(data.competitive_exam_id) : null;
     if (!exam) throw new Error("competitive_exam_id required for Competitive Exam syllabus");
-    return ["compexam", toSlug(exam.name), subjectSlug].join("-") + mediumSuffix;
+    const container_slug   = ["compexam", toSlug(exam.name), subjectSlug].join("-") + mediumSuffix;
+    const title            = `${exam.name} ${subject.name}`;
+    const meta_title       = `${exam.name} ${subject.name} Questions | Practice & Study Material | OpenSchools`;
+    const meta_description = `Practice ${exam.name} ${subject.name} important questions by topic and difficulty. Prepare for your exam with OpenSchools.`;
+    return { container_slug, title, meta_title, meta_description };
   }
 }
 
@@ -199,8 +214,14 @@ export const academicService = {
     academicRepository.getSyllabusForBoardGradeSubject(boardSlug, gradeSlug, subjectSlug),
 
   createSyllabus: async (data: any) => {
-    const slug = await generateSlug(data);
-    return academicRepository.createSyllabus({ ...data, container_slug: slug });
+    const defaults = await generateSyllabusDefaults(data);
+    return academicRepository.createSyllabus({
+      ...data,
+      container_slug:   defaults.container_slug,
+      title:            data.title            || defaults.title,
+      meta_title:       data.meta_title       || defaults.meta_title,
+      meta_description: data.meta_description || defaults.meta_description,
+    });
   },
 
   updateSyllabus: async (id: number, data: any) => {
@@ -310,10 +331,16 @@ export const academicService = {
           data.medium_id = lang.id;
         }
 
-        const slug = await generateSlug(data);
-        const existing = await academicRepository.findSyllabusBySlug(slug);
+        const defaults = await generateSyllabusDefaults(data);
+        const existing = await academicRepository.findSyllabusBySlug(defaults.container_slug);
         if (existing) { stats.skipped++; continue; }
-        await academicRepository.createSyllabus({ ...data, container_slug: slug });
+        await academicRepository.createSyllabus({
+          ...data,
+          container_slug:   defaults.container_slug,
+          title:            data.title            || defaults.title,
+          meta_title:       data.meta_title       || defaults.meta_title,
+          meta_description: data.meta_description || defaults.meta_description,
+        });
         stats.inserted++;
       } catch (e: any) {
         stats.skippedRows++;

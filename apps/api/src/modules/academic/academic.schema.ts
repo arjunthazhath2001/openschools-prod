@@ -29,9 +29,9 @@ export const createSyllabusSchema = z.object({
   competitive_exam_id:      z.number().int().positive().optional(),
   subject_id:               z.number().int().positive(),
   medium_id:                z.number().int().positive().optional(),
-  title:                    z.string().min(1),
-  meta_title:               z.string().min(1),
-  meta_description:         z.string().min(1),
+  title:                    z.string().min(1).optional(),
+  meta_title:               z.string().min(1).optional(),
+  meta_description:         z.string().min(1).optional(),
   content:                  z.string().default(""),
 });
 export const updateSyllabusSchema  = z.object({
