@@ -15,9 +15,9 @@ interface SyllabusSummary {
   id:            number;
   title:         string;
   container_slug: string;
-  board?:  { name: string } | null;
-  grade?:  { name: string } | null;
-  subject?: { name: string } | null;
+  board?:  { name: string; slug: string } | null;
+  grade?:  { name: string; slug: string } | null;
+  subject?: { name: string; slug: string } | null;
 }
 
 interface SubPage {
@@ -168,7 +168,7 @@ function FaqsPanel({ subPageId }: { subPageId: number }) {
 
 // ─── Sub-page edit panel ──────────────────────────────────────────────────────
 
-function SubPagePanel({ subPage, allSubPages, onRefresh }: { subPage: SubPage; allSubPages: SubPage[]; onRefresh: () => void }) {
+function SubPagePanel({ subPage, allSubPages, onRefresh, publicBaseUrl }: { subPage: SubPage; allSubPages: SubPage[]; onRefresh: () => void; publicBaseUrl: string }) {
   const [expanded,  setExpanded]  = useState(false);
   const [showFaqs,  setShowFaqs]  = useState(false);
   const [editing,   setEditing]   = useState(false);
@@ -229,6 +229,14 @@ function SubPagePanel({ subPage, allSubPages, onRefresh }: { subPage: SubPage; a
           </p>
         </div>
         <div className="flex gap-2 flex-shrink-0">
+          <a
+            href={`${publicBaseUrl}/${subPage.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            className={`${btnCls} bg-gray-700/50 text-gray-400 hover:bg-gray-700 hover:text-white`}
+          >
+            View ↗
+          </a>
           <button onClick={() => setExpanded((v) => !v)} className={`${btnCls} bg-gray-800 text-gray-300 hover:bg-gray-700`}>
             {expanded ? "Collapse" : "Edit"}
           </button>
@@ -373,6 +381,9 @@ export default function SeoSubPagesAdmin() {
   };
 
   const selectedSyllabus = syllabi.find((s) => s.id === selectedId);
+  const publicBaseUrl = selectedSyllabus?.board?.slug && selectedSyllabus?.grade?.slug && selectedSyllabus?.subject?.slug
+    ? `/school/${selectedSyllabus.board.slug}/${selectedSyllabus.grade.slug}/${selectedSyllabus.subject.slug}`
+    : null;
 
   return (
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
@@ -484,7 +495,7 @@ export default function SeoSubPagesAdmin() {
           ) : (
             <div className="space-y-3">
               {subPages.map((sp) => (
-                <SubPagePanel key={sp.id} subPage={sp} allSubPages={subPages} onRefresh={loadSubPages} />
+                <SubPagePanel key={sp.id} subPage={sp} allSubPages={subPages} onRefresh={loadSubPages} publicBaseUrl={publicBaseUrl ?? ""} />
               ))}
             </div>
           )}
