@@ -290,7 +290,7 @@ function ProductDemo() {
         </Link>
         <div className="w-full rounded-2xl overflow-hidden" style={{ aspectRatio: "16/9" }}>
           <iframe
-            src="https://www.youtube.com/embed/4fH17vcMPt0?autoplay=1&mute=1&controls=0&loop=1&playlist=4fH17vcMPt0&modestbranding=1&rel=0&playsinline=1"
+            src="https://www.youtube.com/embed/4fH17vcMPt0?autoplay=1&mute=1&controls=1&loop=1&playlist=4fH17vcMPt0&modestbranding=1&rel=0&playsinline=1"
             title="OpenSchools product demo"
             allow="autoplay; encrypted-media"
             allowFullScreen
