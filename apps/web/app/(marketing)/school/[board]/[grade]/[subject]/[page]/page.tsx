@@ -191,6 +191,10 @@ export default async function SyllabusSubPage({
         {/* ── Main content (markdown) ───────────────────────── */}
         {contentHtml && (
           <section>
+            <style>{`
+              .markdown-body table { display: table; width: 100%; overflow: visible; white-space: normal; }
+              .markdown-body table th, .markdown-body table td { white-space: normal; word-break: break-word; vertical-align: top; }
+            `}</style>
             <div className="markdown-body text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: contentHtml }} />
           </section>
         )}
