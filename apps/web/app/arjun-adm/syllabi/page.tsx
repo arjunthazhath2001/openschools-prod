@@ -1181,11 +1181,11 @@ export default function SyllabiPage() {
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Meta Title *</label>
-              <input value={formMeta} onChange={(e) => setFormMeta(e.target.value)} placeholder="SEO meta title" className={`${inputCls} w-full`} required />
+              <input value={formMeta} onChange={(e) => setFormMeta(e.target.value)} placeholder="e.g. CBSE Class 10 French Syllabus 2025-26 | Topics & Marks Weightage" className={`${inputCls} w-full`} required />
             </div>
             <div>
               <label className="block text-xs text-gray-500 mb-1">Meta Description *</label>
-              <input value={formMetaD} onChange={(e) => setFormMetaD(e.target.value)} placeholder="SEO meta description" className={`${inputCls} w-full`} required />
+              <input value={formMetaD} onChange={(e) => setFormMetaD(e.target.value)} placeholder="e.g. Complete CBSE Class 10 French syllabus 2025-26 with unit-wise marks weightage and chapter breakdown. Updated for current session." className={`${inputCls} w-full`} required />
             </div>
           </div>
 
