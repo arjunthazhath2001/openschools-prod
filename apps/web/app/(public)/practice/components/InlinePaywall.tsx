@@ -20,7 +20,9 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
   const [loading,      setLoading]     = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const subjectLabel = syllabusTitle ?? "this subject";
+  const subjectLabel = (syllabusTitle ?? "this subject")
+    .replace(/\s*(Questions?\s*&?\s*(and\s*)?Study\s*Material|Questions?\s*and\s*Study\s*Material)\s*$/i, "")
+    .trim();
 
   // Track theme
   useEffect(() => {
@@ -105,8 +107,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
             Free questions coming soon
           </h1>
           <p className="text-base leading-relaxed" style={{ color: muted }}>
-            We&apos;re building free questions for{" "}
-            <strong style={{ color: text }}>{subjectLabel}</strong>.{" "}
+            We are building a <strong style={{ color: text }}>FREE question bank</strong> for CBSE, ICSE, IB, State schools.{" "}
             <strong style={{ color: text }}>Hit the button below to tell us you need them — it helps us prioritise what to build next.</strong>
           </p>
         </div>
