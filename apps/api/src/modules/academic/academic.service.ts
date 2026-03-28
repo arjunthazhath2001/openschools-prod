@@ -102,7 +102,7 @@ async function generateSyllabusDefaults(data: {
     parts.push(gradeSlug, subjectSlug);
     const container_slug = parts.join("-") + mediumSuffix;
 
-    const title            = `${board.name} ${grade.name} ${subject.name}`;
+    const title            = `${board.name} ${grade.name} ${subject.name} Questions & Study Material`;
     const meta_title       = `${board.name} ${grade.name} ${subject.name} Questions | Practice & Study Material | OpenSchools`;
     const meta_description = `Practice ${board.name} ${grade.name} ${subject.name} important questions by chapter and mark type. Access study material and prepare for board exams with OpenSchools.`;
     return { container_slug, title, meta_title, meta_description };
