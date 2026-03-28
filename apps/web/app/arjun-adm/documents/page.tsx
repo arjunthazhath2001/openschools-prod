@@ -148,9 +148,18 @@ export default function DocumentsPage() {
     setUploadProgress({ current: 0, total: files.length });
     const cfg = FORMAT_CONFIG[format];
 
+    const existingFilenames = new Set(uploadLog.map((e) => e.filename));
+    const skipped: string[] = [];
+
     for (let i = 0; i < files.length; i++) {
       const file = files[i]!;
       setUploadProgress({ current: i + 1, total: files.length });
+
+      if (existingFilenames.has(file.name)) {
+        skipped.push(file.name);
+        continue;
+      }
+
       try {
         const form = new FormData();
         form.append("file", file, file.name);
@@ -161,6 +170,11 @@ export default function DocumentsPage() {
       } catch (err: any) {
         setError((prev) => prev ? `${prev}\n${file.name}: ${err.message}` : `${file.name}: ${err.message}`);
       }
+    }
+
+    if (skipped.length > 0) {
+      const msg = `Skipped ${skipped.length} already-uploaded file${skipped.length !== 1 ? "s" : ""}:\n${skipped.join("\n")}`;
+      setError((prev) => prev ? `${prev}\n\n${msg}` : msg);
     }
 
     setFiles([]);
