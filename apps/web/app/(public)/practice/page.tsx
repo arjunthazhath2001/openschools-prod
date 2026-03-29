@@ -308,6 +308,7 @@ export default function PracticePage() {
   }, [filters, freeUnitId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNext = useCallback(() => {
+    if (index >= 9 && !isSignedIn) { setShowAuthGate(true); return; }
     setIndex((i) => i + 1);
     setView("question");
   }, [index, isSignedIn]);
@@ -510,7 +511,7 @@ export default function PracticePage() {
                       onPrev={handlePrev}
                       onNext={handleNext}
                       hasPrev={index > 0}
-                      hasNext={index < questions.length - 1}
+                      hasNext={index < questions.length - 1 || (!isSignedIn && index >= 9)}
                       nav={
                         <div className="flex items-center gap-1">
                           <InteractionBar questionId={current.id} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
@@ -524,7 +525,7 @@ export default function PracticePage() {
                           </button>
                           <button
                             onClick={handleNext}
-                            disabled={index === questions.length - 1}
+                            disabled={index === questions.length - 1 && (isSignedIn || index < 9)}
                             className="p-1.5 rounded-lg transition-smooth disabled:opacity-30 cursor-pointer hover:text-blue-400 text-[var(--muted)]"
                           >
                             <ChevronRight size={16} />
@@ -594,7 +595,7 @@ export default function PracticePage() {
             style={{ background: "var(--card-bg)", color: "var(--muted)" }}>
             <Flag size={16} />
           </button>
-          <button onClick={handleNext} disabled={index === questions.length - 1}
+          <button onClick={handleNext} disabled={index === questions.length - 1 && (isSignedIn || index < 9)}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer disabled:opacity-25"
             style={{ background: "var(--card-bg)", color: "var(--foreground)" }}>
             <ChevronRight size={18} />
