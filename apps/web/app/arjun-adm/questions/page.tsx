@@ -108,7 +108,13 @@ interface Question {
   question_type:    { name: string } | null;
 }
 
-type Tab = "modes" | "batches" | "questions";
+type Tab = "modes" | "batches" | "questions" | "stats";
+
+interface SyllabusStat {
+  id: number; title: string; container_slug: string;
+  syllabus_id: number; total: number; approved: number;
+  by_mode: Record<string, number>;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -366,6 +372,11 @@ export default function QuestionsPage() {
 
   const [error, setError] = useState<string | null>(null);
 
+  // ─── Stats ────────────────────────────────────────────────────────────────
+  const [statsData,    setStatsData]    = useState<SyllabusStat[]>([]);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [statsLoaded,  setStatsLoaded]  = useState(false);
+
   // ─── Load modes on mount ──────────────────────────────────────────────────
   useEffect(() => {
     fetch(`${API}/questions/modes`)
@@ -377,6 +388,15 @@ export default function QuestionsPage() {
     if (syllabi.length > 0) return;
     if (tab !== "questions" && tab !== "batches") return;
     fetch(`${API}/academic/syllabi`).then((r) => r.json()).then(setSyllabi).catch(() => {});
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ─── Load stats when tab opens ───────────────────────────────────────────
+  useEffect(() => {
+    if (tab !== "stats" || statsLoaded) return;
+    setStatsLoaded(true);
+    setLoadingStats(true);
+    fetch(`${API}/questions/stats`)
+      .then((r) => r.json()).then(setStatsData).catch(() => setError("Failed to load stats")).finally(() => setLoadingStats(false));
   }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ─── Load batches when tab opens ─────────────────────────────────────────
@@ -581,6 +601,7 @@ export default function QuestionsPage() {
           ["modes",     "Question Modes"],
           ["batches",   "Generation Batches"],
           ["questions", "Questions"],
+          ["stats",     "Stats"],
         ] as [Tab, string][]).map(([t, label]) => (
           <button key={t} onClick={() => setTab(t)}
             className={`px-5 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
@@ -809,6 +830,85 @@ export default function QuestionsPage() {
                       toggling={togglingQId === q.id} approving={approvingQId === q.id} rejecting={rejectingQId === q.id} checked={selectedQIds.has(q.id)} />
                   ))}
                 </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ─── Stats Tab ─── */}
+      {tab === "stats" && (
+        <div className="flex flex-col flex-1 min-h-0 bg-gray-900 border border-gray-800 rounded-lg overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0">
+            <p className="text-xs text-gray-500">Questions generated per syllabus (active only)</p>
+            <button
+              onClick={() => { setStatsLoaded(false); setStatsData([]); setLoadingStats(true);
+                fetch(`${API}/questions/stats`).then((r) => r.json()).then(setStatsData).catch(() => setError("Failed to load stats")).finally(() => { setLoadingStats(false); setStatsLoaded(true); }); }}
+              className="text-xs px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded-md transition-colors"
+            >
+              Refresh
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {loadingStats ? (
+              <p className="text-xs text-gray-600 p-4">Loading...</p>
+            ) : statsData.length === 0 ? (
+              <p className="text-xs text-gray-600 p-4">No questions generated yet.</p>
+            ) : (
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-800 bg-gray-800/30">
+                    <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500">Syllabus</th>
+                    <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">Total</th>
+                    <th className="px-4 py-2.5 text-right text-xs font-medium text-gray-500">Approved</th>
+                    <th className="px-4 py-2.5 text-right text-xs font-medium text-blue-400/70">Practice</th>
+                    <th className="px-4 py-2.5 text-right text-xs font-medium text-orange-400/70">Contest</th>
+                    <th className="px-4 py-2.5 text-right text-xs font-medium text-purple-400/70">Paper</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {statsData.map((s) => {
+                    const approvedPct = s.total > 0 ? Math.round((s.approved / s.total) * 100) : 0;
+                    return (
+                      <tr key={s.id} className="border-b border-gray-800 hover:bg-gray-800/30 transition-colors">
+                        <td className="px-4 py-3">
+                          <p className="text-xs text-gray-200">{s.title}</p>
+                          <p className="text-xs text-gray-600 font-mono mt-0.5">{s.container_slug}</p>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span className="text-sm font-semibold text-white">{s.total.toLocaleString()}</span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <span className="text-xs text-green-400">{s.approved.toLocaleString()}</span>
+                          <span className="text-xs text-gray-600 ml-1">({approvedPct}%)</span>
+                        </td>
+                        <td className="px-4 py-3 text-right text-xs text-blue-300">{(s.by_mode["PRACTICE"] ?? 0).toLocaleString()}</td>
+                        <td className="px-4 py-3 text-right text-xs text-orange-300">{(s.by_mode["CONTEST"] ?? 0).toLocaleString()}</td>
+                        <td className="px-4 py-3 text-right text-xs text-purple-300">{(s.by_mode["PAPER"] ?? 0).toLocaleString()}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t border-gray-700 bg-gray-800/20">
+                    <td className="px-4 py-2.5 text-xs font-medium text-gray-400">Total</td>
+                    <td className="px-4 py-2.5 text-right text-xs font-semibold text-white">
+                      {statsData.reduce((sum, s) => sum + s.total, 0).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs text-green-400">
+                      {statsData.reduce((sum, s) => sum + s.approved, 0).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs text-blue-300">
+                      {statsData.reduce((sum, s) => sum + (s.by_mode["PRACTICE"] ?? 0), 0).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs text-orange-300">
+                      {statsData.reduce((sum, s) => sum + (s.by_mode["CONTEST"] ?? 0), 0).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-2.5 text-right text-xs text-purple-300">
+                      {statsData.reduce((sum, s) => sum + (s.by_mode["PAPER"] ?? 0), 0).toLocaleString()}
+                    </td>
+                  </tr>
+                </tfoot>
               </table>
             )}
           </div>

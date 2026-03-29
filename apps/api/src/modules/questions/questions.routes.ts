@@ -23,6 +23,7 @@ router.patch("/batches/:id",    questionsController.updateBatch);
 router.delete("/batches/:id",   questionsController.deleteBatch);
 
 // ─── Questions ────────────────────────────────────────────────────────────────
+router.get("/stats",    questionsController.getSyllabusStats);
 router.get("/",         questionsController.getQuestions);
 router.get("/:id",      questionsController.getQuestion);
 router.patch("/:id",    questionsController.updateQuestion);

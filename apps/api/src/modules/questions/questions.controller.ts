@@ -150,4 +150,9 @@ export const questionsController = {
       res.json({ message: "Deleted" });
     } catch (err: any) { res.status(500).json({ message: err?.message ?? "Delete failed" }); }
   },
+
+  async getSyllabusStats(_req: Request, res: Response) {
+    const data = await questionsService.getSyllabusStats();
+    res.json(data);
+  },
 };

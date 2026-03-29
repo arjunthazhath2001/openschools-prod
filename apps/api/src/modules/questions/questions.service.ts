@@ -99,4 +99,6 @@ export const questionsService = {
   updateQuestion: (id: number, data: any) => questionsRepository.updateQuestion(id, data),
 
   deleteQuestion: (id: number) => questionsRepository.deleteQuestion(id),
+
+  getSyllabusStats: () => questionsRepository.getSyllabusStats(),
 };
