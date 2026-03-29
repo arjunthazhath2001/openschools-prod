@@ -124,6 +124,15 @@ export default function PracticePage() {
   // useIsoLayout fires before the first browser paint so the user never sees
   // the "Select filters" empty state, and cached questions appear instantly.
   useIsoLayout(() => {
+    const urlSylId = parseInt(new URLSearchParams(window.location.search).get("syllabus") ?? "", 10);
+    const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
+
+    if (hasUrlSyllabus) {
+      // Shared link — bypass localStorage so the recipient always lands on the right subject.
+      setFilters({ ...EMPTY_FILTERS, syllabusId: urlSylId });
+      return;
+    }
+
     try {
       const raw = localStorage.getItem("openschools_saved_filters");
       if (raw) {

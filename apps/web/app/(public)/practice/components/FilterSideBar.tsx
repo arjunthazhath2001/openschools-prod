@@ -190,8 +190,29 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
 
         // ── Auto-select CBSE → Class 12 → English on first visit (no saved filters) ──
         // ── OR restore sidebar dropdowns from saved filters (e.g. arriving via PracticeLink) ──
+        // ── OR restore from ?syllabus=<id> URL param (shared links) ──
         try {
-          if (!localStorage.getItem("openschools_saved_filters")) {
+          const urlSylId = parseInt(new URLSearchParams(window.location.search).get("syllabus") ?? "", 10);
+          const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
+
+          if (hasUrlSyllabus) {
+            // Shared link — cascade sidebar dropdowns to match the specified syllabus.
+            const syl = (s as Syllabus[]).find((x) => x.id === urlSylId);
+            if (syl) {
+              const type: InstitutionType =
+                syl.competitive_exam_id      !== null ? "competitive"
+                : syl.affiliated_university_id !== null ? "college"
+                : "school";
+              setInstType(type);
+              if (type === "school") {
+                if (syl.board_id) setBoardId(syl.board_id);
+                if (syl.grade_id) setGradeId(syl.grade_id);
+              }
+              setSyllabusId(syl.id);
+              setHasExamTracks(syl.has_exam_tracks);
+              setSelectedSubjectId(syl.subject_id.toString());
+            }
+          } else if (!localStorage.getItem("openschools_saved_filters")) {
             const bArr = b as { id: number; name: string }[];
             const sArr = s as Syllabus[];
             const gArr = (g as { id: number; name: string }[]).filter((gr) => {
