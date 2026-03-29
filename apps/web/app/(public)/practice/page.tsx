@@ -267,19 +267,17 @@ export default function PracticePage() {
       return;
     }
 
-    // Block only while freeUnitId is still unknown — once it resolves (or the user
-    // has explicitly set a unit via cascadeCompleteRef), we can fetch.
-    // cascadeCompleteRef is set to true by any explicit filter change (handleFiltersChange),
-    // which includes the auto-cascade's final onChange. freeUnitId is in the effect deps
-    // so the effect re-runs when units finish loading for a new syllabus.
-    if (!filters.unitId && !cascadeCompleteRef.current && !freeUnitIdRef.current) {
+    // Wait for cascade to complete before fetching — prevents a flash of "all questions"
+    // before the auto-select lands on unit 1 + chapter 1.
+    if (!filters.unitId && !cascadeCompleteRef.current) {
       setLoading(true);
       return;
     }
 
-    // When "All" is selected, start from unit 1 + chapter 1 (the free starting point).
-    const effectiveUnitId    = filters.unitId    ?? freeUnitIdRef.current;
-    const effectiveChapterId = filters.chapterId ?? (!filters.unitId ? freeChapterIdRef.current : null);
+    // Use filters directly — no free-tier unit fallback.
+    // When "All" is selected (unitId null), no unit_id is sent → API returns all questions.
+    const effectiveUnitId    = filters.unitId;
+    const effectiveChapterId = filters.chapterId;
 
     const p = new URLSearchParams();
     p.set("is_approved", "true");
@@ -305,7 +303,7 @@ export default function PracticePage() {
         try { localStorage.setItem("openschools_cached_questions", JSON.stringify(data)); } catch { /* quota exceeded */ }
       })
       .finally(() => { setLoading(false); hasFetchedRef.current = true; });
-  }, [filters, freeUnitId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [filters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNext = useCallback(() => {
     if (index >= 9 && !isSignedIn) { setShowAuthGate(true); return; }
