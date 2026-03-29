@@ -69,6 +69,13 @@ interface SyllabusRowProps {
 
 function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle, onDelete, deletingId }: SyllabusRowProps) {
   const key = `syl-${s.id}`;
+  const [copied, setCopied] = useState(false);
+  function copyPracticeLink(e: React.MouseEvent) {
+    e.stopPropagation();
+    navigator.clipboard.writeText(`https://openschools.space/practice?syllabus=${s.id}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
   return (
     <li
       onClick={onSelect}
@@ -98,6 +105,13 @@ function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle, onDelete, 
           }`}
         >
           {togglingId === key ? "..." : s.is_active ? "Off" : "On"}
+        </button>
+        <button
+          onClick={copyPracticeLink}
+          className="text-xs px-1.5 py-0.5 rounded border border-gray-700 text-gray-500 hover:border-blue-700 hover:text-blue-400 hover:bg-blue-950 transition-colors flex-shrink-0"
+          title="Copy practice link"
+        >
+          {copied ? "✓" : "Link"}
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); onDelete(s.id, s.title || s.container_slug); }}
