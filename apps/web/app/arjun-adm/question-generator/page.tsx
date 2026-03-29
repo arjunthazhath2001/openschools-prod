@@ -137,7 +137,7 @@ export default function QuestionGeneratorPage() {
   // Form fields
   const [selQTypeIds,          setSelQTypeIds]          = useState<number[]>([]);
   const [selMarkIds,           setSelMarkIds]           = useState<number[]>([]);
-  const [selDiffId,            setSelDiffId]            = useState("");
+  const [selDiffIds,           setSelDiffIds]           = useState<number[]>([]);
   const [selModeId,            setSelModeId]            = useState("");
   const [count,                setCount]                = useState("10");
   const [syllabusHasExamTracks,  setSyllabusHasExamTracks]  = useState(false);
@@ -160,9 +160,8 @@ export default function QuestionGeneratorPage() {
       fetch(`${API}/questions/modes`).then((r) => r.json()),
     ]).then(([syls, diffs, ms]) => {
       setSyllabi(syls); setDifficulties(diffs); setModes(ms);
-      const medium   = (diffs as DifficultyLevel[]).find((d) => d.level.toLowerCase() === "medium");
+      setSelDiffIds((diffs as DifficultyLevel[]).map((d) => d.id));
       const practice = (ms as QuestionMode[]).find((m) => m.name.toLowerCase() === "practice");
-      if (medium)   setSelDiffId(String(medium.id));
       if (practice) setSelModeId(String(practice.id));
     });
   }, []);
@@ -208,7 +207,7 @@ export default function QuestionGeneratorPage() {
     (s.title || s.container_slug).toLowerCase().includes(sylSearch.toLowerCase())
   );
 
-  const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkIds.length > 0 && selDiffId && selModeId && Number(count) >= 1;
+  const canGenerate = selSyllabusId && selChapterId && selSubtopicIds.length > 0 && selMarkIds.length > 0 && selDiffIds.length > 0 && selModeId && Number(count) >= 1;
 
   async function generate() {
     if (!canGenerate) return;
@@ -219,7 +218,7 @@ export default function QuestionGeneratorPage() {
         chapter_id:          Number(selChapterId),
         subtopic_ids:        selSubtopicIds,
         mark_ids:            selMarkIds,
-        difficulty_level_id: Number(selDiffId),
+        difficulty_level_ids: selDiffIds,
         mode_id:             Number(selModeId),
         count:               Number(count),
       };
@@ -456,11 +455,47 @@ export default function QuestionGeneratorPage() {
           </div>
 
           <div>
-            <label htmlFor="sel-diff" className="block text-xs text-gray-500 mb-1">Difficulty *</label>
-            <select id="sel-diff" value={selDiffId} onChange={(e) => setSelDiffId(e.target.value)} className={`${selectCls} w-full`}>
-              <option value="">Select difficulty</option>
-              {difficulties.map((d) => <option key={d.id} value={d.id}>{d.level}</option>)}
-            </select>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs text-gray-500">Difficulty * ({selDiffIds.length}/{difficulties.length})</label>
+              {difficulties.length > 0 && (
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setSelDiffIds(difficulties.map((d) => d.id))}
+                    className="text-[10px] text-blue-400 hover:text-blue-300">All</button>
+                  <button type="button" onClick={() => setSelDiffIds([])}
+                    className="text-[10px] text-gray-500 hover:text-gray-400">None</button>
+                </div>
+              )}
+            </div>
+            <div className="space-y-1">
+              {difficulties.map((d) => (
+                <label key={d.id} className="flex items-center gap-2 cursor-pointer group">
+                  <input
+                    type="checkbox"
+                    checked={selDiffIds.includes(d.id)}
+                    onChange={(e) =>
+                      setSelDiffIds((prev) =>
+                        e.target.checked ? [...prev, d.id] : prev.filter((id) => id !== d.id)
+                      )
+                    }
+                    className="accent-blue-500"
+                  />
+                  <span className="text-xs text-gray-300 group-hover:text-gray-100">{d.level}</span>
+                </label>
+              ))}
+            </div>
+            {selDiffIds.length > 1 && (
+              <p className="text-[10px] text-gray-600 mt-1 leading-tight">
+                Mixed: {(() => {
+                  const n = selDiffIds.length;
+                  const base = Math.floor(Number(count) / n);
+                  const rem = Number(count) % n;
+                  return difficulties
+                    .filter((d) => selDiffIds.includes(d.id))
+                    .map((d, i) => `${base + (i < rem ? 1 : 0)} ${d.level}`)
+                    .join(", ");
+                })()}
+              </p>
+            )}
           </div>
 
           <div>

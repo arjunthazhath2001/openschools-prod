@@ -6,16 +6,16 @@ import { cacheDelPattern } from "../../config/redis.js";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface GenerateParams {
-  syllabus_id:          number;
-  chapter_id:           number;
-  subtopic_ids:         number[];
-  mark_ids:             number[];
-  difficulty_level_id:  number;
-  mode_id:              number;
-  count:                number;
-  question_type_ids?:   number[];
-  exam_track?:          "BASIC" | "STANDARD" | null;
-  is_competency_based?: boolean;
+  syllabus_id:           number;
+  chapter_id:            number;
+  subtopic_ids:          number[];
+  mark_ids:              number[];
+  difficulty_level_ids:  number[];
+  mode_id:               number;
+  count:                 number;
+  question_type_ids?:    number[];
+  exam_track?:           "BASIC" | "STANDARD" | null;
+  is_competency_based?:  boolean;
 }
 
 interface GeneratedQuestion {
@@ -24,6 +24,7 @@ interface GeneratedQuestion {
   quiz_question:        string;
   quiz_expected_answer: string;
   evaluation_type:      "TEXT" | "NUMERIC";
+  difficulty_level:     string;
   subtopic_name:        string;
   mark_value:           number;
   question_type_name:   string | null;
@@ -52,7 +53,7 @@ function buildSystemPrompt(args: {
   subtopics:            { id: number; name: string }[];
   marks:                { id: number; value: number }[];
   types:                { id: number; name: string }[] | null;
-  difficultyLevel:      string;
+  difficulties:         { level: string; count: number }[];
   modeName:             string;
   count:                number;
   kvBlock:              string;
@@ -94,7 +95,8 @@ Each object must have exactly these fields:
 - "mark_value": the mark value (number) this question is designed for (must be one of the mark values listed in the dynamic block)
 - "question_type_name": the question type name (must exactly match one of the type names listed in QUESTION TYPES in the dynamic block; null only if QUESTION TYPES is unconstrained)
 - "question_diagram_svg": an SVG string ONLY if the question stem itself provides a diagram that the student must read or interpret (e.g., "Study the following diagram and answer…", "Based on the figure below…"). This field represents a diagram given TO the student as part of the question. Set to null in all other cases — in particular, NEVER put a diagram here for "draw / label / construct a diagram" questions, because those diagrams belong in the answer, not the question.
-- "answer_diagram_svg": an SVG string illustrating the correct answer. Use this whenever the question asks the student to draw, sketch, label, or construct a diagram (e.g., "Draw a well-labelled diagram of…", "Draw the block diagram of…"). The answer_text may say "Refer to the diagram below" but ONLY if you actually populate this field with the SVG — never write that phrase and leave this field null. Set to null only when no diagram is needed in the answer.${args.showExamProbability ? `
+- "answer_diagram_svg": an SVG string illustrating the correct answer. Use this whenever the question asks the student to draw, sketch, label, or construct a diagram (e.g., "Draw a well-labelled diagram of…", "Draw the block diagram of…"). The answer_text may say "Refer to the diagram below" but ONLY if you actually populate this field with the SVG — never write that phrase and leave this field null. Set to null only when no diagram is needed in the answer.
+- "difficulty_level": the difficulty of this question — must be exactly one of the difficulty values listed in the DIFFICULTY section of the dynamic block.${args.showExamProbability ? `
 - "exam_probability": how likely is this specific question's topic and format to appear in the actual board/competitive exam — must be exactly "LOW", "MEDIUM", or "HIGH". Base this SOLELY on the reference material (PYQs and textbook passages) provided in the dynamic block. Rules: "HIGH" only if you can clearly see this subtopic/question pattern repeating across multiple years or appearing frequently in the PYQs provided; "MEDIUM" if the subtopic appears in the reference material but not with strong year-on-year repetition; "LOW" if the subtopic or question format is barely present or absent from the provided reference material. Do NOT guess — if PYQ evidence is thin, default to "LOW". DISTRIBUTION RULE (CRITICAL): across the batch, exam_probability values MUST be a genuine mix of HIGH, MEDIUM, and LOW — do NOT assign the same value to all or most questions. No single value should dominate the batch.` : ""}
 
 MCQ ANSWER DISTRIBUTION RULE (CRITICAL):
@@ -135,6 +137,12 @@ SVG DIAGRAM RULES (apply whenever generating an SVG field):
     ? `COMPETENCY-BASED MODE: YES — the retrieved reference material contains competency-based question examples; use them as style and format templates. Prioritise case-based passages, assertion-reasoning, source-based integrated, and data-interpretation question formats. Avoid direct recall questions.`
     : "";
 
+  const difficultySection = args.difficulties.length === 1
+    ? `DIFFICULTY: ${args.difficulties[0].level} (set "difficulty_level" to "${args.difficulties[0].level}" for all questions)`
+    : `DIFFICULTY DISTRIBUTION (MANDATORY — distribute exactly as specified, this is a hard constraint):
+${args.difficulties.map((d) => `- ${d.level}: ${d.count} question${d.count !== 1 ? "s" : ""} — set "difficulty_level" to "${d.level}"`).join("\n")}
+Do NOT deviate from these counts. The total must equal ${args.count}.`;
+
   const dynamicBlock = `TOTAL QUESTIONS: EXACTLY ${args.count}. This is a hard limit — do not generate more, regardless of how many subtopics, marks, or types are listed.
 
 CHAPTER: ${args.chapterName}
@@ -142,7 +150,7 @@ SUBTOPICS (vary across these ${args.subtopics.length} — no need to cover every
 ${subtopicList}
 
 ${typeSection}
-DIFFICULTY: ${args.difficultyLevel}
+${difficultySection}
 MARKS (vary across these values — no need to cover every one): ${markList}
 MODE: ${args.modeName}${args.isCompetencyBased ? `\n${cbLine}` : ""}
 
@@ -161,7 +169,7 @@ async function _doGenerate(params: GenerateParams) {
     if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not configured");
 
     // ── 1. Fetch all metadata in parallel ──────────────────────────────────
-    const [syllabus, chapter, subtopics, marks, difficulty, mode, syllabusPrompt, syllabusConfig] =
+    const [syllabus, chapter, subtopics, marks, difficultyLevels, mode, syllabusPrompt, syllabusConfig] =
       await Promise.all([
         prisma.syllabus.findUnique({
           where: { id: params.syllabus_id },
@@ -183,9 +191,10 @@ async function _doGenerate(params: GenerateParams) {
           where: { id: { in: params.mark_ids } },
           select: { id: true, value: true },
         }),
-        prisma.difficultyLevel.findUnique({
-          where: { id: params.difficulty_level_id },
-          select: { level: true },
+        prisma.difficultyLevel.findMany({
+          where: { id: { in: params.difficulty_level_ids } },
+          select: { id: true, level: true },
+          orderBy: { id: "asc" },
         }),
         prisma.questionModeRef.findUnique({
           where: { id: params.mode_id },
@@ -201,12 +210,26 @@ async function _doGenerate(params: GenerateParams) {
         }),
       ]);
 
-    if (!syllabus)          throw new Error(`Syllabus ${params.syllabus_id} not found`);
-    if (!chapter)           throw new Error(`Chapter ${params.chapter_id} not found`);
-    if (!subtopics.length)  throw new Error(`No subtopics found for ids ${params.subtopic_ids.join(",")}`);
-    if (!marks.length)      throw new Error(`No marks found for ids ${params.mark_ids.join(",")}`);
-    if (!difficulty)        throw new Error(`Difficulty level ${params.difficulty_level_id} not found`);
-    if (!mode)              throw new Error(`Mode ${params.mode_id} not found`);
+    if (!syllabus)                  throw new Error(`Syllabus ${params.syllabus_id} not found`);
+    if (!chapter)                   throw new Error(`Chapter ${params.chapter_id} not found`);
+    if (!subtopics.length)          throw new Error(`No subtopics found for ids ${params.subtopic_ids.join(",")}`);
+    if (!marks.length)              throw new Error(`No marks found for ids ${params.mark_ids.join(",")}`);
+    if (!difficultyLevels.length)   throw new Error(`No difficulty levels found for ids ${params.difficulty_level_ids.join(",")}`);
+    if (!mode)                      throw new Error(`Mode ${params.mode_id} not found`);
+
+    // Distribute total count evenly across selected difficulties (remainder goes to first buckets)
+    // e.g. count=10, 3 difficulties → [4, 3, 3]
+    const n = difficultyLevels.length;
+    const base = Math.floor(params.count / n);
+    const remainder = params.count % n;
+    const difficulties = difficultyLevels.map((d, i) => ({
+      id:    d.id,
+      level: d.level,
+      count: base + (i < remainder ? 1 : 0),
+    }));
+
+    // Build difficulty level name → id map for DB save (lowercase key)
+    const difficultyNameMap = new Map(difficultyLevels.map((d) => [d.level.toLowerCase(), d.id]));
 
     // Build subtopic name → id map for DB save
     const subtopicNameMap = new Map(subtopics.map((s) => [s.name.toLowerCase(), s.id]));
@@ -321,7 +344,7 @@ async function _doGenerate(params: GenerateParams) {
       subtopics,
       marks,
       types:               questionTypes,
-      difficultyLevel:     difficulty.level,
+      difficulties,
       modeName:            mode.name,
       count:               params.count,
       kvBlock,
@@ -391,7 +414,7 @@ async function _doGenerate(params: GenerateParams) {
         subtopic_id:         subtopics[0].id,   // primary subtopic for batch record
         mark_id:             marks[0].id,        // primary mark for batch record
         question_type_id:    questionTypes?.[0]?.id ?? null,
-        difficulty_level_id: params.difficulty_level_id,
+        difficulty_level_id: difficulties[0].id,
         mode_id:             params.mode_id,
         input_tokens:        inputTokens,
         output_tokens:       outputTokens,
@@ -419,7 +442,7 @@ async function _doGenerate(params: GenerateParams) {
             generation_batch_id:  batch.id,
             question_type_id:     typeId,
             mark_id:              markId,
-            difficulty_level_id:  params.difficulty_level_id,
+            difficulty_level_id:  difficultyNameMap.get(q.difficulty_level?.toLowerCase() ?? "") ?? difficulties[0].id,
             mode_id:              params.mode_id,
             question_text:        q.question_text ?? "",
             answer_text:          q.answer_text ?? "",
