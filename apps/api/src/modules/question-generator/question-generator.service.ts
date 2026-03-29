@@ -267,6 +267,15 @@ async function _doGenerate(params: GenerateParams) {
       ? new Map(questionTypes.map((t) => [t.name.toLowerCase(), t.id]))
       : null;
 
+    // "Reading, Writing, Grammar" passthrough mode:
+    // When this type is selected, generation is unconstrained (Supermemory drives the
+    // format), but every saved question is force-tagged with this type's ID.
+    const grammarPassthroughType = questionTypes?.find((t) =>
+      /reading/i.test(t.name) && /grammar/i.test(t.name)
+    ) ?? null;
+    // Types passed to the prompt: unconstrained when grammar passthrough is active
+    const typesForPrompt = grammarPassthroughType ? null : questionTypes;
+
     // ── 2. Search Supermemory — three parallel queries ──────────────────────
     const supermemoryKey = syllabus.supermemory_api_key;
     if (!supermemoryKey)
@@ -363,7 +372,7 @@ async function _doGenerate(params: GenerateParams) {
       chapterName:         chapter.name,
       subtopics,
       marks,
-      types:               questionTypes,
+      types:               typesForPrompt,
       difficulties,
       modeName:            mode.name,
       count:               params.count,
@@ -451,7 +460,9 @@ async function _doGenerate(params: GenerateParams) {
           subtopicNameMap.get(q.subtopic_name?.toLowerCase() ?? "") ?? subtopics[0].id;
         const markId =
           markValueMap.get(q.mark_value) ?? marks[0].id;
-        const typeId = typeNameMap
+        const typeId = grammarPassthroughType
+          ? grammarPassthroughType.id
+          : typeNameMap
           ? (typeNameMap.get(q.question_type_name?.toLowerCase() ?? "") ?? questionTypes![0].id)
           : null;
         return prisma.question.create({
