@@ -26,7 +26,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 const EMPTY_FILTERS: Filters = {
   syllabusId: null, syllabusTitle: null, unitId: null, chapterId: null,
-  subtopicId: null, markId: null, typeId: null, difficultyId: null, examTrack: null,
+  subtopicId: null, markId: null, typeId: null, examTrack: null,
 };
 
 function useTheme() {
@@ -288,7 +288,6 @@ export default function PracticePage() {
     if (filters.subtopicId)   p.set("subtopic_id",         String(filters.subtopicId));
     if (filters.markId)       p.set("mark_id",             String(filters.markId));
     if (filters.typeId)       p.set("question_type_id",    String(filters.typeId));
-    if (filters.difficultyId) p.set("difficulty_level_id", String(filters.difficultyId));
     if (filters.examTrack)    p.set("exam_track",          filters.examTrack);
 
     setLoading(true);

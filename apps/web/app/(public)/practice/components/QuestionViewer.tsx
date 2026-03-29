@@ -22,7 +22,6 @@ export type Question = {
   chapter:          { name: string } | null;
   subtopic:         { name: string } | null;
   mark:             { value: number } | null;
-  difficulty_level: { level: string } | null;
   question_type:    { name: string } | null;
   exam_probability:     "LOW" | "MEDIUM" | "HIGH" | null;
   is_competency_based:  boolean;
@@ -127,12 +126,6 @@ export default function QuestionViewer({ question, questionNumber, isSeen, view,
             <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
               style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
               {question.question_type.name}
-            </span>
-          )}
-          {question.difficulty_level && (
-            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-[var(--muted)]"
-              style={{ background: "var(--card-bg)", border: "1px solid var(--card-border)" }}>
-              {question.difficulty_level.level}
             </span>
           )}
           {question.is_competency_based && (

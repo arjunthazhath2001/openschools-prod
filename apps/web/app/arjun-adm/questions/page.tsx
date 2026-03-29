@@ -80,14 +80,13 @@ interface Syllabus { id: number; title: string; container_slug: string; }
 interface Batch {
   id: number; syllabus_id: number; unit_id: number | null; chapter_id: number;
   subtopic_id: number | null; mark_id: number; question_type_id: number | null;
-  difficulty_level_id: number; mode_id: number; generated_at: string; is_active: boolean;
+  mode_id: number; generated_at: string; is_active: boolean;
   input_tokens: number; output_tokens: number;
   syllabus:         { title: string; container_slug: string };
   unit:             { name: string } | null;
   chapter:          { name: string };
   subtopic:         { name: string } | null;
   mark:             { value: number };
-  difficulty_level: { level: string };
   mode:             { name: QuestionMode };
   question_type:    { name: string } | null;
   _count:           { questions: number };
@@ -95,7 +94,7 @@ interface Batch {
 
 interface Question {
   id: number; syllabus_id: number; chapter_id: number; subtopic_id: number;
-  generation_batch_id: number; mark_id: number; difficulty_level_id: number;
+  generation_batch_id: number; mark_id: number;
   mode_id: number; question_text: string; answer_text: string;
   quiz_question: string; quiz_expected_answer: string;
   evaluation_type: EvalType; is_approved: boolean; is_active: boolean;
@@ -103,7 +102,6 @@ interface Question {
   subtopic:         { name: string };
   generation_batch: { id: number; generated_at: string };
   mark:             { value: number };
-  difficulty_level: { level: string };
   mode:             { name: QuestionMode };
   question_type:    { name: string } | null;
 }
@@ -193,7 +191,7 @@ function BatchRow({ b, onToggle, onCheck, toggling, checked }: BatchRowProps) {
       </td>
       <td className="px-4 py-3 text-xs text-gray-400 truncate max-w-[120px]">{b.chapter.name}</td>
       <td className="px-4 py-3 text-xs text-gray-500 truncate max-w-[100px]">{b.subtopic?.name ?? "—"}</td>
-      <td className="px-4 py-3 text-xs text-gray-400">{b.mark.value}m · {b.difficulty_level.level}</td>
+      <td className="px-4 py-3 text-xs text-gray-400">{b.mark.value}m</td>
       <td className="px-4 py-3"><ModeBadge mode={b.mode.name} /></td>
       <td className="px-4 py-3 text-xs text-gray-400">{b.question_type?.name ?? "—"}</td>
       <td className="px-4 py-3 text-xs text-gray-400 text-center">{b._count.questions}</td>
@@ -257,7 +255,7 @@ function QuestionRow({ q, onToggle, onApprove, onReject, onCheck, toggling, appr
         <td className="px-4 py-3 text-xs text-gray-500">#{q.generation_batch.id} · {date}</td>
         <td className="px-4 py-3 text-xs text-gray-400 truncate max-w-[120px]">{q.chapter.name}</td>
         <td className="px-4 py-3 text-xs text-gray-500 truncate max-w-[100px]">{q.subtopic.name}</td>
-        <td className="px-4 py-3 text-xs text-gray-400">{q.mark.value}m · {q.difficulty_level.level}</td>
+        <td className="px-4 py-3 text-xs text-gray-400">{q.mark.value}m</td>
         <td className="px-4 py-3"><ModeBadge mode={q.mode.name} /></td>
         <td className="px-4 py-3 text-xs text-gray-400">{q.question_type?.name ?? "—"}</td>
         <td className="px-4 py-3 text-xs text-gray-500">{q.evaluation_type}</td>
