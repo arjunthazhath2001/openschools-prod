@@ -9,6 +9,7 @@ import {
 } from "./middleware/rate-limit.js";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const corsOptions: cors.CorsOptions = {
   origin: (origin, callback) => {
