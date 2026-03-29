@@ -100,15 +100,24 @@ Each object must have exactly these fields:
 - "exam_probability": how likely is this specific question's topic and format to appear in the actual board/competitive exam — must be exactly "LOW", "MEDIUM", or "HIGH". Base this SOLELY on the reference material (PYQs and textbook passages) provided in the dynamic block. Rules: "HIGH" only if you can clearly see this subtopic/question pattern repeating across multiple years or appearing frequently in the PYQs provided; "MEDIUM" if the subtopic appears in the reference material but not with strong year-on-year repetition; "LOW" if the subtopic or question format is barely present or absent from the provided reference material. Do NOT guess — if PYQ evidence is thin, default to "LOW". DISTRIBUTION RULE (CRITICAL): across the batch, exam_probability values MUST be a genuine mix of HIGH, MEDIUM, and LOW — do NOT assign the same value to all or most questions. No single value should dominate the batch.` : ""}
 
 MATCH THE FOLLOWING FORMATTING RULE (CRITICAL):
-When generating "Match the following" questions, you MUST format the question_text as a markdown table. Use the exact column labels appropriate for the syllabus (e.g. "Colonne A / Colonne B" for French, "Column A / Column B" for English). Column A lists items numbered (i), (ii), (iii)…; Column B lists options labeled (a), (b), (c)…. Format exactly as:
+When generating "Match the following" questions, you MUST format the question_text as a markdown table. Use the exact column labels appropriate for the syllabus (e.g. "Colonne A / Colonne B" for French, "Column A / Column B" for English). Column A lists items numbered (i), (ii), (iii)…; Column B lists options labeled (a), (b), (c)…. If the SYLLABUS GUIDELINES require bilingual output, include the English translation in parentheses inside EVERY table cell. Format exactly as:
 
 | Colonne A | Colonne B |
 |-----------|-----------|
-| (i) item | (a) option |
-| (ii) item | (b) option |
-| (iii) item | (c) option |
+| (i) Je (I) | (a) serons allé(e)s (we will have gone) |
+| (ii) Tu (You) | (b) seront allé(e)s (they will have gone) |
+| (iii) Elle (She) | (c) serai allé(e) (I will have gone) |
 
-Never write Column B options as a single run-on sentence. Never mix the two columns into prose. The answer_text must clearly list each correct pair, e.g. "(i) → (c), (ii) → (a), …".
+Never write Column B options as a single run-on sentence. Never mix the two columns into prose.
+
+The answer_text for match the following MUST be an answer-key table showing each correct pair with its mark, e.g.:
+
+| Colonne A | Réponse / Answer |
+|-----------|-----------------|
+| (i) Je (I) | (c) serai allé(e) — I will have gone → 1 mark |
+| (ii) Tu (You) | (e) seras allé(e) — You will have gone → 1 mark |
+
+If bilingual output is required, include the English meaning of each matched pair as shown above. Never list pairs as inline run-on text.
 
 MCQ ANSWER DISTRIBUTION RULE (CRITICAL):
 When generating multiple-choice questions, the correct answer MUST be distributed unpredictably across all options (A, B, C, D). Do NOT make the same option the correct answer for consecutive questions. Across a batch, correct answers must be spread roughly evenly — no single option should dominate. Actively vary which option is correct for each question.
