@@ -5,6 +5,7 @@ import { cacheGet, cacheSet, cacheDelPattern } from "../../config/redis.js";
 import {
   createModeSchema, updateModeSchema, modeIdParamSchema,
   createTypeSchema, updateTypeSchema, typeIdParamSchema, typeQuerySchema,
+  availableMarksQuerySchema,
   batchQuerySchema, updateBatchSchema, batchIdParamSchema,
   questionQuerySchema, updateQuestionSchema, questionIdParamSchema,
 } from "./questions.schema.js";
@@ -53,6 +54,19 @@ export const questionsController = {
   async getTypes(req: Request, res: Response) {
     const filters = typeQuerySchema.parse(req.query);
     const data    = await questionsService.getTypes(filters);
+    res.json(data);
+  },
+
+  async getAvailableTypes(req: Request, res: Response) {
+    const filters = typeQuerySchema.parse(req.query);
+    if (!filters.syllabus_id) { res.status(400).json({ message: "syllabus_id required" }); return; }
+    const data = await questionsService.getAvailableTypes(filters as { syllabus_id: number; unit_id?: number; chapter_id?: number });
+    res.json(data);
+  },
+
+  async getAvailableMarks(req: Request, res: Response) {
+    const filters = availableMarksQuerySchema.parse(req.query);
+    const data    = await questionsService.getAvailableMarks(filters);
     res.json(data);
   },
 

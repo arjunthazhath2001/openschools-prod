@@ -11,11 +11,15 @@ router.post("/modes",       questionsController.createMode);
 router.patch("/modes/:id",  questionsController.updateMode);
 
 // ─── Question Types (bulk-upload before /:id) ─────────────────────────────────
-router.post("/types/bulk-upload", upload.single("file"), questionsController.bulkUploadTypes);
-router.get("/types",              questionsController.getTypes);
-router.post("/types",             questionsController.createType);
-router.patch("/types/:id",        questionsController.updateType);
-router.delete("/types/:id",       questionsController.deleteType);
+router.post("/types/bulk-upload",   upload.single("file"), questionsController.bulkUploadTypes);
+router.get("/types/available",      questionsController.getAvailableTypes);
+router.get("/types",                questionsController.getTypes);
+router.post("/types",               questionsController.createType);
+router.patch("/types/:id",          questionsController.updateType);
+router.delete("/types/:id",         questionsController.deleteType);
+
+// ─── Available Marks ──────────────────────────────────────────────────────────
+router.get("/marks/available",      questionsController.getAvailableMarks);
 
 // ─── Generation Batches ───────────────────────────────────────────────────────
 router.get("/batches",          questionsController.getBatches);

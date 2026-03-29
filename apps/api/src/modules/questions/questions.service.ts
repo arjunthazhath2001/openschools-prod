@@ -16,6 +16,12 @@ export const questionsService = {
   getTypes: (filters: { syllabus_id?: number }) =>
     questionsRepository.getTypes(filters.syllabus_id),
 
+  getAvailableTypes: (filters: { syllabus_id: number; unit_id?: number; chapter_id?: number }) =>
+    questionsRepository.getAvailableTypes(filters.syllabus_id, filters.unit_id, filters.chapter_id),
+
+  getAvailableMarks: (filters: { syllabus_id: number; unit_id?: number; chapter_id?: number }) =>
+    questionsRepository.getAvailableMarks(filters.syllabus_id, filters.unit_id, filters.chapter_id),
+
   createType: async (syllabus_id: number, name: string) => {
     const trimmed = name.trim();
     if (!trimmed) throw new Error("Name required");

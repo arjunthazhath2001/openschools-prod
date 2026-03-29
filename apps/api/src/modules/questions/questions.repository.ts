@@ -14,6 +14,32 @@ export const questionsRepository = {
       orderBy: { id: "asc" },
       include: { syllabus: { select: { title: true, container_slug: true } } },
     }),
+
+  // Returns only types that have approved+active questions for the given scope.
+  getAvailableTypes: async (syllabus_id: number, unit_id?: number, chapter_id?: number) => {
+    const where: any = { syllabus_id, is_approved: true, is_active: true, question_type_id: { not: null } };
+    if (chapter_id) where.chapter_id = chapter_id;
+    else if (unit_id) {
+      const chapters = await prisma.chapter.findMany({ where: { unit_id }, select: { id: true } });
+      where.chapter_id = { in: chapters.map((c) => c.id) };
+    }
+    const typeIds = await prisma.question.findMany({ where, select: { question_type_id: true }, distinct: ["question_type_id"] });
+    const ids = typeIds.map((r) => r.question_type_id!);
+    return prisma.questionType.findMany({ where: { id: { in: ids } }, orderBy: { id: "asc" } });
+  },
+
+  // Returns only mark values that have approved+active questions for the given scope.
+  getAvailableMarks: async (syllabus_id: number, unit_id?: number, chapter_id?: number) => {
+    const where: any = { syllabus_id, is_approved: true, is_active: true };
+    if (chapter_id) where.chapter_id = chapter_id;
+    else if (unit_id) {
+      const chapters = await prisma.chapter.findMany({ where: { unit_id }, select: { id: true } });
+      where.chapter_id = { in: chapters.map((c) => c.id) };
+    }
+    const markIds = await prisma.question.findMany({ where, select: { mark_id: true }, distinct: ["mark_id"] });
+    const ids = markIds.map((r) => r.mark_id);
+    return prisma.masterMark.findMany({ where: { id: { in: ids } }, orderBy: { value: "asc" } });
+  },
   createType:     (syllabus_id: number, name: string) => prisma.questionType.create({ data: { syllabus_id, name }, include: { syllabus: { select: { title: true, container_slug: true } } } }),
   updateType:     (id: number, data: any) => prisma.questionType.update({ where: { id }, data }),
   findTypeByName: (syllabus_id: number, name: string) => prisma.questionType.findFirst({ where: { syllabus_id, name } }),

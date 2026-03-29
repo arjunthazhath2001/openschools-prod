@@ -322,33 +322,68 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   useEffect(() => {
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
     const ac = new AbortController();
+    fetch(`${API}/academic/units?syllabus_id=${syllabusId}`, { signal: ac.signal })
+      .then((r) => r.json())
+      .then((u) => {
+        setUnits(u);
+        onFreeUnitResolved?.(u[0]?.id ?? null);
+        // Auto-select first unit if this load was triggered by the default auto-selection.
+        // Guard: autoSyllabusId must match the syllabusId this effect closed over — prevents
+        // a stale response for the old syllabus (e.g. English auto-cascade) from hijacking the
+        // cascade when the user has already switched to a different subject (e.g. Mathematics).
+        if (
+          autoSelectRef.current.pendingUnit &&
+          autoSelectRef.current.autoSyllabusId === syllabusId &&
+          (u as Option[]).length > 0
+        ) {
+          autoSelectRef.current.pendingUnit    = false;
+          autoSelectRef.current.pendingChapter = true;
+          const firstUnit = (u as Option[])[0]!;
+          autoSelectRef.current.autoUnitId = Number(firstUnit.id);
+          setInternalUnitId(Number(firstUnit.id));
+          // Don't call onChange yet — wait for chapter cascade to complete.
+        }
+      }).catch(() => {});
+    return () => ac.abort();
+  }, [syllabusId, unitsFetchKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Load available types and marks for the current scope ──
+  // Scoped to unit/chapter when set; falls back to full syllabus list when "All" is selected.
+  // Resets typeId/markId in filters if the selected value is no longer available.
+  useEffect(() => {
+    if (!syllabusId) { setTypes([]); setAllowedMarks([]); return; }
+    const ac = new AbortController();
     const { signal } = ac;
+    const unitPart    = filters.unitId    ? `&unit_id=${filters.unitId}`       : "";
+    const chapterPart = filters.chapterId ? `&chapter_id=${filters.chapterId}` : "";
+    const hasScope    = !!filters.unitId || !!filters.chapterId;
+    const typesUrl = hasScope
+      ? `${API}/questions/types/available?syllabus_id=${syllabusId}${unitPart}${chapterPart}`
+      : `${API}/questions/types?syllabus_id=${syllabusId}`;
+    const marksUrl = hasScope
+      ? `${API}/questions/marks/available?syllabus_id=${syllabusId}${unitPart}${chapterPart}`
+      : `${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`;
     Promise.all([
-      fetch(`${API}/academic/units?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
-      fetch(`${API}/questions/types?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
-      fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
-    ]).then(([u, t, m]) => {
-      setUnits(u); setTypes(t); setAllowedMarks((m as AllowedMark[]).filter((x) => x.is_active));
-      onFreeUnitResolved?.(u[0]?.id ?? null);
-      // Auto-select first unit if this load was triggered by the default auto-selection.
-      // Guard: autoSyllabusId must match the syllabusId this effect closed over — prevents
-      // a stale response for the old syllabus (e.g. English auto-cascade) from hijacking the
-      // cascade when the user has already switched to a different subject (e.g. Mathematics).
-      if (
-        autoSelectRef.current.pendingUnit &&
-        autoSelectRef.current.autoSyllabusId === syllabusId &&
-        (u as Option[]).length > 0
-      ) {
-        autoSelectRef.current.pendingUnit    = false;
-        autoSelectRef.current.pendingChapter = true;
-        const firstUnit = (u as Option[])[0]!;
-        autoSelectRef.current.autoUnitId = Number(firstUnit.id);
-        setInternalUnitId(Number(firstUnit.id));
-        // Don't call onChange yet — wait for chapter cascade to complete.
+      fetch(typesUrl, { signal }).then((r) => r.json()),
+      fetch(marksUrl, { signal }).then((r) => r.json()),
+    ]).then(([t, m]) => {
+      setTypes(t as Option[]);
+      const marks: AllowedMark[] = hasScope
+        ? (m as { id: number; value: number }[]).map((mk) => ({ id: mk.id, is_active: true, mark: { id: mk.id, value: mk.value } }))
+        : (m as AllowedMark[]).filter((x) => x.is_active);
+      setAllowedMarks(marks);
+      // Reset any stale selections in a single onChange call.
+      const typeIds = new Set((t as Option[]).map((x) => x.id));
+      const markIds = new Set(marks.map((x) => x.mark.id));
+      const cur = filtersRef.current;
+      const nextTypeId = cur.typeId !== null && !typeIds.has(cur.typeId) ? null : cur.typeId;
+      const nextMarkId = cur.markId !== null && !markIds.has(cur.markId) ? null : cur.markId;
+      if (nextTypeId !== cur.typeId || nextMarkId !== cur.markId) {
+        onChange({ ...cur, typeId: nextTypeId, markId: nextMarkId });
       }
     }).catch(() => {});
     return () => ac.abort();
-  }, [syllabusId, unitsFetchKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [syllabusId, filters.unitId, filters.chapterId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load chapters when unit chosen ──
   // Uses internalUnitId (not filters.unitId) so the auto-select cascade can load chapters
