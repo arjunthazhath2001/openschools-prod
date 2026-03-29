@@ -207,11 +207,13 @@ body {
   overscroll-behavior-x: contain;
 }
 
-/* Prevent cells from wrapping so the table grows wide and the scroll kicks in */
+/* Let cells wrap text; min-width keeps them readable; scroll kicks in only if truly needed */
 .markdown-body table th,
 .markdown-body table td {
-  white-space: nowrap;
-  min-width: 60px;
+  white-space: normal;
+  word-break: break-word;
+  min-width: 120px;
+  max-width: 340px;
   border-color: var(--card-border) !important;
 }
 
