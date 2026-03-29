@@ -143,7 +143,7 @@ export default function InterestWidget({
           }
         >
           {hasInterest ? (
-            <>✓ Requested — click to undo</>
+            <>Requested — click to undo</>
           ) : (
             <>I need questions (It&apos;s free)</>
           )}

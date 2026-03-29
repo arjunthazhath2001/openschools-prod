@@ -160,7 +160,7 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
                 }
           }
         >
-          {loading ? "Saving…" : hasInterest ? "✓ Requested — click to undo" : "I need free questions & answers"}
+          {loading ? "Saving…" : hasInterest ? "Requested — click to undo" : "I need free questions & answers"}
         </button>
 
         {isLoaded && !isSignedIn && (
