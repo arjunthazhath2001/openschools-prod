@@ -853,8 +853,6 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           onChange={(v) => set("chapterId", v ? Number(v) : null)}
         />
 
-        {/* Subtopic, Type, Difficulty hidden — will be re-enabled once question bank grows */}
-
         {/* ── QUESTION ── */}
         <SectionLabel>Question</SectionLabel>
 
@@ -879,6 +877,21 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           options={allowedMarks.map((m) => ({ value: m.mark.id.toString(), label: `${m.mark.value}M` }))}
           disabled={!syllabusId}
           onChange={(v) => set("markId", v ? Number(v) : null)}
+        />
+
+        <Dropdown
+          label="Question Type"
+          value={filters.typeId?.toString() ?? ""}
+          options={types.map((t) => ({ value: t.id.toString(), label: t.name ?? "" }))}
+          disabled={!syllabusId}
+          onChange={(v) => set("typeId", v ? Number(v) : null)}
+        />
+
+        <Dropdown
+          label="Difficulty"
+          value={filters.difficultyId?.toString() ?? ""}
+          options={difficulties.map((d) => ({ value: d.id.toString(), label: d.level ?? "" }))}
+          onChange={(v) => set("difficultyId", v ? Number(v) : null)}
         />
 
         {/* ── Save Filters button ── */}
