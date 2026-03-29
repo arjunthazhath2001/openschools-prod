@@ -196,7 +196,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
           const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
 
           if (hasUrlSyllabus) {
-            // Shared link — cascade sidebar dropdowns to match the specified syllabus.
+            // Shared link — cascade sidebar dropdowns and arm auto-select so unit1+chapter1 are chosen.
             const syl = (s as Syllabus[]).find((x) => x.id === urlSylId);
             if (syl) {
               const type: InstitutionType =
@@ -211,6 +211,9 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               setSyllabusId(syl.id);
               setHasExamTracks(syl.has_exam_tracks);
               setSelectedSubjectId(syl.subject_id.toString());
+              autoSelectRef.current.pendingUnit       = true;
+              autoSelectRef.current.autoSyllabusId    = syl.id;
+              autoSelectRef.current.autoSyllabusTitle = syl.title;
             }
           } else if (!localStorage.getItem("openschools_saved_filters")) {
             const bArr = b as { id: number; name: string }[];

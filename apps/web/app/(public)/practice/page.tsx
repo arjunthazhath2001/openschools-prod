@@ -275,11 +275,12 @@ export default function PracticePage() {
       return;
     }
 
-    // Unit cascade still loading — show skeleton until cascade is fully complete.
-    // cascadeCompleteRef guards against freeUnitIdRef being set early by
-    // onFreeUnitResolved (which fires before chapters load / before the cascade's
-    // final onChange call), which would otherwise trigger a premature fetch.
-    if (!filters.unitId && (!cascadeCompleteRef.current || !freeUnitIdRef.current)) {
+    // Block only while freeUnitId is still unknown — once it resolves (or the user
+    // has explicitly set a unit via cascadeCompleteRef), we can fetch.
+    // cascadeCompleteRef is set to true by any explicit filter change (handleFiltersChange),
+    // which includes the auto-cascade's final onChange. freeUnitId is in the effect deps
+    // so the effect re-runs when units finish loading for a new syllabus.
+    if (!filters.unitId && !cascadeCompleteRef.current && !freeUnitIdRef.current) {
       setLoading(true);
       return;
     }
@@ -312,7 +313,7 @@ export default function PracticePage() {
         try { localStorage.setItem("openschools_cached_questions", JSON.stringify(data)); } catch { /* quota exceeded */ }
       })
       .finally(() => { setLoading(false); hasFetchedRef.current = true; });
-  }, [filters]);
+  }, [filters, freeUnitId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNext = useCallback(() => {
     // Guest gate — prompt sign-up when viewing the 10th question.
@@ -335,7 +336,7 @@ export default function PracticePage() {
       return;
     }
 
-    if (newFilters.unitId !== null) cascadeCompleteRef.current = true;
+    cascadeCompleteRef.current = true;
     setFilters(newFilters);
   }, []);
 
