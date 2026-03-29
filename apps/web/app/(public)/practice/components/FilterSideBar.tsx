@@ -44,7 +44,7 @@ type Syllabus = {
   exam_paper:              { name: string } | null;
 };
 
-type AllowedMark = { id: number; mark: { id: number; value: number } };
+type AllowedMark = { id: number; is_active: boolean; mark: { id: number; value: number } };
 type Option      = { id: number; name?: string; level?: string; value?: number };
 
 type InstitutionType = "school" | "college" | "competitive" | "";
@@ -304,7 +304,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       fetch(`${API}/questions/types?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
       fetch(`${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`, { signal }).then((r) => r.json()),
     ]).then(([u, t, m]) => {
-      setUnits(u); setTypes(t); setAllowedMarks(m);
+      setUnits(u); setTypes(t); setAllowedMarks((m as AllowedMark[]).filter((x) => x.is_active));
       onFreeUnitResolved?.(u[0]?.id ?? null);
       // Auto-select first unit if this load was triggered by the default auto-selection.
       // Guard: autoSyllabusId must match the syllabusId this effect closed over — prevents
