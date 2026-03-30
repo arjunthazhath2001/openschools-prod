@@ -67,7 +67,8 @@ export default function PracticeClient() {
   const [searchError, setSearchError] = useState(false);
 
   // Direct question link — set when ?q=<id> is present in the URL
-  const [directQId, setDirectQId] = useState<number | null>(null);
+  const [directQId,        setDirectQId]        = useState<number | null>(null);
+  const [directSyllabusId, setDirectSyllabusId] = useState<number | null>(null);
 
   const [freeChapterId, setFreeChapterId] = useState<number | null>(null);
   const [freeUnitId,    setFreeUnitId]   = useState<number | null>(null);
@@ -134,6 +135,8 @@ export default function PracticeClient() {
     // ?q=<id> — load that specific question directly; skip filter restore
     if (Number.isFinite(urlQId) && urlQId > 0) {
       setDirectQId(urlQId);
+      const urlSylId2 = parseInt(sp.get("syllabus") ?? "", 10);
+      if (Number.isFinite(urlSylId2) && urlSylId2 > 0) setDirectSyllabusId(urlSylId2);
       return;
     }
 
@@ -365,37 +368,69 @@ export default function PracticeClient() {
   }, [searchId]);
 
   // Load a specific question when ?q=<id> is in the URL (shared question link).
-  // Fetches the full syllabus list so prev/next navigation works normally.
+  // If ?syllabus=<id> is also present (passed by SharedQuestionClient), skips the
+  // single-question fetch entirely and goes straight to the list fetch.
+  // Either way the question is shown immediately; the full list loads in background.
   useEffect(() => {
     if (!directQId) return;
+
+    const loadList = (syllabusId: number) => {
+      const p = new URLSearchParams();
+      p.set("is_approved", "true");
+      p.set("is_active",   "true");
+      p.set("syllabus_id", String(syllabusId));
+      fetch(`${API}/questions?${p}`)
+        .then((r) => r.json())
+        .then((list: Question[]) => {
+          const idx = list.findIndex((x) => x.id === directQId);
+          setQuestions(list);
+          setIndex(idx >= 0 ? idx : 0);
+        })
+        .catch(() => {});
+    };
+
+    if (directSyllabusId) {
+      // syllabus_id already known from URL — fetch the list immediately.
+      // Single-question fetch still runs in parallel to populate the question card
+      // before the (slower) full list arrives.
+      setLoading(true);
+      Promise.all([
+        fetch(`${API}/questions/${directQId}`).then((r) => r.json()),
+        fetch(`${API}/questions?is_approved=true&is_active=true&syllabus_id=${directSyllabusId}`).then((r) => r.json()),
+      ])
+        .then(([q, list]: [Question, Question[]]) => {
+          if (!q?.id) return;
+          const idx = (list as Question[]).findIndex((x) => x.id === directQId);
+          // If the list already arrived use it; otherwise show single question first.
+          if ((list as Question[]).length > 0) {
+            setQuestions(list as Question[]);
+            setIndex(idx >= 0 ? idx : 0);
+          } else {
+            setQuestions([q]);
+            setIndex(0);
+          }
+          setView("question");
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+      return;
+    }
+
+    // No syllabus_id in URL — fetch the question first to get it, show immediately,
+    // then load the full list in the background.
     setLoading(true);
     fetch(`${API}/questions/${directQId}`)
       .then((r) => r.json())
-      .then(async (q: Question) => {
+      .then((q: Question) => {
         if (!q?.id) return;
-        const syllabusId = q.syllabus_id;
-        if (!syllabusId) {
-          // No syllabus — just show the single question
-          setQuestions([q]);
-          setIndex(0);
-          setView("question");
-          return;
-        }
-        // Fetch the full list for this syllabus so navigation works
-        const p = new URLSearchParams();
-        p.set("is_approved", "true");
-        p.set("is_active",   "true");
-        p.set("syllabus_id", String(syllabusId));
-        const listRes  = await fetch(`${API}/questions?${p}`);
-        const list: Question[] = await listRes.json();
-        const idx = list.findIndex((x) => x.id === directQId);
-        setQuestions(list);
-        setIndex(idx >= 0 ? idx : 0);
+        setQuestions([q]);
+        setIndex(0);
         setView("question");
+        setLoading(false);
+        if (q.syllabus_id) loadList(q.syllabus_id);
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [directQId]); // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => { setLoading(false); });
+  }, [directQId, directSyllabusId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
