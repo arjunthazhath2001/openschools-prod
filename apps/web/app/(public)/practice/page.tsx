@@ -140,6 +140,9 @@ export default function PracticePage() {
         if (!saved.unitId)    { saved.chapterId = null; saved.subtopicId = null; }
         if (!saved.chapterId) { saved.subtopicId = null; }
         setFilters(saved);
+        // If the user saved "All" for unit, mark cascade complete so the fetch
+        // fires immediately — otherwise cascadeCompleteRef stays false forever.
+        if (!saved.unitId) cascadeCompleteRef.current = true;
       }
     } catch { /* ignore */ }
 
