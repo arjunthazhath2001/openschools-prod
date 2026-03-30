@@ -398,7 +398,7 @@ export default function PracticePage() {
 
           <div className="flex items-center gap-3">
             {/* Search by question ID */}
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="flex items-center gap-1">
               <div className="relative flex items-center">
                 <Search size={12} className="absolute left-2 text-[var(--muted)] pointer-events-none" />
                 <input

@@ -629,7 +629,7 @@ model GenerationBatch {
   subtopic_id         Int?
   mark_id             Int
   question_type_id    Int?
-  difficulty_level_id Int
+  difficulty_level_id Int?
   mode_id             Int
   generated_at        DateTime @default(now())
   is_active           Boolean  @default(true)
@@ -642,7 +642,7 @@ model GenerationBatch {
   subtopic         Subtopic?       @relation(fields: [subtopic_id], references: [id])
   mark             MasterMark      @relation(fields: [mark_id], references: [id])
   question_type    QuestionType?   @relation(fields: [question_type_id], references: [id])
-  difficulty_level DifficultyLevel @relation(fields: [difficulty_level_id], references: [id])
+  difficulty_level DifficultyLevel? @relation(fields: [difficulty_level_id], references: [id])
   mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
   questions        Question[]
 
@@ -659,7 +659,7 @@ model Question {
   generation_batch_id  Int
   question_type_id     Int?
   mark_id              Int
-  difficulty_level_id  Int
+  difficulty_level_id  Int?
   mode_id              Int
   question_text        String         @db.Text
   question_image_url   String?        @db.Text
@@ -680,7 +680,7 @@ model Question {
   generation_batch GenerationBatch @relation(fields: [generation_batch_id], references: [id])
   question_type    QuestionType?   @relation(fields: [question_type_id], references: [id])
   mark             MasterMark      @relation(fields: [mark_id], references: [id])
-  difficulty_level DifficultyLevel @relation(fields: [difficulty_level_id], references: [id])
+  difficulty_level DifficultyLevel? @relation(fields: [difficulty_level_id], references: [id])
   mode             QuestionModeRef @relation(fields: [mode_id], references: [id])
 
   question_views            QuestionView[]
