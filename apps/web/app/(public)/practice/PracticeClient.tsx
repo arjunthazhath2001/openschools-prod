@@ -66,6 +66,9 @@ export default function PracticeClient() {
   const [searchId,    setSearchId]    = useState("");
   const [searchError, setSearchError] = useState(false);
 
+  // Direct question link — set when ?q=<id> is present in the URL
+  const [directQId, setDirectQId] = useState<number | null>(null);
+
   const [freeChapterId, setFreeChapterId] = useState<number | null>(null);
   const [freeUnitId,    setFreeUnitId]   = useState<number | null>(null);
 
@@ -124,7 +127,16 @@ export default function PracticeClient() {
   // useIsoLayout fires before the first browser paint so the user never sees
   // the "Select filters" empty state, and cached questions appear instantly.
   useIsoLayout(() => {
-    const urlSylId = parseInt(new URLSearchParams(window.location.search).get("syllabus") ?? "", 10);
+    const sp = new URLSearchParams(window.location.search);
+    const urlQId   = parseInt(sp.get("q")       ?? "", 10);
+    const urlSylId = parseInt(sp.get("syllabus") ?? "", 10);
+
+    // ?q=<id> — load that specific question directly; skip filter restore
+    if (Number.isFinite(urlQId) && urlQId > 0) {
+      setDirectQId(urlQId);
+      return;
+    }
+
     const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
 
     if (hasUrlSyllabus) {
@@ -351,6 +363,22 @@ export default function PracticeClient() {
       setSearchId("");
     } catch { setSearchError(true); setTimeout(() => setSearchError(false), 2000); }
   }, [searchId]);
+
+  // Load a specific question when ?q=<id> is in the URL (shared question link)
+  useEffect(() => {
+    if (!directQId) return;
+    setLoading(true);
+    fetch(`${API}/questions/${directQId}`)
+      .then((r) => r.json())
+      .then((data: Question) => {
+        if (!data?.id) return;
+        setQuestions([data]);
+        setIndex(0);
+        setView("question");
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, [directQId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
