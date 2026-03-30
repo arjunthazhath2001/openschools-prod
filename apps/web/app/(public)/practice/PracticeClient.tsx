@@ -364,16 +364,33 @@ export default function PracticeClient() {
     } catch { setSearchError(true); setTimeout(() => setSearchError(false), 2000); }
   }, [searchId]);
 
-  // Load a specific question when ?q=<id> is in the URL (shared question link)
+  // Load a specific question when ?q=<id> is in the URL (shared question link).
+  // Fetches the full syllabus list so prev/next navigation works normally.
   useEffect(() => {
     if (!directQId) return;
     setLoading(true);
     fetch(`${API}/questions/${directQId}`)
       .then((r) => r.json())
-      .then((data: Question) => {
-        if (!data?.id) return;
-        setQuestions([data]);
-        setIndex(0);
+      .then(async (q: Question) => {
+        if (!q?.id) return;
+        const syllabusId = q.syllabus_id;
+        if (!syllabusId) {
+          // No syllabus — just show the single question
+          setQuestions([q]);
+          setIndex(0);
+          setView("question");
+          return;
+        }
+        // Fetch the full list for this syllabus so navigation works
+        const p = new URLSearchParams();
+        p.set("is_approved", "true");
+        p.set("is_active",   "true");
+        p.set("syllabus_id", String(syllabusId));
+        const listRes  = await fetch(`${API}/questions?${p}`);
+        const list: Question[] = await listRes.json();
+        const idx = list.findIndex((x) => x.id === directQId);
+        setQuestions(list);
+        setIndex(idx >= 0 ? idx : 0);
         setView("question");
       })
       .catch(() => {})

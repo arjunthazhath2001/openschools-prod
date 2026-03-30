@@ -14,6 +14,7 @@ import "katex/dist/katex.min.css";
 
 export type Question = {
   id: number;
+  syllabus_id?:       number | null;
   chapter_id:         number | null;
   question_text:      string;
   answer_text:        string;
