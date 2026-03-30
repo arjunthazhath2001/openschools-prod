@@ -193,17 +193,23 @@ export default function PracticePage() {
   freeUnitIdRef.current    = freeUnitId;
   freeChapterIdRef.current = freeChapterId;
   const [mobileLiked,        setMobileLiked]        = useState(false);
+  const [mobileLikeCount,    setMobileLikeCount]    = useState(0);
   const [mobileShowShare,    setMobileShowShare]    = useState(false);
   const [mobileShowReport,   setMobileShowReport]   = useState(false);
   const [mobileShowComments, setMobileShowComments] = useState(false);
   const [mobileShowVideos,   setMobileShowVideos]   = useState(false);
 
-  // Fetch like status whenever question changes; close open overlays
+  // Fetch like status + count whenever question changes; close open overlays
   useEffect(() => {
     setMobileShowShare(false);
     setMobileShowReport(false);
     setMobileShowComments(false);
-    if (!current || !dbUserId) { setMobileLiked(false); return; }
+    if (!current) { setMobileLiked(false); setMobileLikeCount(0); return; }
+    fetch(`${API}/practice/questions/${current.id}/likes/count`)
+      .then((r) => r.json())
+      .then((d: { count: number }) => setMobileLikeCount(d.count ?? 0))
+      .catch(() => {});
+    if (!dbUserId) { setMobileLiked(false); return; }
     fetch(`${API}/practice/questions/${current.id}/likes/status?user_id=${dbUserId}`)
       .then((r) => r.json())
       .then((d: { liked: boolean }) => setMobileLiked(d.liked))
@@ -217,6 +223,7 @@ export default function PracticePage() {
     mobileLikeInFlight.current = true;
     const next = !mobileLiked;
     setMobileLiked(next);
+    setMobileLikeCount((c) => next ? c + 1 : c - 1);
     try {
       const res  = await fetch(`${API}/practice/questions/${current.id}/like`, {
         method:  "POST",
@@ -225,6 +232,7 @@ export default function PracticePage() {
       });
       const data = await res.json() as { liked: boolean; count: number };
       setMobileLiked(data.liked);
+      setMobileLikeCount(data.count);
     } catch { /* keep optimistic state */ }
     finally { mobileLikeInFlight.current = false; }
   }, [isSignedIn, dbUserId, current, mobileLiked]);
@@ -565,9 +573,14 @@ export default function PracticePage() {
             <ChevronLeft size={18} />
           </button>
           <button onClick={handleMobileLike}
-            className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
+            className="relative w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
             style={{ background: "var(--card-bg)", color: mobileLiked ? "#60a5fa" : "var(--muted)" }}>
             <Heart size={16} className={mobileLiked ? "fill-blue-400" : ""} />
+            {mobileLikeCount > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 text-[8px] bg-blue-500 text-white rounded-full w-3 h-3 flex items-center justify-center font-bold leading-none">
+                {mobileLikeCount}
+              </span>
+            )}
           </button>
           <button onClick={() => setMobileShowComments(true)}
             className="w-10 h-10 flex items-center justify-center rounded-xl transition-smooth cursor-pointer"
