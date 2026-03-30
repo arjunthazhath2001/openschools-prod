@@ -358,12 +358,28 @@ export default function PracticeClient() {
     if (!id || id <= 0) return;
     try {
       const res  = await fetch(`${API}/questions/${id}`);
-      const data = await res.json();
+      const data: Question = await res.json();
       if (!data?.id) { setSearchError(true); setTimeout(() => setSearchError(false), 2000); return; }
+      // Show the question immediately.
       setQuestions([data]);
       setIndex(0);
       setView("question");
       setSearchId("");
+      // Background: load the full syllabus list so prev/next navigation works.
+      if (data.syllabus_id) {
+        const p = new URLSearchParams();
+        p.set("is_approved", "true");
+        p.set("is_active",   "true");
+        p.set("syllabus_id", String(data.syllabus_id));
+        fetch(`${API}/questions?${p}`)
+          .then((r) => r.json())
+          .then((list: Question[]) => {
+            const idx = list.findIndex((x) => x.id === id);
+            setQuestions(list);
+            setIndex(idx >= 0 ? idx : 0);
+          })
+          .catch(() => {});
+      }
     } catch { setSearchError(true); setTimeout(() => setSearchError(false), 2000); }
   }, [searchId]);
 
