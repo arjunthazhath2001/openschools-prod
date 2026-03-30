@@ -313,7 +313,7 @@ async function main() {
 
   // 1. Fetch French syllabus
   const syllabusRes = await fetch(
-    `${API}/academic/school/boards/cbse/grades/10/subjects/french`
+    `${API}/academic/school/boards/cbse/grades/class-10/subjects/french`
   );
   if (!syllabusRes.ok) {
     console.error("Could not fetch French syllabus. Is the API running?");
