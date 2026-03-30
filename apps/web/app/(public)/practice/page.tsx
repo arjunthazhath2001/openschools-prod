@@ -553,11 +553,10 @@ export default function PracticePage() {
         <div
           className="fixed left-1/2 -translate-x-1/2 z-[60] flex md:hidden items-center gap-0.5 p-1.5 rounded-2xl"
           style={{
-            bottom:        "calc(env(safe-area-inset-bottom, 0px) + 20px)",
-            background:    "var(--sidebar-bg)",
-            border:        "1px solid var(--card-border)",
-            backdropFilter:"blur(24px)",
-            boxShadow:     "0 8px 32px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.08)",
+            bottom:    "calc(env(safe-area-inset-bottom, 0px) + 20px)",
+            background: "var(--card-solid)",
+            border:     "1px solid var(--card-border)",
+            boxShadow:  "0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.08)",
           }}
         >
           <button onClick={handlePrev} disabled={index === 0}
