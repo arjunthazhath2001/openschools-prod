@@ -132,8 +132,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/school/nios`,   priority: 0.7, changeFrequency: "monthly", lastModified: new Date() },
     { url: `${BASE}/comp-exams`,    priority: 0.7, changeFrequency: "monthly", lastModified: new Date() },
     { url: `${BASE}/higher-ed`,     priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
-    { url: `${BASE}/teach-earn`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
-    { url: `${BASE}/what-we-do`,    priority: 0.6, changeFrequency: "monthly", lastModified: new Date() },
   ];
 
   const [posts, learnSlugs, subPageRows, questionRows, bookRows, bookChapterRows, bookQuestionRows] = await Promise.all([

@@ -5,11 +5,32 @@ import { BackgroundRippleEffect } from "@/components/ui/background-ripple-effect
 import { DottedGlowBackground } from "@/components/ui/dotted-glow-background";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "Competitive Exams in India — JEE, NEET, UPSC, CAT, GATE | OpenSchools",
-  description:
-    "Complete guide to competitive exams in India. Explore JEE, NEET, UPSC, CAT, GATE, SSC and more — registrations, selection rates, career outcomes, and how to prepare.",
-};
+/** Returns "2025-26", "2026-27", etc. based on India's April–March academic year. */
+function academicYear(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  // Jan–Mar = tail of the previous academic year (e.g. March 2026 → "2025-26")
+  const start = now.getMonth() <= 2 ? y - 1 : y;
+  return `${start}-${String(start + 1).slice(2)}`;
+}
+
+export function generateMetadata(): Metadata {
+  const ay = academicYear();
+  return {
+    title: `Competitive Exams in India ${ay} — JEE, NEET, UPSC, CAT, GATE | OpenSchools`,
+    description:
+      "Free practice questions for JEE, NEET, UPSC, CAT, GATE & SSC. Compare eligibility, selection rates, and syllabus for every major competitive exam in India. Start preparing free.",
+    alternates: {
+      canonical: "https://openschools.space/comp-exams",
+    },
+    openGraph: {
+      title: `Competitive Exams in India ${ay} — JEE, NEET, UPSC, CAT, GATE`,
+      description:
+        "Free practice questions for JEE, NEET, UPSC, CAT, GATE & SSC. Compare eligibility, selection rates, and syllabus for every major competitive exam in India.",
+      type: "website",
+    },
+  };
+}
 
 /* ─── Static data ────────────────────────────────────────── */
 

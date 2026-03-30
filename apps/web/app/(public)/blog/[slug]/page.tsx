@@ -88,6 +88,32 @@ export default async function BlogPostPage({
       className="min-h-screen"
       style={{ background: "var(--background)" }}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Article",
+            headline: post.metaTitle || post.title,
+            description: post.metaDescription || post.excerpt,
+            ...(post.publishedAt ? { datePublished: post.publishedAt } : {}),
+            author: { "@type": "Organization", name: "OpenSchools" },
+            publisher: {
+              "@type": "Organization",
+              name: "OpenSchools",
+              url: "https://openschools.space",
+              logo: {
+                "@type": "ImageObject",
+                url: "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png",
+              },
+            },
+            mainEntityOfPage: {
+              "@type": "WebPage",
+              "@id": `https://openschools.space/blog/${post.slug}`,
+            },
+          }),
+        }}
+      />
       <article className="max-w-3xl mx-auto px-4 pt-28 pb-24">
         {/* Back link */}
         <Link

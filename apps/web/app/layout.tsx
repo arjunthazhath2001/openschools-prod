@@ -75,6 +75,22 @@ export default function RootLayout({
             })(window, document, "clarity", "script", "vqzfg8cdia");
           `}</Script>
 
+          {/* Organization schema — site-wide */}
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: "OpenSchools",
+                url: "https://openschools.space",
+                logo: "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png",
+                description:
+                  "Practice questions for CBSE, ICSE, IB, IGCSE, JEE, NEET, CAT, and more exam types.",
+              }),
+            }}
+          />
+
           <UserSync />
           <PageTransition>{children}</PageTransition>
         </body>
