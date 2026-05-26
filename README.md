@@ -992,6 +992,264 @@ All endpoints accept `.xlsx`, `.xls`, or `.csv`. Column names are **case-insensi
 
 ---
 
+## Feature Map — URL Paths, Files & Data Flow
+
+Use this as your navigation guide. For any feature, the chain is always:
+**Browser → Frontend page → API URL → routes.ts → controller.ts → service.ts → repository.ts → PostgreSQL**
+
+---
+
+### Comments on a Question
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/(public)/practice/PracticeClient.tsx` |
+| API URL | `POST /practice/questions/:id/comments` |
+| API URL | `GET  /practice/questions/:id/comments` |
+| Routes | `apps/api/src/modules/practice/practice.routes.ts` |
+| Controller | `apps/api/src/modules/practice/practice.controller.ts` |
+| Service | `apps/api/src/modules/practice/practice.service.ts` |
+| Repository | `apps/api/src/modules/practice/practice.repository.ts` |
+| DB model | `QuestionComment` (has `parent_id` for threaded replies) |
+
+**Data flow:** User submits comment → frontend POSTs `{ body, parent_id? }` → controller validates with Zod → service checks session → repository INSERTs into `question_comments` → returns comment object → frontend appends to thread.
+
+---
+
+### Like / Bookmark a Question
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/(public)/practice/PracticeClient.tsx` |
+| API URL | `POST /practice/questions/:id/like` |
+| Routes | `apps/api/src/modules/practice/practice.routes.ts` |
+| Controller | `apps/api/src/modules/practice/practice.controller.ts` |
+| Service | `apps/api/src/modules/practice/practice.service.ts` |
+| Repository | `apps/api/src/modules/practice/practice.repository.ts` |
+| DB model | `QuestionLike` |
+
+**Data flow:** User clicks like → POST fires → service checks if a `QuestionLike` row already exists → if yes, toggles `is_active`; if no, INSERTs new row → returns updated like state.
+
+---
+
+### AI Question Generation
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/arjun-adm/question-generator/page.tsx` |
+| API URL | `POST /question-generator/generate` |
+| Routes | `apps/api/src/modules/question-generator/question-generator.routes.ts` |
+| Controller | `apps/api/src/modules/question-generator/question-generator.controller.ts` |
+| Service | `apps/api/src/modules/question-generator/question-generator.service.ts` |
+| Repository | `apps/api/src/modules/question-generator/question-generator.repository.ts` |
+| DB models | `GenerationBatch`, `Question` |
+| External | Supermemory (context retrieval), Anthropic Claude (generation) |
+
+**Data flow:** Admin selects syllabus + chapter + subtopics + mark values + count → POST fires → controller Zod-validates → service: (1) fetches metadata from DB, (2) fires parallel Supermemory searches per subtopic/mark, (3) builds static + dynamic Claude prompt blocks, (4) calls Claude, (5) parses + validates JSON response, (6) INSERTs `GenerationBatch` + `Question` rows with `is_approved: false`, (7) invalidates Redis cache pattern `q:*` → returns `{ batch_id, count }`.
+
+---
+
+### Question Approval (Admin reviews pending questions)
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/arjun-adm/question-generator/page.tsx` |
+| API URL | `PATCH /question-generator/approve/:id` |
+| API URL | `PATCH /question-generator/reject/:id` |
+| Routes | `apps/api/src/modules/question-generator/question-generator.routes.ts` |
+| Controller | `apps/api/src/modules/question-generator/question-generator.controller.ts` |
+| Service | `apps/api/src/modules/question-generator/question-generator.service.ts` |
+| Repository | `apps/api/src/modules/question-generator/question-generator.repository.ts` |
+| DB model | `Question` (`is_approved` flag) |
+
+**Data flow:** Admin clicks Approve → PATCH fires → repository UPDATEs `is_approved = true` → question immediately appears in the student practice feed.
+
+---
+
+### Practice Page — Question Feed
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/(public)/practice/page.tsx` (SSG shell) |
+| Frontend logic | `apps/web/app/(public)/practice/PracticeClient.tsx` (all state + API calls) |
+| API URL | `GET /questions?syllabus_id=&chapter_id=&...` |
+| API URL | `GET /filter-init` (dropdown data) |
+| API URL | `POST /practice/questions/:id/view` |
+| Routes | `apps/api/src/modules/questions/questions.routes.ts` |
+| Routes | `apps/api/src/modules/filter-init/filter-init.routes.ts` |
+| Controller | `apps/api/src/modules/questions/questions.controller.ts` |
+| Service | `apps/api/src/modules/questions/questions.service.ts` |
+| Repository | `apps/api/src/modules/questions/questions.repository.ts` |
+| DB model | `Question`, `QuestionView`, `PracticeProgress` |
+| Cache | Redis — `filter:init` key (permanent, invalidated on admin writes) |
+
+**Data flow:** Page mounts → fetches `/filter-init` (Redis hit) → user selects filters → fetches `/questions?...` (Prisma query with composite index on `chapter_id + is_approved + is_active`) → renders carousel → on answer reveal, POSTs `/view` (records `QuestionView`, increments `free_questions_used`, checks subscription) → returns `{ allowed, questions_used }` → if not allowed, shows paywall modal.
+
+---
+
+### Filter Sidebar (Board / Grade / Chapter dropdowns)
+
+| Layer | Path |
+|---|---|
+| Frontend | Inside `apps/web/app/(public)/practice/PracticeClient.tsx` |
+| API URL | `GET /filter-init` |
+| Routes | `apps/api/src/modules/filter-init/filter-init.routes.ts` |
+| Controller | `apps/api/src/modules/filter-init/filter-init.controller.ts` |
+| Service | `apps/api/src/modules/filter-init/filter-init.service.ts` |
+| Repository | `apps/api/src/modules/filter-init/filter-init.repository.ts` |
+| Cache | Redis key `filter:init` — set permanently, cleared on any admin write |
+
+**Data flow:** Service checks Redis first → cache hit: returns instantly → cache miss: repository runs a large JOIN across syllabi, boards, grades, subjects, units, chapters, subtopics → result stored in Redis → returned to frontend → dropdowns populate.
+
+---
+
+### Subscriptions & Paywall
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/dashboard/subscriptions/page.tsx` |
+| Paywall modal | `apps/web/app/(public)/practice/PracticeClient.tsx` |
+| API URL | `GET  /subscriptions/status?user_id=` |
+| API URL | `POST /subscriptions/order` |
+| API URL | `POST /subscriptions/verify` |
+| Routes | `apps/api/src/modules/subscriptions/subscriptions.routes.ts` |
+| Controller | `apps/api/src/modules/subscriptions/subscriptions.controller.ts` |
+| Service | `apps/api/src/modules/subscriptions/subscriptions.service.ts` |
+| Repository | `apps/api/src/modules/subscriptions/subscriptions.repository.ts` |
+| DB model | `Subscription` |
+| External | Razorpay (payment gateway) |
+
+**Data flow:** User hits paywall → clicks Subscribe → frontend POSTs `/subscriptions/order { plan_type, syllabus_id? }` → service calls Razorpay `orders.create()` → returns `order_id` → frontend opens Razorpay checkout modal → user pays → Razorpay returns `{ payment_id, signature }` → frontend POSTs `/subscriptions/verify` → service verifies HMAC-SHA256 signature → INSERTs `Subscription` row with `expiry_date = now + 1 year` → paywall lifts.
+
+---
+
+### Exam Paper Generation (Teacher)
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/dashboard/paper/page.tsx` (3-step wizard) |
+| Admin version | `apps/web/app/arjun-adm/paper-generator/page.tsx` (free, no payment) |
+| API URL | `GET  /papers/questions?syllabus_id=` |
+| API URL | `GET  /papers/pricing` |
+| API URL | `POST /papers/teacher/order` |
+| API URL | `POST /papers/teacher/generate` |
+| Routes | `apps/api/src/modules/papers/papers.routes.ts` |
+| Controller | `apps/api/src/modules/papers/papers.controller.ts` |
+| Service | `apps/api/src/modules/papers/papers.service.ts` |
+| Repository | `apps/api/src/modules/papers/papers.repository.ts` |
+| DB models | `Purchase`, `GeneratedPaper`, `PaperGenerationJob`, `TeacherQuestionUsage` |
+| External | Razorpay (payment), Puppeteer (PDF generation) |
+
+**Data flow:** Teacher selects questions → live cost preview (`total_marks × price_per_mark`) → POST `/papers/teacher/order` → service sums marks, creates Razorpay order, INSERTs `Purchase (PENDING)` → Razorpay checkout → POST `/papers/teacher/generate` → service verifies signature, UPDATEs Purchase to PAID, fetches questions, Puppeteer launches headless Chrome, renders HTML template into two PDFs (question paper + answer key), returns both as base64 → frontend auto-downloads both files.
+
+---
+
+### Live Quiz Show
+
+| Layer | Path |
+|---|---|
+| Frontend — host | `apps/web/app/quiz/host/page.tsx` |
+| Frontend — contestant | `apps/web/app/quiz/contestant/page.tsx` |
+| Frontend — spectator | `apps/web/app/quiz/spectator/page.tsx` |
+| API URL (HTTP) | `POST /quiz/shows` — create show |
+| API URL (HTTP) | `POST /quiz/shows/:id/contestants` — add contestant |
+| API URL (HTTP) | `POST /quiz/shows/:id/questions/generate` — AI generate questions |
+| WebSocket events | `join_show`, `cover_reveal`, `buzz`, `question_active`, `reveal`, `mark_result` |
+| Routes (HTTP) | `apps/api/src/modules/quiz/quiz.routes.ts` |
+| Controller | `apps/api/src/modules/quiz/quiz.controller.ts` |
+| Service | `apps/api/src/modules/quiz/quiz.service.ts` |
+| Repository | `apps/api/src/modules/quiz/quiz.repository.ts` |
+| WebSocket handler | `apps/api/src/ws/quiz.ws.ts` |
+| DB models | `QuizShow`, `QuizContestant`, `QuizQuestion`, `QuizBuzz` |
+| External | ElevenLabs (TTS audio), Wikipedia (images), Claude (question generation) |
+
+**Data flow (live game):** Host presses spacebar → `cover_reveal` WebSocket event → all clients in room hide question cover → host activates question → `question_active` event → contestants see question → contestant buzzes → `buzz` event arrives at server → server computes `delta_ms` from activation timestamp → in-memory lock prevents duplicate winners → `buzz_winner` broadcast to entire room → host marks correct/incorrect → `mark_result` event updates scores.
+
+---
+
+### User Authentication & Onboarding
+
+| Layer | Path |
+|---|---|
+| Frontend — login | `apps/web/app/sign-in/page.tsx` |
+| Frontend — onboarding | `apps/web/app/onboarding/page.tsx` |
+| API URL | `POST /auth/sync` (Clerk webhook, fires on every sign-in) |
+| API URL | `GET  /auth/session-check?user_id=&session_id=` |
+| API URL | `POST /auth/onboarding` |
+| Routes | `apps/api/src/modules/auth/auth.routes.ts` |
+| Controller | `apps/api/src/modules/auth/auth.controller.ts` |
+| Service | `apps/api/src/modules/auth/auth.service.ts` |
+| Repository | `apps/api/src/modules/auth/auth.repository.ts` |
+| DB models | `User`, `StudentProfile`, `TeacherSchoolAssignment` |
+| External | Clerk (OAuth, passwords — never stored by us) |
+
+**Data flow:** User signs in via Clerk → Clerk fires webhook to `POST /auth/sync` → service UPSERTs `User` row (clerk_user_id as unique key), assigns spirit animal if first time, generates new `active_session_id` UUID → session UUID stored in `localStorage` → practice page polls `GET /auth/session-check` every 30s → if session doesn't match DB (user logged in elsewhere), current session is signed out automatically.
+
+---
+
+### Admin Panel — Syllabus Management
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/arjun-adm/syllabi/page.tsx` |
+| API URL | `GET    /academic/syllabi` |
+| API URL | `POST   /academic/syllabi` |
+| API URL | `PATCH  /academic/syllabi/:id` |
+| Routes | `apps/api/src/modules/academic/academic.routes.ts` |
+| Controller | `apps/api/src/modules/academic/academic.controller.ts` |
+| Service | `apps/api/src/modules/academic/academic.service.ts` |
+| Repository | `apps/api/src/modules/academic/academic.repository.ts` |
+| DB model | `Syllabus` (central hub — 13 foreign keys) |
+
+---
+
+### Documents — Supermemory Upload
+
+| Layer | Path |
+|---|---|
+| Frontend page | `apps/web/app/arjun-adm/documents/page.tsx` |
+| API URL | `POST   /documents/upload` |
+| API URL | `DELETE /documents/:id` |
+| API URL | `GET    /documents?syllabus_id=` |
+| Routes | `apps/api/src/modules/documents/documents.routes.ts` |
+| Controller | `apps/api/src/modules/documents/documents.controller.ts` |
+| Service | `apps/api/src/modules/documents/documents.service.ts` |
+| Repository | `apps/api/src/modules/documents/documents.repository.ts` |
+| DB model | `DocumentUpload` |
+| External | Supermemory API |
+
+**Data flow:** Admin uploads PDF → service resolves the per-syllabus Supermemory API key (falls back to `process.env.SUPERMEMORY_API_KEY`) → POSTs file to Supermemory → receives `supermemory_id` → INSERTs `DocumentUpload` row with that ID and the syllabus `container_slug` → document is now searchable during question generation.
+
+---
+
+### The Universal Data Flow Template
+
+For any feature not listed above, follow this chain:
+
+```
+1. Find the frontend page
+   → apps/web/app/[route]/page.tsx
+
+2. Find the fetch() call inside it — note the URL path
+
+3. Search that URL path with Ctrl+Shift+F across the repo
+   → lands you in the routes.ts file of the right module
+
+4. From routes.ts, find the controller function name
+   → open controller.ts in the same folder
+
+5. From controller, find the service function call
+   → open service.ts in the same folder
+
+6. From service, find the repository function calls
+   → open repository.ts in the same folder
+
+7. From repository, read the Prisma query
+   → tells you exactly which DB tables are involved
+```
+
+---
+
 ## Monorepo & Build System — Deep Dive
 
 ### Yes, it is a Turborepo + pnpm workspaces monorepo
