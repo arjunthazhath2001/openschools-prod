@@ -992,6 +992,227 @@ All endpoints accept `.xlsx`, `.xls`, or `.csv`. Column names are **case-insensi
 
 ---
 
+## Monorepo & Build System — Deep Dive
+
+### Yes, it is a Turborepo + pnpm workspaces monorepo
+
+The repo uses **pnpm workspaces** to declare two workspace groups:
+
+```
+apps/*       → deployable applications (api, web)
+packages/*   → shared libraries (database, ui, typescript-config, tailwind-config, eslint-config)
+```
+
+Internal packages are consumed as `workspace:*` dependencies, meaning pnpm symlinks them locally — no publishing needed. `@repo/database` is imported by `apps/api`; `@repo/ui` and `@repo/tailwind-config` are imported by `apps/web`.
+
+**Turborepo** sits on top as the task orchestrator. `turbo.json` defines a dependency graph between tasks:
+
+```
+typecheck → build
+lint      (independent)
+dev       (persistent, no caching)
+```
+
+When you run `pnpm build`, Turborepo:
+1. Determines which packages need to build first (topological sort over the dependency graph)
+2. Runs tasks in parallel where possible
+3. Caches outputs (`dist/`, `.next/`, `src/generated/`) keyed on file hashes + env variable values
+4. Skips unchanged packages on subsequent runs ("cache hit")
+
+This means a cold build after a small frontend-only change does **not** re-compile the API — only the web app rebuilds.
+
+### How the four-layer module pattern works (backend)
+
+Every backend feature module has exactly four files with a strict responsibility boundary:
+
+```
+module.routes.ts      → Express Router only. Registers path + HTTP verb + controller function.
+                         No business logic, no DB calls. One line per endpoint.
+
+module.controller.ts  → Validates incoming request body/params with Zod.
+                         Calls the service. Formats the HTTP response (status code + JSON).
+                         Never calls Prisma directly.
+
+module.service.ts     → Business logic. Orchestrates multiple repository calls.
+                         Calls external services (Claude, Supermemory, Razorpay).
+                         Returns plain objects — no req/res here.
+
+module.repository.ts  → All Prisma queries. One function per data operation.
+                         Never contains business logic. Never calls external HTTP services.
+```
+
+This separation means:
+- Swapping the HTTP framework only requires touching route + controller files
+- Changing a DB query never requires touching HTTP logic
+- Business rules live in exactly one place (service), not scattered across controller and DB calls
+- Unit testing a service is possible by mocking the repository layer
+
+---
+
+## Supermemory — Full Technical Role
+
+Supermemory is the **knowledge retrieval engine** that bridges your uploaded textbooks with Claude's question generation. Without it, Claude generates from its own training data, which may be generic or out-of-date for specific syllabi. With it, Claude reads the exact textbook content you uploaded.
+
+### What it stores
+
+When an admin uploads a PDF or Word document via `/arjun-adm/documents`, the file is sent to Supermemory's API. Supermemory parses the document, chunks it into semantically meaningful segments, embeds each chunk as a vector, and indexes it for hybrid search (keyword + semantic). A reference row is saved in the `DocumentUpload` table with the returned `supermemory_id` and the `container_slug` of the associated syllabus.
+
+### Per-syllabus namespacing
+
+The `Syllabus` table has a `supermemory_api_key` column. Every syllabus can have its own Supermemory API key (which maps to a separate Supermemory namespace/account). This prevents cross-syllabus contamination — a CBSE Class 10 Maths document never surfaces as context for a NEET Biology question.
+
+The lookup order in both `question-generator.service.ts` and `documents.service.ts`:
+
+```
+syllabi.supermemory_api_key  →  (if null, fallback to)  →  process.env.SUPERMEMORY_API_KEY
+```
+
+Keys are set directly via the Neon SQL editor and are **never** in `.env` files or git.
+
+### How it feeds Claude — the parallel search pattern
+
+Before the Claude call, the question-generator service fires **parallel Supermemory searches** — one per `(subtopic, mark_value)` combination in the generation request:
+
+```ts
+// Simplified — actual code fans out with Promise.all
+const searchResults = await Promise.all(
+  subtopics.flatMap(subtopic =>
+    markValues.map(mark =>
+      supermemorySearch(`${subtopic.name} ${mark}-mark questions`, apiKey)
+    )
+  )
+);
+```
+
+The query string also includes the exam track keyword ("basic"/"standard") if `has_exam_tracks` is set, and the word "competency based" if `is_competency_based` is set. This ensures the retrieved chunks are from the right difficulty tier.
+
+Results are deduplicated and concatenated with separators, then injected into the **dynamic block** of the Claude system prompt as raw reference material. Claude is instructed to use this material to ground its questions in actual textbook language and PYQ patterns.
+
+### Why the static/dynamic prompt split matters here
+
+The Claude prompt has two blocks:
+- **Static block** (potentially cached): syllabus config, guidelines, output format rules
+- **Dynamic block** (always fresh): chapter metadata + **Supermemory results**
+
+The Supermemory results are in the dynamic block by design. Supermemory queries are cheap (no token cost), but the results change per subtopic/mark combination. Putting them in the dynamic block keeps the cached static block stable across calls in the same session.
+
+### The admin Documents UI
+
+The `/arjun-adm/documents` page provides:
+- File upload (PDF, DOC, DOCX, images) with syllabus selector
+- List of all uploaded documents for the selected syllabus (paginated, 100/page)
+- Per-document delete (removes from Supermemory + DB)
+
+The backend module is at `apps/api/src/modules/documents/`.
+
+---
+
+## SOLID Design Principles — Code Review
+
+This section gives an honest assessment of how well the codebase follows SOLID principles — the five fundamental principles of object-oriented and low-level software design.
+
+### S — Single Responsibility Principle
+
+> Every module should have one, and only one, reason to change.
+
+**Where it is well followed:**
+
+The four-layer module pattern (routes → controller → service → repository) cleanly enforces single responsibility at the file level. A route file's only job is to map HTTP verbs to controller functions. A repository file's only job is to query the database. These files have exactly one reason to change: the HTTP API contract changes routes; the DB schema changes repositories.
+
+The database schema itself follows SRP — each model represents one concept. `User` is identity; `StudentProfile` is academic binding; `PracticeProgress` is learning state. They don't bleed into each other.
+
+**Where it is stretched:**
+
+`question-generator.service.ts` is the most complex file in the codebase. It handles: fetching syllabus metadata, building Supermemory queries, calling Supermemory, assembling two prompt blocks, calling Claude, parsing and validating the JSON response, creating a `GenerationBatch` record, creating `Question` rows, and invalidating the Redis cache. This is a **pipeline** with genuine sequential dependencies, so having it in one function is defensible — but it is a long function with multiple "reasons to change" (Supermemory API changes, Claude API changes, prompt structure changes, DB schema changes). If this pipeline grows more complex, splitting it into a `PromptBuilder`, a `GenerationPipeline`, and a `QuestionPersister` would improve maintainability.
+
+**Verdict:** Good at the module level. The generator service is the main exception — justified by pipeline necessity, but worth watching.
+
+---
+
+### O — Open/Closed Principle
+
+> Software should be open for extension, closed for modification.
+
+**Where it is well followed:**
+
+The `Syllabus` model is the best example. Adding a new institution type (e.g., a new competitive exam) requires only new database rows — no code changes. The generation pipeline reads the syllabus config dynamically. The `SyllabusPrompt` and `SyllabusConfig` tables let you extend per-syllabus AI behaviour (custom prompt rules, k-v config flags) without touching service code.
+
+The question approval workflow is similarly open: adding new approval states or audit logging requires only schema additions, not touching existing controller logic.
+
+**Where it falls short:**
+
+The Supermemory query construction inside the generator service has hardcoded conditional concatenation for `exam_track` and `competency_based` keywords. Adding a third dimension (e.g., "foundation level" vs "advanced") requires editing the function directly. A composable query builder with a strategy/decorator pattern would let you extend this without modifying existing code.
+
+Similarly, the quiz WebSocket handler (`quiz.ws.ts`) handles each event type with a large `switch`/`if` block. Adding a new game event type requires editing the handler — it is not structured to be extended.
+
+**Verdict:** Partially followed. DB-driven extensibility is excellent. Code-level extensibility has room for improvement in the generator pipeline and WebSocket handler.
+
+---
+
+### L — Liskov Substitution Principle
+
+> Subtypes must be substitutable for their base types without altering correctness.
+
+**Assessment:** Largely not applicable. The codebase is predominantly functional — exported functions, not class hierarchies. There is minimal class inheritance. The few classes that exist (Zod schemas, Prisma client) are from third-party libraries and behave predictably. There are no abstract base classes or inheritance trees in application code, so there is nothing to violate here.
+
+**Verdict:** N/A — satisfied by absence of inheritance.
+
+---
+
+### I — Interface Segregation Principle
+
+> Clients should not be forced to depend on interfaces they do not use.
+
+**Where it is well followed:**
+
+Zod schemas at the controller boundary define precise, minimal input shapes per endpoint. Each controller validates only what that endpoint actually needs — there are no fat "request objects" carrying data across multiple endpoints. Repository functions accept narrow argument objects shaped to the exact Prisma `where`/`data` clause they need.
+
+The `filter-init` endpoint is a good example: it returns a single cached object combining all dropdown data. The frontend depends on exactly this shape and nothing more.
+
+**Where it could improve:**
+
+Some repository functions for the practice/questions query path accept a large optional filter object (syllabi_id, chapter_id, subtopic_id, mark_id, difficulty_level_id, question_type_id, exam_track, is_competency_based...). This is pragmatic — it reflects the optional nature of the filter UI — and Prisma handles optional fields cleanly. But conceptually this is a mild ISP violation: a caller filtering only by chapter is passed a type that knows about all twelve filter dimensions.
+
+**Verdict:** Well followed at the controller and service boundaries. The broad filter object is a pragmatic trade-off rather than a design flaw.
+
+---
+
+### D — Dependency Inversion Principle
+
+> High-level modules should not depend on low-level modules. Both should depend on abstractions.
+
+**Where it is partially followed:**
+
+Services depend on repository functions, not on Prisma directly. This is the correct direction — the service layer is insulated from the exact ORM syntax. Changing a Prisma query syntax requires only editing the repository, not the service.
+
+**Where it is not followed:**
+
+Repository functions are concrete module imports — they are not behind TypeScript interfaces. There is no dependency injection container. If you wanted to swap Prisma for a different ORM, or mock the repository layer in tests, you would need to either monkey-patch the imports or introduce interfaces. In a TypeScript/Node codebase of this scale, this is standard and acceptable — full DI frameworks (InversifyJS, tsyringe) would add significant complexity without much practical benefit given the small team and single-database architecture.
+
+AI service dependencies (Anthropic SDK, Supermemory HTTP calls) are called directly from service functions without an abstraction layer. If you ever needed to swap Claude for a different LLM provider, you would edit `question-generator.service.ts` directly. Introducing an `ILLMProvider` interface with a `generateQuestions()` method would isolate this change — worth considering if multi-provider support is planned.
+
+**Verdict:** Correct direction (service→repository abstraction), but no formal interfaces or injection. Appropriate for current scale.
+
+---
+
+### SOLID Summary Table
+
+| Principle | Status | Key Finding |
+|---|---|---|
+| **S** Single Responsibility | Good | 4-layer module pattern enforces it well; generator service pipeline is the main exception |
+| **O** Open/Closed | Partial | DB-driven extension (syllabi, configs) is excellent; Supermemory query builder and WebSocket handler are not closed for modification |
+| **L** Liskov Substitution | N/A | Functional codebase — no inheritance to violate |
+| **I** Interface Segregation | Good | Narrow Zod schemas and focused repository signatures; broad filter object is a pragmatic trade-off |
+| **D** Dependency Inversion | Partial | Service→repository direction is right; no formal interfaces; AI provider calls are tightly coupled |
+
+### Overall Assessment
+
+The codebase follows **pragmatic SOLID** — it applies the principles that deliver the most value at this scale and team size, without over-engineering abstractions that would add complexity for minimal benefit. The four-layer module pattern is the architectural backbone and it is applied consistently across all 15+ modules. The places where SOLID is partially followed (DIP without interfaces, OCP violations in the generator service) are intentional simplifications appropriate for a fast-moving product. The codebase is structured for **readability and fast iteration**, and it achieves that goal.
+
+If the platform scales to multiple developers owning separate modules, the one refactor that would pay off most is: extracting the Claude + Supermemory calls from the generator service into an `ILLMService` abstraction. This would make the generator service testable in isolation and would make swapping LLM providers a one-file change.
+
+---
+
 ## Common Issues & Fixes
 
 | Problem | Cause | Fix |
