@@ -1,6 +1,6 @@
 # OpenSchools — Platform README
 
-> A plain-English guide to how this codebase is structured, what it does, and how to run it. No prior coding experience assumed.
+> A plain-English guide to how this codebase is structured, what it does, and how to run it. Deployed on AWS EC2 — auto-deploys via GitHub Actions on every push to main.
 
 ---
 
