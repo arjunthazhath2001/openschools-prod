@@ -48,7 +48,7 @@ jobs:
           T "Done: clear"
 
           T "Fixing ownership and permissions..."
-          sudo chown -R github:github /var/www/openschools
+          sudo chown -R ubuntu:ubuntu /var/www/openschools
           sudo chmod -R u+rwX /var/www/openschools/apps/web
           T "Done: ownership"
 
