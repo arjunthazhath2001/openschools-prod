@@ -1,4 +1,4 @@
-name: Deploy to VPS
+name: Deploy to EC2
 
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
           T "Done: build"
 
           T "Freeing ports before reload..."
-          fuser -k 5000/tcp 2>/dev/null || true
+          fuser -k 5001/tcp 2>/dev/null || true
           fuser -k 3000/tcp 2>/dev/null || true
           T "Done: free ports"
 

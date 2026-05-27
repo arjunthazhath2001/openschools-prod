@@ -31,14 +31,14 @@ process.on("unhandledRejection", (reason: any) => {
   }
 });
 
-const PORT = 5000;
+const PORT = parseInt(process.env.PORT ?? "5001", 10);
 
 const httpServer = createServer(app);
 
 const io = new SocketIoServer(httpServer, {
   cors: {
     origin: [
-      "http://localhost:3002",
+      "http://localhost:3000",
       "https://openschools.space",
       "https://www.openschools.space",
     ],
