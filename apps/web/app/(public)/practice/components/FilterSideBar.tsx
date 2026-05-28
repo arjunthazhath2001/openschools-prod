@@ -90,6 +90,54 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
+// ── Cloudflare Turnstile widget ───────────────────────────────────────────────
+// Uses the test site key by default (always passes). Replace
+// NEXT_PUBLIC_TURNSTILE_SITE_KEY in your .env with the production key
+// obtained from dash.cloudflare.com → Turnstile → Add site.
+
+const TURNSTILE_SITE_KEY =
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA";
+
+function TurnstileWidget({ onVerify }: { onVerify: () => void }) {
+  const containerRef  = useRef<HTMLDivElement>(null);
+  const onVerifyRef   = useRef(onVerify);
+  onVerifyRef.current = onVerify;
+
+  useEffect(() => {
+    // Inject the Cloudflare Turnstile script once per page load
+    if (!document.querySelector("script[data-cf-turnstile]")) {
+      const s                   = document.createElement("script");
+      s.src                     = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+      s.async                   = true;
+      s.dataset["cfTurnstile"]  = "1";
+      document.head.appendChild(s);
+    }
+
+    // Poll until the script has initialised, then render the widget into the container
+    const poll = setInterval(() => {
+      const ts = (window as any).turnstile;
+      if (ts && containerRef.current && !containerRef.current.dataset["widgetId"]) {
+        clearInterval(poll);
+        const widgetId = ts.render(containerRef.current, {
+          sitekey:  TURNSTILE_SITE_KEY,
+          callback: () => onVerifyRef.current(),
+          theme:    "dark",
+        });
+        containerRef.current.dataset["widgetId"] = widgetId ?? "rendered";
+      }
+    }, 100);
+
+    return () => {
+      clearInterval(poll);
+      // Clean up widget on unmount
+      const id = containerRef.current?.dataset["widgetId"];
+      if (id && id !== "rendered") (window as any).turnstile?.remove(id);
+    };
+  }, []);
+
+  return <div ref={containerRef} />;
+}
+
 // ── Sidebar content ───────────────────────────────────────────────────────────
 
 function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLeaderboardClick, onClose, isMobile }: Props & { isMobile: boolean }) {
@@ -148,6 +196,11 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   const hasExamTracksRef = useRef(false);
   hasExamTracksRef.current = hasExamTracks;
 
+  // ── Rate-limit gate ──
+  const [rateLimited, setRateLimited] = useState(false);
+  // Stored so the CAPTCHA success handler can retry the same call without a full re-mount
+  const retryFilterInitRef = useRef<() => void>(() => {});
+
   // ── Save-button feedback ──
   const [saved, setSaved] = useState(false);
 
@@ -164,89 +217,45 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       }
     } catch { /* ignore */ }
 
-    fetch(`${API}/filter-init`)
-      .then((r) => r.json())
-      .then(({ syllabi: s, boards: b, states: st, grades: g, subjects: sub,
-               competitiveExams: ce, universities: uni, institutions: inst, programs: prog, semesters: sem }) => {
-        setAllSyllabi(s);
-        setAllBoards(b);
-        setAllStates(st);
-        // Grades 6–12 only
-        setAllGrades(
-          (g as { id: number; name: string }[]).filter((gr) => {
-            const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
-            return n >= 6 && n <= 12;
-          })
-        );
-        setAllSubjects(sub);
-        setAllCompExams(ce);
-        setAllUniversities(uni);
-        setAllInstitutions(inst);
-        setAllPrograms(prog);
-        setAllCollegeSemesters(sem);
-
-        // ── Auto-select CBSE → Class 12 → English on first visit (no saved filters) ──
-        // ── OR restore sidebar dropdowns from saved filters (e.g. arriving via PracticeLink) ──
-        // ── OR restore from ?syllabus=<id> URL param (shared links) ──
-        try {
-          const urlSylId = parseInt(new URLSearchParams(window.location.search).get("syllabus") ?? "", 10);
-          const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
-
-          if (hasUrlSyllabus) {
-            // Shared link — cascade sidebar dropdowns and arm auto-select so unit1+chapter1 are chosen.
-            const syl = (s as Syllabus[]).find((x) => x.id === urlSylId);
-            if (syl) {
-              const type: InstitutionType =
-                syl.competitive_exam_id      !== null ? "competitive"
-                : syl.affiliated_university_id !== null ? "college"
-                : "school";
-              setInstType(type);
-              if (type === "school") {
-                if (syl.board_id) setBoardId(syl.board_id);
-                if (syl.grade_id) setGradeId(syl.grade_id);
-              }
-              setSyllabusId(syl.id);
-              setHasExamTracks(syl.has_exam_tracks);
-              setSelectedSubjectId(syl.subject_id.toString());
-              autoSelectRef.current.pendingUnit       = true;
-              autoSelectRef.current.autoSyllabusId    = syl.id;
-              autoSelectRef.current.autoSyllabusTitle = syl.title;
-            }
-          } else if (!localStorage.getItem("openschools_saved_filters")) {
-            const bArr = b as { id: number; name: string }[];
-            const sArr = s as Syllabus[];
-            const gArr = (g as { id: number; name: string }[]).filter((gr) => {
+    function loadFilterInit() {
+      fetch(`${API}/filter-init`)
+        .then(async (r) => {
+          // Guard: if the server returns an error status (most commonly 429 Too Many Requests),
+          // bail out BEFORE destructuring — undefined properties crash `.filter()` calls below.
+          if (!r.ok) {
+            if (r.status === 429) setRateLimited(true);
+            return;
+          }
+          const { syllabi: s, boards: b, states: st, grades: g, subjects: sub,
+                  competitiveExams: ce, universities: uni, institutions: inst, programs: prog, semesters: sem } = await r.json();
+          setRateLimited(false);
+          setAllSyllabi(s);
+          setAllBoards(b);
+          setAllStates(st);
+          // Grades 6–12 only
+          setAllGrades(
+            (g as { id: number; name: string }[]).filter((gr) => {
               const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
               return n >= 6 && n <= 12;
-            });
-            const cbse    = bArr.find((x) => x.name.toUpperCase() === "CBSE");
-            const class12 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 12);
-            if (cbse && class12) {
-              const engSyl = sArr.find((syl) =>
-                syl.board_id === cbse.id &&
-                syl.grade_id === class12.id &&
-                syl.state_id === null &&
-                syl.subject.name.toLowerCase() === "english"
-              );
-              if (engSyl) {
-                setInstType("school");
-                setBoardId(cbse.id);
-                setGradeId(class12.id);
-                setSyllabusId(engSyl.id);
-                setHasExamTracks(engSyl.has_exam_tracks);
-                setSelectedSubjectId(engSyl.subject_id.toString());
-                autoSelectRef.current.pendingUnit       = true;
-                autoSelectRef.current.autoSyllabusId    = engSyl.id;
-                autoSelectRef.current.autoSyllabusTitle = engSyl.title;
-                // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
-              }
-            }
-          } else {
-            // Saved filters exist — restore sidebar dropdown state so the UI reflects
-            // the current selection (e.g. when arriving via a PracticeLink on an SEO page).
-            const savedSylId = filtersRef.current.syllabusId;
-            if (savedSylId !== null) {
-              const syl = (s as Syllabus[]).find((x) => x.id === savedSylId);
+            })
+          );
+          setAllSubjects(sub);
+          setAllCompExams(ce);
+          setAllUniversities(uni);
+          setAllInstitutions(inst);
+          setAllPrograms(prog);
+          setAllCollegeSemesters(sem);
+
+          // ── Auto-select CBSE → Class 12 → English on first visit (no saved filters) ──
+          // ── OR restore sidebar dropdowns from saved filters (e.g. arriving via PracticeLink) ──
+          // ── OR restore from ?syllabus=<id> URL param (shared links) ──
+          try {
+            const urlSylId = parseInt(new URLSearchParams(window.location.search).get("syllabus") ?? "", 10);
+            const hasUrlSyllabus = Number.isFinite(urlSylId) && urlSylId > 0;
+
+            if (hasUrlSyllabus) {
+              // Shared link — cascade sidebar dropdowns and arm auto-select so unit1+chapter1 are chosen.
+              const syl = (s as Syllabus[]).find((x) => x.id === urlSylId);
               if (syl) {
                 const type: InstitutionType =
                   syl.competitive_exam_id      !== null ? "competitive"
@@ -260,13 +269,70 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
                 setSyllabusId(syl.id);
                 setHasExamTracks(syl.has_exam_tracks);
                 setSelectedSubjectId(syl.subject_id.toString());
-                // Set internalUnitId so units/chapters load for display — no cascade (pendingUnit stays false).
-                if (filtersRef.current.unitId) setInternalUnitId(filtersRef.current.unitId);
+                autoSelectRef.current.pendingUnit       = true;
+                autoSelectRef.current.autoSyllabusId    = syl.id;
+                autoSelectRef.current.autoSyllabusTitle = syl.title;
+              }
+            } else if (!localStorage.getItem("openschools_saved_filters")) {
+              const bArr = b as { id: number; name: string }[];
+              const sArr = s as Syllabus[];
+              const gArr = (g as { id: number; name: string }[]).filter((gr) => {
+                const n = parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10);
+                return n >= 6 && n <= 12;
+              });
+              const cbse    = bArr.find((x) => x.name.toUpperCase() === "CBSE");
+              const class12 = gArr.find((gr) => parseInt(gr.name.match(/\d+/)?.[0] ?? "0", 10) === 12);
+              if (cbse && class12) {
+                const engSyl = sArr.find((syl) =>
+                  syl.board_id === cbse.id &&
+                  syl.grade_id === class12.id &&
+                  syl.state_id === null &&
+                  syl.subject.name.toLowerCase() === "english"
+                );
+                if (engSyl) {
+                  setInstType("school");
+                  setBoardId(cbse.id);
+                  setGradeId(class12.id);
+                  setSyllabusId(engSyl.id);
+                  setHasExamTracks(engSyl.has_exam_tracks);
+                  setSelectedSubjectId(engSyl.subject_id.toString());
+                  autoSelectRef.current.pendingUnit       = true;
+                  autoSelectRef.current.autoSyllabusId    = engSyl.id;
+                  autoSelectRef.current.autoSyllabusTitle = engSyl.title;
+                  // Don't call onChange yet — wait for full cascade (unit + chapter) to complete.
+                }
+              }
+            } else {
+              // Saved filters exist — restore sidebar dropdown state so the UI reflects
+              // the current selection (e.g. when arriving via a PracticeLink on an SEO page).
+              const savedSylId = filtersRef.current.syllabusId;
+              if (savedSylId !== null) {
+                const syl = (s as Syllabus[]).find((x) => x.id === savedSylId);
+                if (syl) {
+                  const type: InstitutionType =
+                    syl.competitive_exam_id      !== null ? "competitive"
+                    : syl.affiliated_university_id !== null ? "college"
+                    : "school";
+                  setInstType(type);
+                  if (type === "school") {
+                    if (syl.board_id) setBoardId(syl.board_id);
+                    if (syl.grade_id) setGradeId(syl.grade_id);
+                  }
+                  setSyllabusId(syl.id);
+                  setHasExamTracks(syl.has_exam_tracks);
+                  setSelectedSubjectId(syl.subject_id.toString());
+                  // Set internalUnitId so units/chapters load for display — no cascade (pendingUnit stays false).
+                  if (filtersRef.current.unitId) setInternalUnitId(filtersRef.current.unitId);
+                }
               }
             }
-          }
-        } catch { /* localStorage unavailable — skip auto-select */ }
-      });
+          } catch { /* localStorage unavailable — skip auto-select */ }
+        })
+        .catch(() => {});
+    }
+
+    retryFilterInitRef.current = loadFilterInit;
+    loadFilterInit();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load college specializations when program chosen ──
@@ -660,6 +726,39 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
 
   return (
     <div className="flex flex-col h-full">
+
+      {/* ── Rate-limit gate ── */}
+      {/* Desktop: full-screen modal so the user can't miss it */}
+      {rateLimited && !isMobile && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/85 backdrop-blur-sm">
+          <div
+            className="w-full max-w-sm mx-4 rounded-2xl p-8 text-center shadow-2xl"
+            style={{ background: "#0d1117", border: "1px solid rgba(239,68,68,0.35)" }}
+          >
+            <p className="text-4xl mb-3">🚦</p>
+            <h2 className="text-lg font-bold text-white mb-2">Too Many Requests</h2>
+            <p className="text-gray-400 text-sm leading-relaxed mb-6">
+              You&apos;re navigating too quickly. Verify you&apos;re human to continue&nbsp;practicing.
+            </p>
+            <div className="flex justify-center">
+              <TurnstileWidget
+                onVerify={() => {
+                  setRateLimited(false);
+                  retryFilterInitRef.current();
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Mobile: inline banner inside the drawer */}
+      {rateLimited && isMobile && (
+        <div className="mx-3 mt-3 px-4 py-3 rounded-xl text-center" style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)" }}>
+          <p className="text-red-400 text-xs font-semibold mb-1">Too many requests</p>
+          <p className="text-gray-500 text-xs">Please wait a moment, then close and re-open the sidebar.</p>
+        </div>
+      )}
+
       {/* ── Shimmer keyframe (stroke only) ── */}
       <style>{`
         @keyframes stroke-shimmer {
