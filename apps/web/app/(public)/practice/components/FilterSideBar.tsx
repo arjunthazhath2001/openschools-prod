@@ -339,14 +339,14 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   useEffect(() => {
     if (instType !== "college" || !collegeProgramId) { setCollegeSpecs([]); return; }
     fetch(`${API}/higher-education/public/specializations?program_id=${collegeProgramId}`)
-      .then((r) => r.json()).then(setCollegeSpecs);
+      .then(async (r) => (r.ok ? r.json() : [])).then(setCollegeSpecs);
   }, [collegeProgramId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load exam levels when competitive exam chosen ──
   useEffect(() => {
     if (instType !== "competitive" || !boardId) { setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); return; }
     fetch(`${API}/competitive-exams/public/levels?exam_id=${boardId}`)
-      .then((r) => r.json()).then(setCompetitiveExamLevels).catch(() => setCompetitiveExamLevels([]));
+      .then(async (r) => (r.ok ? r.json() : [])).then(setCompetitiveExamLevels).catch(() => setCompetitiveExamLevels([]));
   }, [boardId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load exam papers when competitive exam or level chosen ──
@@ -355,7 +355,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     const url = competitiveLevelId
       ? `${API}/competitive-exams/public/papers?exam_id=${boardId}&level_id=${competitiveLevelId}`
       : `${API}/competitive-exams/public/papers?exam_id=${boardId}`;
-    fetch(url).then((r) => r.json()).then(setCompetitiveExamPapers).catch(() => setCompetitiveExamPapers([]));
+    fetch(url).then(async (r) => (r.ok ? r.json() : [])).then(setCompetitiveExamPapers).catch(() => setCompetitiveExamPapers([]));
   }, [boardId, competitiveLevelId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Auto-select English when grade is chosen (school) ──
@@ -386,7 +386,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (!syllabusId) { setUnits([]); setTypes([]); setAllowedMarks([]); return; }
     const ac = new AbortController();
     fetch(`${API}/academic/units?syllabus_id=${syllabusId}`, { signal: ac.signal })
-      .then((r) => r.json())
+      .then(async (r) => (r.ok ? r.json() : []))
       .then((u) => {
         setUnits(u);
         onFreeUnitResolved?.(u[0]?.id ?? null);
@@ -427,8 +427,8 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
       ? `${API}/questions/marks/available?syllabus_id=${syllabusId}${unitPart}${chapterPart}`
       : `${API}/academic/syllabus-allowed-marks?syllabus_id=${syllabusId}`;
     Promise.all([
-      fetch(typesUrl, { signal }).then((r) => r.json()),
-      fetch(marksUrl, { signal }).then((r) => r.json()),
+      fetch(typesUrl, { signal }).then(async (r) => (r.ok ? r.json() : [])),
+      fetch(marksUrl, { signal }).then(async (r) => (r.ok ? r.json() : [])),
     ]).then(([t, m]) => {
       setTypes(t as Option[]);
       const marks: AllowedMark[] = hasScope
@@ -455,7 +455,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (!internalUnitId) { setChapters([]); setSubtopics([]); return; }
     const ac = new AbortController();
     fetch(`${API}/academic/chapters?unit_id=${internalUnitId}`, { signal: ac.signal })
-      .then((r) => r.json())
+      .then(async (r) => (r.ok ? r.json() : []))
       .then((data: Option[]) => {
         setChapters(data);
         // Auto-select first chapter if this load was triggered by the default auto-selection.
@@ -486,7 +486,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
     if (!filters.chapterId) { setSubtopics([]); return; }
     const ac = new AbortController();
     fetch(`${API}/academic/subtopics?chapter_id=${filters.chapterId}`, { signal: ac.signal })
-      .then((r) => r.json()).then(setSubtopics).catch(() => {});
+      .then(async (r) => (r.ok ? r.json() : [])).then(setSubtopics).catch(() => {});
     return () => ac.abort();
   }, [filters.chapterId]);
 

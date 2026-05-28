@@ -256,8 +256,8 @@ export default function PracticeClient() {
   useEffect(() => {
     if (!dbUserId) return;
     fetch(`${API}/practice/viewed-ids?user_id=${dbUserId}`)
-      .then((r) => r.json())
-      .then((ids: number[]) => setViewedIds(new Set(ids)))
+      .then(async (r) => (r.ok ? (r.json() as Promise<number[]>) : []))
+      .then((ids) => setViewedIds(new Set(ids)))
       .catch(() => {});
   }, [dbUserId]);
 
@@ -318,8 +318,9 @@ export default function PracticeClient() {
 
     setLoading(true);
     fetch(`${API}/questions?${p}`)
-      .then((r) => r.json())
-      .then((data: Question[]) => {
+      .then(async (r) => (r.ok ? (r.json() as Promise<Question[]>) : []))
+      .then((data) => {
+        if (!Array.isArray(data)) return; // guard: 429 or unexpected shape
         setQuestions(data);
         setIndex(0);
         setView("question");
