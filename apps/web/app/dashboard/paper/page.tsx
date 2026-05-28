@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useUser } from "@clerk/nextjs";
-import { FileText, CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
+import { CheckSquare, Square, Download, Loader2, X, ChevronLeft, Shuffle } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -312,9 +312,7 @@ export default function PaperPage() {
     <div className="flex-1 p-6 md:p-8">
       <div className="max-w-4xl mx-auto">
         <div className="mb-6 flex items-center gap-3">
-          <div className="p-2.5 rounded-xl" style={{ background: "rgba(96,165,250,0.12)", border: "1px solid rgba(96,165,250,0.20)" }}>
-            <FileText size={18} className="text-blue-400" />
-          </div>
+          <img src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Scroll/3D/scroll_3d.png" alt="Paper Generator" width={36} height={36} draggable={false} />
           <div>
             <h1 className="text-xl font-semibold text-[var(--foreground)]">Paper Generator</h1>
             <p className="text-[12px] text-[var(--muted)] mt-0.5">Select questions, pay ₹{pricePerMark}/mark, and download CBSE-format papers</p>
