@@ -14,10 +14,10 @@ export const generalLimiter = rateLimit({
   handler: json429,
 });
 
-/** Auth limiter — /auth/*: 20 requests / minute per IP */
+/** Auth limiter — /auth/*: 60 requests / minute per IP */
 export const authLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: 20,
+  limit: 60,
   standardHeaders: "draft-7",
   legacyHeaders: false,
   handler: json429,

@@ -117,6 +117,9 @@ export default function PracticeClient() {
       if (!sessionId) return;
       try {
         const res = await fetch(`${API}/auth/session-check?user_id=${dbUserId}&session_id=${encodeURIComponent(sessionId)}`);
+        // Guard: on 429 (or any error), res.json() gives {error:"..."}, which
+        // destructures to valid=undefined → !valid=true → incorrectly signs the user out.
+        if (!res.ok) return;
         const { valid } = await res.json();
         if (!valid) { await signOut(); router.push("/sign-in"); }
       } catch { /* network error — skip */ }
@@ -320,28 +323,31 @@ export default function PracticeClient() {
     if (filters.examTrack)    p.set("exam_track",          filters.examTrack);
 
     setLoading(true);
-    // WHY the r.ok guard:
-    // fetch() only rejects (throws) on a complete network failure — it resolves
-    // successfully even for HTTP error codes like 429 (Too Many Requests).
-    // Without the guard, r.json() on a 429 response gives { error: "..." } (an
-    // object, not an array). Storing that object in `questions` state then causes
-    // a runtime crash the next time any code calls questions.map() or questions.filter(),
-    // because plain objects don't have those array methods — producing the
-    // "X.map is not a function" white-screen error. Returning [] on any non-2xx
-    // keeps `questions` as an array at all times, so the UI degrades gracefully
-    // (shows empty list) instead of crashing.
+    // WHY the r.ok guard AND the 429-specific path:
+    // fetch() resolves even on 429 — without a guard, r.json() returns {error:"..."}, which
+    // is stored in `questions` state; the next .map()/.filter() call then crashes with
+    // "X.map is not a function". Returning [] is safe but has a side-effect: if we also
+    // set hasFetchedRef=true, React renders InlinePaywall ("Free questions coming soon")
+    // even though questions DO exist — the server is just rate-limiting us. To avoid that
+    // confusion, on 429 we return null, skip the state update, and leave hasFetchedRef=false
+    // so the skeleton stays visible (correctly showing "loading") until the rate limit clears.
     fetch(`${API}/questions?${p}`)
-      .then(async (r) => (r.ok ? (r.json() as Promise<Question[]>) : []))
+      .then(async (r) => {
+        if (r.status === 429) return null; // rate-limited — keep skeleton, don't clobber questions
+        return r.ok ? (r.json() as Promise<Question[]>) : ([] as Question[]);
+      })
       .then((data) => {
-        if (!Array.isArray(data)) return; // extra safety net for unexpected shapes
+        if (data === null) return; // rate-limited — hasFetchedRef stays false, skeleton stays
+        if (!Array.isArray(data)) return;
         setQuestions(data);
         setIndex(0);
         setView("question");
         setFreeChapterId((prev) => prev ?? (data[0]?.chapter_id ?? null));
         // Cache for instant restore on next visit.
         try { localStorage.setItem("openschools_cached_questions", JSON.stringify(data)); } catch { /* quota exceeded */ }
+        hasFetchedRef.current = true; // Only mark complete when data actually arrived
       })
-      .finally(() => { setLoading(false); hasFetchedRef.current = true; });
+      .finally(() => setLoading(false));
   }, [filters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleNext = useCallback(() => {
@@ -386,8 +392,9 @@ export default function PracticeClient() {
         p.set("is_active",   "true");
         p.set("syllabus_id", String(data.syllabus_id));
         fetch(`${API}/questions?${p}`)
-          .then((r) => r.json())
+          .then(async (r) => (r.ok ? r.json() : []))
           .then((list: Question[]) => {
+            if (!Array.isArray(list) || list.length === 0) return;
             const idx = list.findIndex((x) => x.id === id);
             setQuestions(list);
             setIndex(idx >= 0 ? idx : 0);
@@ -410,8 +417,9 @@ export default function PracticeClient() {
       p.set("is_active",   "true");
       p.set("syllabus_id", String(syllabusId));
       fetch(`${API}/questions?${p}`)
-        .then((r) => r.json())
+        .then(async (r) => (r.ok ? r.json() : []))
         .then((list: Question[]) => {
+          if (!Array.isArray(list) || list.length === 0) return;
           const idx = list.findIndex((x) => x.id === directQId);
           setQuestions(list);
           setIndex(idx >= 0 ? idx : 0);
@@ -425,8 +433,8 @@ export default function PracticeClient() {
       // before the (slower) full list arrives.
       setLoading(true);
       Promise.all([
-        fetch(`${API}/questions/${directQId}`).then((r) => r.json()),
-        fetch(`${API}/questions?is_approved=true&is_active=true&syllabus_id=${directSyllabusId}`).then((r) => r.json()),
+        fetch(`${API}/questions/${directQId}`).then(async (r) => (r.ok ? r.json() : null)),
+        fetch(`${API}/questions?is_approved=true&is_active=true&syllabus_id=${directSyllabusId}`).then(async (r) => (r.ok ? r.json() : [])),
       ])
         .then(([q, list]: [Question, Question[]]) => {
           if (!q?.id) return;

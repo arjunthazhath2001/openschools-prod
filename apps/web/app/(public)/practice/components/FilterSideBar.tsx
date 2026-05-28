@@ -100,6 +100,11 @@ const TURNSTILE_SITE_KEY =
 
 function TurnstileWidget({ onVerify }: { onVerify: () => void }) {
   const containerRef  = useRef<HTMLDivElement>(null);
+  // Store widget ID in a React ref rather than the DOM's dataset attribute.
+  // When React unmounts this component, containerRef.current is set to null
+  // before the useEffect cleanup runs — making dataset["widgetId"] unreachable.
+  // The ref survives unmount and lets cleanup reliably call turnstile.remove().
+  const widgetIdRef   = useRef<string | null>(null);
   const onVerifyRef   = useRef(onVerify);
   onVerifyRef.current = onVerify;
 
@@ -116,22 +121,28 @@ function TurnstileWidget({ onVerify }: { onVerify: () => void }) {
     // Poll until the script has initialised, then render the widget into the container
     const poll = setInterval(() => {
       const ts = (window as any).turnstile;
-      if (ts && containerRef.current && !containerRef.current.dataset["widgetId"]) {
+      if (ts && containerRef.current && !widgetIdRef.current) {
         clearInterval(poll);
-        const widgetId = ts.render(containerRef.current, {
+        const id = ts.render(containerRef.current, {
           sitekey:  TURNSTILE_SITE_KEY,
           callback: () => onVerifyRef.current(),
           theme:    "dark",
         });
-        containerRef.current.dataset["widgetId"] = widgetId ?? "rendered";
+        widgetIdRef.current = id ?? null;
       }
     }, 100);
 
     return () => {
       clearInterval(poll);
-      // Clean up widget on unmount
-      const id = containerRef.current?.dataset["widgetId"];
-      if (id && id !== "rendered") (window as any).turnstile?.remove(id);
+      // widgetIdRef persists after the DOM element is removed, so this cleanup
+      // runs reliably even when containerRef.current is already null.
+      // Turnstile auto-removes the widget after its callback fires, so wrap in
+      // try/catch to suppress the "Cannot find Widget" warning in that case.
+      const id = widgetIdRef.current;
+      if (id) {
+        try { (window as any).turnstile?.remove(id); } catch { /* already auto-removed by Turnstile */ }
+        widgetIdRef.current = null;
+      }
     };
   }, []);
 
@@ -749,7 +760,10 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
               <TurnstileWidget
                 onVerify={() => {
                   setRateLimited(false);
-                  retryFilterInitRef.current();
+                  // Small pause before retrying: an immediate retry almost always hits the
+                  // same 429 because the rate-limit window hasn't rolled over yet.
+                  // 1.5 s is enough for in-flight requests to settle without feeling slow.
+                  setTimeout(() => retryFilterInitRef.current(), 1500);
                 }}
               />
             </div>
