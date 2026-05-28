@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 
+// API base URL injected at build time via Next.js env
 const API = process.env.NEXT_PUBLIC_API_URL!;
 const LOGO = "https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png";
 const OPTION_LABELS = ["A", "B", "C", "D"];
@@ -27,6 +28,10 @@ type ShowData = {
 
 type Phase = "question" | "reveal" | "end";
 
+// Plays a four-note ascending chime (C5→E5→G5→C6) using the Web Audio API.
+// Fired when the correct answer is revealed after each question.
+// Each note is staggered 100ms apart and fades out with an exponential envelope.
+// The AudioContext is closed after 2 s to release OS audio resources.
 function playChime() {
   try {
     const ctx = new AudioContext();
@@ -36,30 +41,47 @@ function playChime() {
       const g = ctx.createGain();
       osc.connect(g); g.connect(ctx.destination);
       osc.type = "sine"; osc.frequency.value = freq;
-      const s = t + i * 0.1;
+      const s = t + i * 0.1;            // stagger each note by 100 ms
       g.gain.setValueAtTime(0.4, s);
-      g.gain.exponentialRampToValueAtTime(0.001, s + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.001, s + 0.35); // fade-out envelope
       osc.start(s); osc.stop(s + 0.35);
     });
     setTimeout(() => ctx.close(), 2000);
   } catch {}
 }
 
+// AutoplayPage — headless-browser-friendly quiz player designed for OBS recording.
+//
+// Two operating modes:
+//   1. Manual (no ?autostart=1): click "Start" to begin playback immediately.
+//   2. Autostart (?autostart=1): page sets document.title="QUIZ-READY", then polls
+//      /recording-go every 100ms.  When the external record-quiz.mjs script detects
+//      OBS is rolling and responds 200, the UI appears and audio starts — this
+//      eliminates any black-screen gap between OBS starting the recording and the
+//      quiz appearing on screen.  At the end, document.title="QUIZ-DONE" signals
+//      the script to stop the recording while the correct-answer frame is still
+//      visible on screen.
 export default function AutoplayPage() {
+  return null; // DISABLED — Live Quiz Show Module
+  // eslint-disable-next-line no-unreachable
   const { showId } = useParams<{ showId: string }>();
   const searchParams = useSearchParams();
+  // ?autostart=1 is appended by record-quiz.mjs before launching the browser
   const autostart = searchParams.get("autostart") === "1";
 
   const [show, setShow] = useState<ShowData | null>(null);
   const [phase, setPhase] = useState<Phase>("question");
-  const [qIndex, setQIndex] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(3);
-  const [timerStarted, setTimerStarted] = useState(false);
-  const [correctGlow, setCorrectGlow] = useState(false);
-  const [screenGreen, setScreenGreen] = useState(false);
-  const [started, setStarted] = useState(false);
+  const [qIndex, setQIndex] = useState(0);          // index into show.questions[]
+  const [timeLeft, setTimeLeft] = useState(3);       // countdown seconds shown in the timer ring
+  const [timerStarted, setTimerStarted] = useState(false); // triggers CSS animation on timer ring
+  const [correctGlow, setCorrectGlow] = useState(false);   // highlights correct option green on reveal
+  const [screenGreen, setScreenGreen] = useState(false);   // brief full-screen green flash on reveal
+  const [started, setStarted] = useState(false);    // hides the start-screen overlay once playback begins
 
+  // cancelledRef: set to true on unmount so the async runSequence loop exits cleanly
   const cancelledRef = useRef(false);
+  // startedRef: prevents the autostart polling effect from firing runSequence twice
+  // if the show data arrives while the effect is already running
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -94,28 +116,33 @@ export default function AutoplayPage() {
 
   function sleep(ms: number) { return new Promise<void>((r) => setTimeout(r, ms)); }
 
+  // Plays audio from a URL (ElevenLabs pre-generated) or falls back to the
+  // browser's built-in Web Speech API with the provided fallbackText.
+  // Always resolves — never rejects — so the runSequence loop is never blocked
+  // by a missing audio file or a browser that refuses autoplay.
+  // Hard timeouts (12 s / 15 s) guard against stalled audio that never fires onended.
   async function playAudio(url: string | null | undefined, fallbackText?: string): Promise<void> {
-    // If ElevenLabs audio exists, use it
+    // Prefer ElevenLabs pre-recorded audio (stored on our CDN) for higher quality
     if (url) {
       return new Promise<void>((resolve) => {
         const audio = new Audio(url);
         audio.onended = () => resolve();
-        audio.onerror = () => resolve();
-        audio.play().catch(() => resolve());
-        setTimeout(resolve, 12000);
+        audio.onerror  = () => resolve(); // broken URL → skip, don't stall
+        audio.play().catch(() => resolve()); // autoplay blocked → skip
+        setTimeout(resolve, 12000); // hard cap: no single clip should exceed 12 s
       });
     }
-    // Fallback: Web Speech API (free, built into every browser)
+    // Fallback: Web Speech API — zero cost, works in Chrome/Edge on the recording machine
     if (fallbackText && typeof window !== "undefined" && "speechSynthesis" in window) {
       return new Promise<void>((resolve) => {
-        window.speechSynthesis.cancel();
+        window.speechSynthesis.cancel(); // clear any pending utterance from a previous call
         const utterance = new SpeechSynthesisUtterance(fallbackText);
-        utterance.rate = 0.92;
+        utterance.rate  = 0.92; // slightly slower than default for clarity
         utterance.pitch = 1;
-        utterance.onend = () => resolve();
+        utterance.onend   = () => resolve();
         utterance.onerror = () => resolve();
         window.speechSynthesis.speak(utterance);
-        setTimeout(resolve, 15000);
+        setTimeout(resolve, 15000); // speech can be longer than audio clips
       });
     }
   }
@@ -126,24 +153,31 @@ export default function AutoplayPage() {
     runSequence(show);
   }
 
+  // Main playback loop — drives every phase of the quiz sequentially.
+  // This runs entirely in the browser (no server calls during playback) so
+  // the recording is deterministic even if the API goes down mid-show.
   async function runSequence(showData: ShowData) {
-    cancelledRef.current = false;
+    cancelledRef.current = false; // reset in case page was unmounted and remounted
 
-    // Background music — low volume, loops throughout the quiz
+    // Background music loops quietly at 4% volume throughout the entire quiz.
+    // Volume is kept very low so it doesn't drown out the question audio.
     const bgMusic = new Audio("/game-song.mp3");
-    bgMusic.loop = true;
+    bgMusic.loop   = true;
     bgMusic.volume = 0.04;
     bgMusic.play().catch(() => {});
 
+    // Play the show's hook (catchy opener) before the first question
     if (showData.hook_audio_url || showData.hook) {
       await playAudio(showData.hook_audio_url, showData.hook ?? undefined);
-      await sleep(400);
+      await sleep(400); // brief pause before Q1 begins
     }
 
     for (let i = 0; i < showData.questions.length; i++) {
-      if (cancelledRef.current) return;
+      if (cancelledRef.current) return; // component unmounted — bail out
 
       const q = showData.questions[i]!;
+
+      // Reset all visual state for the new question
       setQIndex(i);
       setTimerStarted(false);
       setCorrectGlow(false);
@@ -151,15 +185,19 @@ export default function AutoplayPage() {
       setTimeLeft(3);
       setPhase("question");
 
-      // Read question — fall back to Web Speech API if no ElevenLabs audio
+      // Read the question aloud; wait until audio completes before showing the timer
       await playAudio(q.audio_url, `Question ${i + 1}. ${q.question_text}`);
       if (cancelledRef.current) return;
 
-      // Question read — start timer immediately (circle drains via CSS animation)
+      // Audio finished — start the 3-second visual countdown.
+      // setTimerStarted(true) triggers the CSS animation that drains the ring.
       setTimerStarted(true);
+      // Play the timer tick SFX, but kill it after exactly 3 s so it doesn't
+      // bleed into the reveal phase even if the audio file is longer.
       const sfx = new Audio("/5-sec-timer.mp3"); sfx.volume = 0.3; sfx.play().catch(() => {});
       setTimeout(() => { try { sfx.pause(); sfx.currentTime = 0; } catch {} }, 3000);
 
+      // Decrement the visible countdown number once per second
       for (let t = 2; t >= 0; t--) {
         await sleep(1000);
         if (cancelledRef.current) return;
@@ -167,29 +205,32 @@ export default function AutoplayPage() {
       }
 
       if (cancelledRef.current) return;
+
+      // Transition to reveal phase: highlight correct answer + brief green flash
       setCorrectGlow(true);
       setPhase("reveal");
       playChime();
       await sleep(300);
-      setScreenGreen(true);
+      setScreenGreen(true);   // full-screen green pulse
       await sleep(300);
-      setScreenGreen(false);
+      setScreenGreen(false);  // back to dark green reveal background
 
-      // Hold 1s on reveal so viewers can read the answer (all questions)
       const isLast = i === showData.questions.length - 1;
+      // Hold on the reveal for 1 second so viewers can read the answer
       await sleep(1000);
 
-      // On the last question: signal done WHILE still showing the reveal UI
-      // so the recording stops on the correct-answer frame, not a blank screen
+      // On the last question: signal OBS to stop recording *while the correct-answer
+      // frame is still on screen* — otherwise OBS would capture a blank end screen.
       if (isLast) {
-        document.title = "QUIZ-DONE";
+        document.title = "QUIZ-DONE"; // record-quiz.mjs polls document.title to detect this
         bgMusic.pause();
         bgMusic.currentTime = 0;
       }
     }
 
-    // In autostart/record mode, freeze on the last reveal screen forever —
-    // OBS has already stopped recording at QUIZ-DONE, so no blue end screen.
+    // In autostart/record mode, stay frozen on the last reveal frame forever —
+    // OBS has already stopped at QUIZ-DONE so there's nothing more to capture.
+    // In manual mode, show the blue "end" screen to let the presenter know it's over.
     if (!cancelledRef.current && !autostart) setPhase("end");
   }
 

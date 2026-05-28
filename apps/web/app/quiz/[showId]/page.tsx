@@ -24,12 +24,20 @@ type SecondChance = { questionId: number; contestantId: number; name: string; si
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
 
+// Synthesizes short sound effects using the Web Audio API (no audio files needed).
+// Each sound type uses oscillator + gain node with an exponential fade-out envelope.
+//   buzz    — low sawtooth sweep (dramatic "bzz" sound when someone buzzes in)
+//   correct — ascending C-major arpeggio (joyful confirmation)
+//   wrong   — two descending sawtooth notes (harsh buzzer)
+//   reveal  — short rising sine sweep (attention-grabbing "ding")
+// The AudioContext is closed after 2 s to release OS audio handles.
 function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
   try {
     const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
     const t = ctx.currentTime;
 
     if (type === "buzz") {
+      // Sawtooth wave sweeping 220Hz→60Hz over 300ms — harsh descending tone
       const osc = ctx.createOscillator(); const g = ctx.createGain();
       osc.connect(g); g.connect(ctx.destination);
       osc.type = "sawtooth";
@@ -39,6 +47,7 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "correct") {
+      // Four-note rising arpeggio (C5 E5 G5 C6), each note 120ms apart
       [523, 659, 784, 1047].forEach((freq, i) => {
         const osc = ctx.createOscillator(); const g = ctx.createGain();
         osc.connect(g); g.connect(ctx.destination);
@@ -50,6 +59,7 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "wrong") {
+      // Two descending sawtooth notes (380Hz then 300Hz), staggered by 220ms
       [380, 300].forEach((freq, i) => {
         const osc = ctx.createOscillator(); const g = ctx.createGain();
         osc.connect(g); g.connect(ctx.destination);
@@ -62,6 +72,7 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     if (type === "reveal") {
+      // Quick rising sine sweep 300Hz→1400Hz in 180ms — bright attention sound
       const osc = ctx.createOscillator(); const g = ctx.createGain();
       osc.connect(g); g.connect(ctx.destination);
       osc.type = "sine";
@@ -71,7 +82,7 @@ function playSound(type: "buzz" | "correct" | "wrong" | "reveal") {
     }
 
     setTimeout(() => ctx.close(), 2000);
-  } catch { /* audio blocked */ }
+  } catch { /* audio blocked — browser requires a user gesture first */ }
 }
 
 const GENRE_LABEL: Record<string, string> = {
@@ -81,44 +92,87 @@ const GENRE_LABEL: Record<string, string> = {
   MATHEMATICS: "Mathematics",
 };
 
+// StreamWidget — the 390px-wide "phone frame" overlay designed to be captured
+// by OBS as a browser source during a live quiz show.
+//
+// Keyboard shortcuts (host controls this window):
+//   Space        — dismiss the cover splash and activate the current question
+//                  (also emits cover_reveal over WebSocket so other tabs sync)
+//   ArrowRight   — advance to the next question (activates if PENDING)
+//   ArrowLeft    — go back to the previous question
+//   A            — reveal/unreveal the correct answer for the current question
+//
+// colorMode state machine:
+//   "none"    → default blue theme (question is live, no buzz yet)
+//   "buzzed"  → orange (someone buzzed, waiting for host to mark correct/wrong)
+//   "correct" → green (buzz was correct, or manual reveal)
+//   "wrong"   → red (buzz was wrong, briefly flashes then returns to "none" via
+//               wrongTimerRef or transitions to second_chance_active)
+//
+// Audio:
+//   • bgMusicRef        — looping timer countdown track (/15sec-timer.mp3)
+//   • questionSongRef   — ambient question loop (/question-song.mp3), stops when timer hits 0
+//   • buzzrAudioRef     — buzz sound (/buzzr.mp3), plays on buzz_winner event
+//   • wrongAudioRef     — wrong answer SFX (/wrong-answer.mp3)
+//   • playRightAnswer() — uses AudioContext gainNode (volume=0) to avoid OBS audio bleed
+//
+// Audio is unlocked on first click (browser policy). The audioUnlockedRef guard
+// ensures the unlock play/pause trick runs only once.
 export default function StreamWidget() {
+  return null; // DISABLED — Live Quiz Show Module
+  // eslint-disable-next-line no-unreachable
   const { showId } = useParams<{ showId: string }>();
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<Socket | null>(null); // shared across all socket event handlers
 
-  const [contestants, setContestants] = useState<Contestant[]>([]);
-  const [questions, setQuestions] = useState<QuizQuestion[]>([]);
-  const [displayId, setDisplayId] = useState<number | null>(null);
-  const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
-  const [secondChance, setSecondChance] = useState<SecondChance | null>(null);
-  const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [showEnded, setShowEnded] = useState(false);
-  const [imageExpanded, setImageExpanded] = useState(false);
-  const [coverVisible, setCoverVisible] = useState(true);
+  const [contestants, setContestants]   = useState<Contestant[]>([]);
+  const [questions, setQuestions]       = useState<QuizQuestion[]>([]);
+  const [displayId, setDisplayId]       = useState<number | null>(null); // which question is shown on screen
+  const [buzzWinner, setBuzzWinner]     = useState<BuzzWinner | null>(null);  // first buzzer
+  const [secondChance, setSecondChance] = useState<SecondChance | null>(null); // second buzzer gets a second chance after wrong answer
+  const [revealedIndex, setRevealedIndex] = useState<number | null>(null); // correct option index (shown green after reveal)
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null); // option the host clicked to mark correct/wrong
+  const [showEnded, setShowEnded]       = useState(false);
+  const [imageExpanded, setImageExpanded] = useState(false); // tap-to-zoom image overlay
+  const [coverVisible, setCoverVisible] = useState(true);  // cover splash hides content until host is ready
   // "none" = default blue, "correct" = green, "wrong" = red, "buzzed" = orange
-  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong" | "buzzed">("none");
+  const [colorMode, setColorMode]       = useState<"none" | "correct" | "wrong" | "buzzed">("none");
+  // wrongTimerRef: auto-clears the "wrong" color flash after 1.5 s on second_chance_active
   const wrongTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Countdown timer + background music
+  // Countdown timer: 15 seconds per question
   const TIMER_SECONDS = 15;
-  const [timeLeft, setTimeLeft] = useState<number | null>(null);
-  const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const bgMusicRef = useRef<HTMLAudioElement | null>(null);
-  const questionSongRef = useRef<HTMLAudioElement | null>(null);
-  const wrongAudioRef = useRef<HTMLAudioElement | null>(null);
-  const buzzrAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [timeLeft, setTimeLeft]         = useState<number | null>(null); // null = timer not running
+  const countdownRef    = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Audio refs — all Audio objects are kept in refs (not state) so React
+  // re-renders never cause them to be garbage-collected mid-play.
+  const bgMusicRef      = useRef<HTMLAudioElement | null>(null); // countdown loop
+  const questionSongRef = useRef<HTMLAudioElement | null>(null); // ambient question loop
+  const wrongAudioRef   = useRef<HTMLAudioElement | null>(null); // wrong-answer SFX
+  const buzzrAudioRef   = useRef<HTMLAudioElement | null>(null); // buzzer SFX
+
+  // audioUnlockedRef: browsers require a user gesture before play() is allowed.
+  // Once unlocked via a click, all subsequent play() calls work without a gesture.
   const audioUnlockedRef = useRef(false);
-  const dataReadyRef = useRef(false);
+
+  // dataReadyRef/dataReady: a small green dot appears in the corner once the
+  // REST fetch completes, signalling to the host that the cover can be dismissed.
+  // The ref is used inside the spacebar handler (avoids a stale closure).
+  const dataReadyRef    = useRef(false);
   const [dataReady, setDataReady] = useState(false);
 
+  // Satisfies the browser's "user gesture required to play audio" policy.
+  // The trick: start a silent (volume=0) audio element on the first click anywhere
+  // on the widget, then immediately pause it.  This primes the AudioContext so all
+  // subsequent play() calls succeed without needing another gesture.
+  // Called via onClick on the root container div.
   function unlockAudio() {
-    if (audioUnlockedRef.current) return;
+    if (audioUnlockedRef.current) return; // only needs to run once
     audioUnlockedRef.current = true;
     if (!bgMusicRef.current) {
       bgMusicRef.current = new Audio("/15sec-timer.mp3");
-      bgMusicRef.current.volume = 0;
+      bgMusicRef.current.volume = 0; // silent — just primes the audio context
     }
-    // Play then immediately pause — this unlocks the audio context
     bgMusicRef.current.play().then(() => {
       bgMusicRef.current!.pause();
       bgMusicRef.current!.currentTime = 0;
@@ -157,14 +211,20 @@ export default function StreamWidget() {
     stopQuestionSong();
   }
 
+  // Stops the buzzr.mp3 sound effect and releases the Audio object.
+  // Setting .src = "" disconnects the media resource, which forces the browser
+  // to abort any pending play() even if the promise hasn't resolved yet.
+  // Nulling the ref ensures the next buzz_winner event creates a fresh Audio
+  // object rather than trying to reuse a detached one.
   function stopBuzzr(caller?: string) {
-    console.log(`[stopBuzzr] called from: ${caller ?? "unknown"} — buzzrAudioRef.current is ${buzzrAudioRef.current ? `Audio(paused=${buzzrAudioRef.current.paused}, currentTime=${buzzrAudioRef.current.currentTime.toFixed(2)})` : "null"}`);
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[stopBuzzr] called from: ${caller ?? "unknown"} — buzzrAudioRef.current is ${buzzrAudioRef.current ? `Audio(paused=${buzzrAudioRef.current.paused}, currentTime=${buzzrAudioRef.current.currentTime.toFixed(2)})` : "null"}`);
+    }
     if (buzzrAudioRef.current) {
       buzzrAudioRef.current.pause();
-      buzzrAudioRef.current.src = "";   // disconnect media resource — forces full stop even if play() was still pending
-      buzzrAudioRef.current = null;     // next buzz_winner will create a fresh Audio object
-      console.log("[stopBuzzr] buzzr paused and ref nulled");
-    } else {
+      buzzrAudioRef.current.src = "";  // disconnect media resource — aborts pending play()
+      buzzrAudioRef.current = null;    // next buzz_winner creates a fresh Audio object
+    } else if (process.env.NODE_ENV === "development") {
       console.warn("[stopBuzzr] buzzrAudioRef.current was already null — buzzer may still be playing from a detached Audio object");
     }
   }
@@ -222,17 +282,27 @@ export default function StreamWidget() {
     audio.play().catch(() => {});
   }
 
-  // Refs for use inside socket handlers (avoid stale closures)
-  const displayIdRef = useRef<number | null>(null);
-  const questionsRef = useRef<QuizQuestion[]>([]);
-  const selectedIndexRef = useRef<number | null>(null);
-  const buzzWinnerRef = useRef<BuzzWinner | null>(null);
+  // ─── Ref mirrors for stale-closure avoidance ───────────────────────────────
+  //
+  // Socket.IO event handlers are registered once inside a useEffect and capture
+  // state values at registration time.  If we relied on the captured state
+  // variables directly, handlers would always see the initial (stale) values.
+  //
+  // Pattern: keep a ref that shadows each piece of state, updated via a tiny
+  // useEffect on every change.  Handlers read from the ref, not the state variable,
+  // so they always see the current value without needing to re-register.
+  const displayIdRef    = useRef<number | null>(null);
+  const questionsRef    = useRef<QuizQuestion[]>([]);
+  const selectedIndexRef  = useRef<number | null>(null);
+  const buzzWinnerRef   = useRef<BuzzWinner | null>(null);
   const secondChanceRef = useRef<SecondChance | null>(null);
-  const markInFlightRef = useRef(false); // prevent double-click while fetch is in-flight
-  useEffect(() => { displayIdRef.current = displayId; }, [displayId]);
-  useEffect(() => { questionsRef.current = questions; }, [questions]);
+  // markInFlightRef: prevents a double-click from firing two concurrent /mark or
+  // /second-chance requests while the first fetch hasn't finished yet.
+  const markInFlightRef = useRef(false);
+  useEffect(() => { displayIdRef.current    = displayId;    }, [displayId]);
+  useEffect(() => { questionsRef.current    = questions;    }, [questions]);
   useEffect(() => { selectedIndexRef.current = selectedIndex; }, [selectedIndex]);
-  useEffect(() => { buzzWinnerRef.current = buzzWinner; }, [buzzWinner]);
+  useEffect(() => { buzzWinnerRef.current   = buzzWinner;   }, [buzzWinner]);
   useEffect(() => { secondChanceRef.current = secondChance; }, [secondChance]);
 
   useEffect(() => {
@@ -478,21 +548,36 @@ export default function StreamWidget() {
     }
   }
 
+  // Called when the host clicks an option card to mark a buzz as correct or wrong.
+  //
+  // Flow:
+  //   1. Immediately apply visual feedback (green / red) and play the correct SFX.
+  //   2. POST to /mark (primary buzz winner) or /second-chance (second attempt).
+  //      The server updates the DB, adjusts scores, and emits scores_update + question_revealed
+  //      to all connected clients so the stream widget and contestant screens stay in sync.
+  //
+  // Uses ref values (buzzWinnerRef, secondChanceRef) instead of state to avoid
+  // the stale-closure problem inside event handlers.
   function handleOptionClick(i: number) {
     if (!question) return;
-    if (question.status !== "ACTIVE" && question.status !== "BUZZED") return;
-    if (markInFlightRef.current) return; // ignore double-clicks while fetch is pending
+    if (question.status !== "ACTIVE" && question.status !== "BUZZED") return; // only clickable during live questions
+    if (markInFlightRef.current) return; // prevent double-click while fetch is pending
 
+    // Read from refs so we always have current values regardless of when this handler was bound
     const winner = buzzWinnerRef.current;
-    const sc = secondChanceRef.current;
-    if (!winner && !sc) return; // no buzz yet — clicking does nothing
+    const sc     = secondChanceRef.current;
+    if (!winner && !sc) return; // clicking before anyone has buzzed does nothing
 
     markInFlightRef.current = true;
     const clickT0 = Date.now();
-    console.log(`[handleOptionClick] option ${i} clicked at t=0`);
-    stopBuzzr("handleOptionClick");
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[handleOptionClick] option ${i} clicked at t=0`);
+    }
+    stopBuzzr("handleOptionClick"); // stop the buzz sound immediately when host makes a decision
     const isCorrect = i === question.correct_index;
     setSelectedIndex(i);
+
+    // Apply instant visual + audio feedback before the network request completes
     if (isCorrect) {
       setColorMode("correct");
       playRightAnswer();
@@ -504,20 +589,36 @@ export default function StreamWidget() {
     const done = () => { markInFlightRef.current = false; };
 
     if (winner) {
-      console.log(`[handleOptionClick] fetching /mark — questionId=${winner.questionId} isCorrect=${isCorrect}`);
+      // Primary buzz — mark the winner's answer as correct or wrong
+      if (process.env.NODE_ENV === "development") {
+        console.log(`[handleOptionClick] fetching /mark — questionId=${winner.questionId} isCorrect=${isCorrect}`);
+      }
       fetch(`${API}/quiz/shows/${showId}/questions/${winner.questionId}/mark`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ is_correct: isCorrect }),
-      }).then((r) => { console.log(`[handleOptionClick] /mark response received +${Date.now() - clickT0}ms status=${r.status}`); done(); })
-        .catch((err) => { console.error("[handleOptionClick] /mark failed:", err); done(); });
+      }).then((r) => {
+        if (process.env.NODE_ENV === "development") {
+          console.log(`[handleOptionClick] /mark response received +${Date.now() - clickT0}ms status=${r.status}`);
+        }
+        done();
+      }).catch((err) => {
+        if (process.env.NODE_ENV === "development") console.error("[handleOptionClick] /mark failed:", err);
+        done();
+      });
     } else if (sc) {
-      console.log(`[handleOptionClick] fetching /second-chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
+      // Second chance — a different contestant gets to answer after the first was wrong
+      if (process.env.NODE_ENV === "development") {
+        console.log(`[handleOptionClick] fetching /second-chance — questionId=${sc.questionId} contestantId=${sc.contestantId} isCorrect=${isCorrect}`);
+      }
       fetch(`${API}/quiz/shows/${showId}/questions/${sc.questionId}/second-chance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ contestant_id: sc.contestantId, is_correct: isCorrect }),
-      }).then(done).catch((err) => { console.error("[handleOptionClick] /second-chance failed:", err); done(); });
+      }).then(done).catch((err) => {
+        if (process.env.NODE_ENV === "development") console.error("[handleOptionClick] /second-chance failed:", err);
+        done();
+      });
     } else {
       done();
     }

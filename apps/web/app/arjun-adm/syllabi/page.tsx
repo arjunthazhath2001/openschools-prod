@@ -1,9 +1,29 @@
 "use client";
 
+// Syllabi Admin Page — the central management screen for the OpenSchools content hierarchy.
+//
+// Layout: three-panel design
+//   Left panel  — paginated list of all syllabi with search + filter controls
+//   Middle panel — unit/chapter/subtopic tree for the selected syllabus
+//   Right panel  — tabbed detail editor (Content, Marks, Prompt, Question Types, SEO)
+//
+// Content hierarchy (all managed from this page):
+//   Syllabus → Units → Chapters → Subtopics
+//   Syllabus → Allowed Marks (which mark values are available for questions)
+//   Syllabus → Question Types (MCQ, True/False, etc.)
+//   Syllabus → Prompt Rules (system prompt injected into AI question generation)
+//   Syllabus → SEO fields (meta_title, meta_description, content)
+//
+// The page also handles the "create syllabus" form, which requires selecting
+// an institution type (School/University/CompExam) and then cascading dropdowns
+// for the appropriate sub-fields (Board+Grade vs University+Program+Semester, etc.).
+
 import { useState, useEffect, useRef } from "react";
 
+// Fall back to the local dev API if the env var isn't set at build time
 const API      = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
-const inputCls = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
+// Shared Tailwind class strings for consistent dark-theme form inputs
+const inputCls  = "bg-gray-800 border border-gray-700 rounded-md px-2.5 py-1.5 text-xs text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500";
 const selectCls = `${inputCls} cursor-pointer [color-scheme:dark]`;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -34,6 +54,7 @@ interface Syllabus {
   title: string;
   meta_title: string;
   meta_description: string;
+  content: string;
   supermemory_api_key: string | null;
   institution: { name: string };
   country: { name: string };
@@ -48,15 +69,20 @@ interface Subtopic       { id: number; chapter_id: number; name: string; is_acti
 interface SyllabusPrompt { id: number; syllabus_id: number; prompt_rules: string; is_active: boolean; }
 interface SyllabusConfig { id: number; syllabus_id: number; key: string; value: string; }
 
-type RightTab = "content" | "marks" | "prompt" | "types";
+type RightTab = "content" | "marks" | "prompt" | "types" | "seo";
 
 // ─── StatusDot ────────────────────────────────────────────────────────────────
 
+// Tiny colored indicator dot — green when active, gray when inactive.
+// Used throughout the admin UI next to syllabi, units, chapters, and subtopics.
 function StatusDot({ active }: { active: boolean }) {
   return <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${active ? "bg-green-500" : "bg-gray-600"}`} />;
 }
 
 // ─── SyllabusRow ──────────────────────────────────────────────────────────────
+// A single row in the left-panel syllabus list.  Defined at module level (not
+// inside the parent) to prevent React from unmounting/remounting on every render,
+// which would cause input focus loss when typing in search/filter fields.
 
 interface SyllabusRowProps {
   s: Syllabus; isSelected: boolean;
@@ -127,6 +153,8 @@ function SyllabusRow({ s, isSelected, togglingId, onSelect, onToggle, onDelete, 
 }
 
 // ─── UnitTree ─────────────────────────────────────────────────────────────────
+// Collapsible row for a single unit.  Chapters are loaded lazily on first expand
+// (not fetched upfront) to keep the initial page load fast for syllabi with many units.
 
 interface UnitTreeProps {
   unit: Unit;
@@ -249,6 +277,9 @@ function UnitTree({ unit, editingId, editValue, savingEdit, onEditStart, onEditC
 }
 
 // ─── ChapterTree ──────────────────────────────────────────────────────────────
+// Collapsible row for a single chapter within a unit.  Subtopics are also loaded
+// lazily on first expand.  All edits (name, active toggle) use optimistic local
+// state so the UI responds instantly without waiting for the API round-trip.
 
 function ChapterTree({ chapter }: { chapter: Chapter }) {
   // Chapter display state (self-contained so edits/toggles reflect immediately)
@@ -280,7 +311,8 @@ function ChapterTree({ chapter }: { chapter: Chapter }) {
     });
     if (res.ok) {
       setIsActive((p) => !p);
-      // Collapse and clear subtopics so cascade-updated data loads fresh on re-expand
+      // Collapse and clear subtopics — the backend may have cascade-toggled them,
+      // so we force a fresh fetch from the server on the next expand.
       setOpen(false);
       setSubtopics([]);
     }
@@ -470,6 +502,14 @@ export default function SyllabiPage() {
   const [loadingMarks,    setLoadingMarks]    = useState(false);
   const [selectedMarkIds, setSelectedMarkIds] = useState<Set<number>>(new Set());
   const [addingAllowed,   setAddingAllowed]   = useState(false);
+
+  // SEO fields
+  const [seoTitle,         setSeoTitle]         = useState("");
+  const [seoMetaTitle,     setSeoMetaTitle]     = useState("");
+  const [seoMetaDesc,      setSeoMetaDesc]      = useState("");
+  const [seoContent,       setSeoContent]       = useState("");
+  const [savingSeo,        setSavingSeo]        = useState(false);
+  const [seoSaved,         setSeoSaved]         = useState(false);
 
   // Syllabus prompt
   const [syllabusPrompt,   setSyllabusPrompt]   = useState<SyllabusPrompt | null>(null);
@@ -684,6 +724,15 @@ export default function SyllabiPage() {
     finally { setUploadingGlobalTypes(false); e.target.value = ""; }
   }
 
+  // Sync SEO state when syllabus selected
+  useEffect(() => {
+    if (!selectedSyl) { setSeoTitle(""); setSeoMetaTitle(""); setSeoMetaDesc(""); setSeoContent(""); return; }
+    setSeoTitle(selectedSyl.title ?? "");
+    setSeoMetaTitle(selectedSyl.meta_title ?? "");
+    setSeoMetaDesc(selectedSyl.meta_description ?? "");
+    setSeoContent(selectedSyl.content ?? "");
+  }, [selectedSyl?.id]);
+
   // Load units + marks + prompt + config when syllabus selected
   useEffect(() => {
     if (!selectedSyl) {
@@ -763,6 +812,23 @@ export default function SyllabiPage() {
       setTimeout(() => setSmKeySaved(false), 2000);
     } catch (e: any) { setError(e.message ?? "Failed"); }
     finally { setSavingSmKey(false); }
+  }
+
+  async function saveSeoContent() {
+    if (!selectedSyl) return;
+    setSavingSeo(true); setError(null);
+    try {
+      const body = { title: seoTitle.trim(), meta_title: seoMetaTitle.trim(), meta_description: seoMetaDesc.trim(), content: seoContent.trim() };
+      const res = await fetch(`${API}/academic/syllabi/${selectedSyl.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setSyllabi((p) => p.map((x) => x.id === selectedSyl.id ? { ...x, ...body } : x));
+      setSelectedSyl((s) => s ? { ...s, ...body } : s);
+      setSeoSaved(true);
+      setTimeout(() => setSeoSaved(false), 2000);
+    } catch (e: any) { setError(e.message ?? "Failed"); }
+    finally { setSavingSeo(false); }
   }
 
   async function deleteSyllabus(id: number) {
@@ -1341,12 +1407,12 @@ export default function SyllabiPage() {
 
             {/* Tabs */}
             <div className="flex border-b border-gray-800 flex-shrink-0">
-              {(["content", "marks", "prompt", "types"] as RightTab[]).map((t) => (
+              {(["content", "marks", "prompt", "types", "seo"] as RightTab[]).map((t) => (
                 <button key={t} onClick={() => setRightTab(t)}
                   className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors capitalize ${
                     rightTab === t ? "border-blue-500 text-blue-400" : "border-transparent text-gray-500 hover:text-gray-300"
                   }`}>
-                  {t === "content" ? "Content Tree" : t === "marks" ? "Allowed Marks" : t === "prompt" ? "Prompt" : "Question Types"}
+                  {t === "content" ? "Content Tree" : t === "marks" ? "Allowed Marks" : t === "prompt" ? "Prompt" : t === "types" ? "Question Types" : "SEO"}
                 </button>
               ))}
             </div>
@@ -1666,6 +1732,61 @@ export default function SyllabiPage() {
                       </tbody>
                     </table>
                   )}
+                </div>
+              </div>
+            )}
+            {/* SEO tab */}
+            {rightTab === "seo" && (
+              <div className="flex flex-col flex-1 min-h-0 overflow-y-auto p-4 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Page Title</label>
+                  <input
+                    value={seoTitle}
+                    onChange={(e) => setSeoTitle(e.target.value)}
+                    placeholder="e.g. CBSE Class 12 Physics Questions & Study Material"
+                    className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Meta Title</label>
+                  <input
+                    value={seoMetaTitle}
+                    onChange={(e) => setSeoMetaTitle(e.target.value)}
+                    placeholder="e.g. CBSE Class 12 Physics Questions | OpenSchools"
+                    className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  />
+                  <span className={`text-xs ${seoMetaTitle.length > 65 ? "text-amber-400" : "text-gray-600"}`}>{seoMetaTitle.length} / 65 chars</span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Meta Description</label>
+                  <textarea
+                    value={seoMetaDesc}
+                    onChange={(e) => setSeoMetaDesc(e.target.value)}
+                    placeholder="140–160 chars describing the page for search engines"
+                    rows={3}
+                    className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+                  />
+                  <span className={`text-xs ${seoMetaDesc.length > 160 ? "text-amber-400" : "text-gray-600"}`}>{seoMetaDesc.length} / 160 chars</span>
+                </div>
+                <div className="flex flex-col gap-1.5 flex-1">
+                  <label className="text-xs font-semibold text-gray-400 uppercase tracking-widest">Page Content (Markdown)</label>
+                  <textarea
+                    value={seoContent}
+                    onChange={(e) => setSeoContent(e.target.value)}
+                    placeholder="Full page markdown content (800–1500 words)..."
+                    rows={20}
+                    className="bg-gray-800 border border-gray-700 rounded-md px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-y font-mono"
+                  />
+                  <span className="text-xs text-gray-600">{seoContent.length} chars</span>
+                </div>
+                <div className="flex justify-end flex-shrink-0">
+                  <button
+                    onClick={saveSeoContent}
+                    disabled={savingSeo}
+                    className="text-xs px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-md transition-colors"
+                  >
+                    {savingSeo ? "Saving..." : seoSaved ? "Saved ✓" : "Save SEO"}
+                  </button>
                 </div>
               </div>
             )}

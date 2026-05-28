@@ -28,26 +28,49 @@ const GENRE_LABEL: Record<string, string> = {
   MATHEMATICS: "Mathematics",
 };
 
+// ContestantPage — the mobile buzzer screen for live quiz contestants.
+//
+// Architecture overview:
+//   • Each contestant logs in with their username/password to receive a
+//     ContestantSession (id, name, side LEFT/RIGHT, session_token).
+//   • The session is persisted to localStorage so a page reload doesn't
+//     kick the contestant out mid-show.
+//   • After login, a Socket.IO connection is established.  The contestant
+//     joins the show room; the server then pushes real-time events:
+//       - question_active   → enable the buzzer for the new question
+//       - buzz_winner       → show who buzzed first (disable buzzer for losers)
+//       - buzz_ack          → server confirms the buzz was received
+//       - question_revealed → show the correct answer highlight
+//       - answer_result     → flash the screen green (correct) or red (wrong)
+//       - show_ended        → display the trophy screen
+//   • A REST poll every 4 s acts as a safety net in case a WebSocket event
+//     is missed (e.g. during a brief network hiccup on mobile).
+//
+// Buzz eligibility:  canBuzz = socketReady && !!activeQuestionId && !hasBuzzed && !buzzWinner
+//   All four conditions must be true for the big red BUZZ button to be active.
 export default function ContestantPage() {
+  return null; // DISABLED — Live Quiz Show Module
+  // eslint-disable-next-line no-unreachable
   const { showId } = useParams<{ showId: string }>();
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<Socket | null>(null); // held in a ref so event handlers always see the current socket
 
-  const [session, setSession] = useState<ContestantSession | null>(null);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [loginError, setLoginError] = useState("");
-  const [loggingIn, setLoggingIn] = useState(false);
+  const [session, setSession]         = useState<ContestantSession | null>(null);
+  const [username, setUsername]       = useState("");
+  const [password, setPassword]       = useState("");
+  const [loginError, setLoginError]   = useState("");
+  const [loggingIn, setLoggingIn]     = useState(false);
 
-  const [buzzWinner, setBuzzWinner] = useState<BuzzWinner | null>(null);
-  const [hasBuzzed, setHasBuzzed] = useState(false);
-  const [showEnded, setShowEnded] = useState(false);
-  const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null);
+  const [buzzWinner, setBuzzWinner]           = useState<BuzzWinner | null>(null);   // first contestant to buzz
+  const [hasBuzzed, setHasBuzzed]             = useState(false);  // this contestant already pressed the button
+  const [showEnded, setShowEnded]             = useState(false);
+  const [activeQuestionId, setActiveQuestionId] = useState<number | null>(null); // null = buzzer disabled
   const [currentQuestion, setCurrentQuestion] = useState<QuizQuestion | null>(null);
-  const [revealedIndex, setRevealedIndex] = useState<number | null>(null);
-  const [colorMode, setColorMode] = useState<"none" | "correct" | "wrong">("none");
-  const [socketReady, setSocketReady] = useState(false);
+  const [revealedIndex, setRevealedIndex]     = useState<number | null>(null); // correct option index after reveal
+  const [colorMode, setColorMode]             = useState<"none" | "correct" | "wrong">("none"); // full-screen color flash
+  const [socketReady, setSocketReady]         = useState(false); // true once server acks the join_show event
 
-  // Restore session from localStorage
+  // Restore an existing session from localStorage so the contestant doesn't
+  // have to log in again after a page reload or accidental navigation.
   useEffect(() => {
     const stored = localStorage.getItem(`quiz_session_${showId}`);
     if (stored) { try { setSession(JSON.parse(stored)); } catch {} }
@@ -70,6 +93,11 @@ export default function ContestantPage() {
     setSession(data); setLoggingIn(false);
   }
 
+  // Polls the REST API to reconcile state that may have been missed over the
+  // WebSocket (e.g. a question_active event lost during a brief reconnect).
+  // Called once immediately after socket connect, then every 4 seconds.
+  // If a question is in BUZZED status, the buzzer is disabled (activeQuestionId=null)
+  // because someone already buzzed — this contestant should not be able to buzz again.
   function syncFromRest() {
     fetch(`${API}/quiz/shows/${showId}`)
       .then((r) => r.json())
@@ -78,20 +106,28 @@ export default function ContestantPage() {
         const activeQ = (show.questions ?? []).find(
           (q: { status: string }) => q.status === "ACTIVE" || q.status === "BUZZED"
         );
-        console.log(`[syncFromRest] found activeQ=${activeQ?.id ?? "none"} status=${activeQ?.status ?? "none"}`);
+        if (process.env.NODE_ENV === "development") {
+          console.log(`[syncFromRest] found activeQ=${activeQ?.id ?? "none"} status=${activeQ?.status ?? "none"}`);
+        }
         if (activeQ) {
           setCurrentQuestion(activeQ as QuizQuestion);
+          // Only enable the buzzer if the question is ACTIVE (not yet buzzed).
+          // If it's already BUZZED, show the question UI but keep buzzer locked.
           const newId = activeQ.status === "ACTIVE" ? activeQ.id : null;
-          console.log(`[syncFromRest] → setting activeQuestionId=${newId}${activeQ.status === "BUZZED" ? " (BUZZED → disabling buzzer)" : ""}`);
+          if (process.env.NODE_ENV === "development") {
+            console.log(`[syncFromRest] → setting activeQuestionId=${newId}${activeQ.status === "BUZZED" ? " (BUZZED → disabling buzzer)" : ""}`);
+          }
           setActiveQuestionId(newId);
         } else {
           // No active/buzzed question — clear the buzzer so a stale activeQuestionId
           // from a previous question doesn't leave canBuzz=true between questions.
-          console.log(`[syncFromRest] → no active/buzzed question found; clearing activeQuestionId`);
+          if (process.env.NODE_ENV === "development") {
+            console.log(`[syncFromRest] → no active/buzzed question found; clearing activeQuestionId`);
+          }
           setActiveQuestionId(null);
         }
       })
-      .catch(() => {});
+      .catch(() => {}); // swallow network errors — next poll will retry
   }
 
   // WebSocket — only after logged in
@@ -184,13 +220,20 @@ export default function ContestantPage() {
     console.log(`[canBuzz] ${canBuzz} — socketReady=${socketReady} activeQuestionId=${activeQuestionId} hasBuzzed=${hasBuzzed} buzzWinner=${buzzWinner?.contestantId ?? null}`);
   }, [socketReady, activeQuestionId, hasBuzzed, buzzWinner]);
 
+  // Called when the contestant taps the big BUZZ button.
+  // Optimistically sets hasBuzzed=true so the UI disables the button immediately
+  // (reduces accidental double-taps).  The server will respond with buzz_winner
+  // to confirm who was first; buzz_ack tells this contestant whether they won.
+  // ping_test is emitted first as a diagnostic to verify the WebSocket round-trip
+  // is working; the server echoes pong_test which we log in the socket handler.
   function buzz() {
     if (!activeQuestionId || hasBuzzed || buzzWinner || !socketRef.current) return;
-    console.log("[buzz] button pressed. socketReady=", socketReady, "socketConnected=", socketRef.current.connected, "questionId=", activeQuestionId);
-    setHasBuzzed(true);
-    socketRef.current.emit("ping_test", { showId: Number(showId) });
-    socketRef.current.emit("buzz", { questionId: activeQuestionId });
-    console.log("[buzz] events emitted");
+    if (process.env.NODE_ENV === "development") {
+      console.log("[buzz] button pressed. socketReady=", socketReady, "socketConnected=", socketRef.current.connected, "questionId=", activeQuestionId);
+    }
+    setHasBuzzed(true); // optimistic — button goes dark immediately
+    socketRef.current.emit("ping_test", { showId: Number(showId) }); // diagnostic round-trip check
+    socketRef.current.emit("buzz", { questionId: activeQuestionId }); // actual buzz event
   }
 
   // ── LOGIN SCREEN ────────────────────────────────────────────────────────

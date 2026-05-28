@@ -102,37 +102,56 @@ const CELEBRITY_GROUPS: { label: string; names: string[] }[] = [
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
 
+// HostPanel — the admin dashboard for managing a live quiz show.
+//
+// Capabilities:
+//   • Generate AI questions (Claude) for a chosen niche/topic
+//   • Generate ElevenLabs voice audio for all questions at once
+//   • Edit the show title and hook (catchy opener line)
+//   • Add/replace/delete question images via Cloudinary URL
+//   • Activate all questions so contestants can buzz
+//   • Unreveal a previously-revealed answer (host mistake correction)
+//   • Trigger OBS recording via the local record-server.mjs script
+//     (polls http://localhost:4545 — must be running on the host machine)
+//   • Replace a single question with a freshly generated one
+//
+// The panel is backed by both REST calls (for mutations) and a WebSocket
+// connection (so question status badges update in real time as the show progresses).
 export default function HostPanel() {
+  return null; // DISABLED — Live Quiz Show Module
+  // eslint-disable-next-line no-unreachable
   const { showId } = useParams<{ showId: string }>();
   const socketRef = useRef<Socket | null>(null);
 
-  const [show, setShow] = useState<Show | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [generatingAudio, setGeneratingAudio] = useState(false);
-  const [replacingId, setReplacingId] = useState<number | null>(null);
-  const [lastTokens, setLastTokens] = useState<{ input: number; output: number } | null>(null);
-  const [recordStatus, setRecordStatus] = useState<"idle" | "recording" | "done" | "error">("idle");
-  const recordPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const [hookEdit, setHookEdit] = useState(false);
-  const [hookDraft, setHookDraft] = useState("");
-  const [savingHook, setSavingHook] = useState(false);
-  const [titleEdit, setTitleEdit] = useState(false);
-  const [titleDraft, setTitleDraft] = useState("");
-  const [savingTitle, setSavingTitle] = useState(false);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
-  const [imageEditId, setImageEditId] = useState<number | null>(null);
-  const [imageDraft, setImageDraft] = useState("");
+  const [show, setShow]                   = useState<Show | null>(null);
+  const [loading, setLoading]             = useState(true);
+  const [generating, setGenerating]       = useState(false);      // AI question generation in progress
+  const [generatingAudio, setGeneratingAudio] = useState(false);  // ElevenLabs voice generation in progress
+  const [replacingId, setReplacingId]     = useState<number | null>(null); // question id being replaced
+  const [lastTokens, setLastTokens]       = useState<{ input: number; output: number } | null>(null); // token usage from last generate call
+  const [recordStatus, setRecordStatus]   = useState<"idle" | "recording" | "done" | "error">("idle");
+  const recordPollRef = useRef<ReturnType<typeof setInterval> | null>(null); // polls record-server.mjs for status
+  const [hookEdit, setHookEdit]           = useState(false);    // inline hook textarea visible
+  const [hookDraft, setHookDraft]         = useState("");
+  const [savingHook, setSavingHook]       = useState(false);
+  const [titleEdit, setTitleEdit]         = useState(false);    // inline title input visible
+  const [titleDraft, setTitleDraft]       = useState("");
+  const [savingTitle, setSavingTitle]     = useState(false);
+  const [lightboxUrl, setLightboxUrl]     = useState<string | null>(null); // expanded image overlay
+  const [imageEditId, setImageEditId]     = useState<number | null>(null); // question whose image is being edited
+  const [imageDraft, setImageDraft]       = useState("");
 
-  // Generate form state
-  const [genCount, setGenCount] = useState(5);
-  const [genTopic, setGenTopic] = useState("");
-  const [genNiche, setGenNiche] = useState(NICHE_GROUPS[0]!.niches[0]!);
-  const [genCelebrity, setGenCelebrity] = useState(CELEBRITY_GROUPS[0]!.names[0]!);
-  const [genImageBased, setGenImageBased] = useState(false);
+  // ── Generate-questions form state ──────────────────────────────────────────
+  const [genCount, setGenCount]           = useState(5);                             // number of questions to generate
+  const [genTopic, setGenTopic]           = useState("");                            // optional topic hint for Claude
+  const [genNiche, setGenNiche]           = useState(NICHE_GROUPS[0]!.niches[0]!);  // target audience niche
+  const [genCelebrity, setGenCelebrity]   = useState(CELEBRITY_GROUPS[0]!.names[0]!); // used only for Fan Edition
+  const [genImageBased, setGenImageBased] = useState(false);                         // all questions should use visual identification
 
-  const isFanEdition = genNiche === "Fan Edition";
-  const effectiveNiche = isFanEdition ? `${genCelebrity} Fans` : genNiche;
+  // Fan Edition swaps the generic niche with "<Celebrity> Fans" so Claude generates
+  // questions specifically about that celebrity rather than a broad topic.
+  const isFanEdition    = genNiche === "Fan Edition";
+  const effectiveNiche  = isFanEdition ? `${genCelebrity} Fans` : genNiche;
 
   const fetchShow = useCallback(() => {
     return fetch(`${API}/quiz/shows/${showId}`)
@@ -151,6 +170,8 @@ export default function HostPanel() {
     return () => { socket.disconnect(); };
   }, [showId]);
 
+  // Convenience wrapper for POST requests to /quiz/*.
+  // Returns parsed JSON on success, or null (and shows an alert) on failure.
   async function post(path: string, body?: object) {
     const r = await fetch(`${API}/quiz${path}`, {
       method: "POST",
@@ -165,6 +186,7 @@ export default function HostPanel() {
     return r.json();
   }
 
+  // Convenience wrapper for DELETE requests to /quiz/*.
   async function del(path: string) {
     const r = await fetch(`${API}/quiz${path}`, { method: "DELETE" });
     if (!r.ok) { const err = await r.json(); alert(err.error ?? "Delete failed"); }
@@ -204,8 +226,13 @@ export default function HostPanel() {
     await fetchShow();
   }
 
+  // Triggers OBS recording via the local record-server.mjs HTTP server (port 4545).
+  // The recorder script launches a headless Chromium that opens /quiz/[showId]/autoplay?autostart=1,
+  // waits for OBS to start rolling, then polls document.title for "QUIZ-READY" and "QUIZ-DONE"
+  // signals from the AutoplayPage to know when to start and stop the recording.
+  // After triggering, this handler polls /status every 2 s until the recording finishes.
   async function handleRecord() {
-    const RECORDER = `http://localhost:4545`;
+    const RECORDER = `http://localhost:4545`; // local record-server.mjs — not accessible remotely
     try {
       const res = await fetch(`${RECORDER}/record/${showId}`);
       if (!res.ok) {
@@ -214,6 +241,7 @@ export default function HostPanel() {
         return;
       }
       setRecordStatus("recording");
+      // Poll until the recorder reports "done" or "error" (typically a few minutes)
       recordPollRef.current = setInterval(async () => {
         try {
           const s = await fetch(`${RECORDER}/status/${showId}`).then((r) => r.json());
@@ -224,9 +252,10 @@ export default function HostPanel() {
             if (s.status === "done") alert(`✅ Reel saved!\n${s.file}`);
             else alert("❌ Recording failed — check the terminal running record-server.mjs");
           }
-        } catch { /* server may not be reachable yet */ }
+        } catch { /* server may not be reachable yet at the start of a long recording */ }
       }, 2000);
     } catch {
+      // record-server.mjs is not running — remind the host to start it
       alert("❌ Could not reach recorder.\nRun:  node scripts/record-server.mjs");
     }
   }

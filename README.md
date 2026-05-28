@@ -442,180 +442,940 @@ Questions are stored in the `questions` table with direct FKs to `syllabus_id`, 
 
 ## Entity Relationship Diagram (ERD)
 
-Key tables and their relationships (simplified — full schema in `packages/database/prisma/schema.prisma`):
+Full schema lives in `packages/database/prisma/schema.prisma`. The diagrams below are split into eight focused domains so each one stays readable. Tables that appear in multiple domains are shown as stubs (id + label only) in secondary diagrams to anchor the FK arrows without re-listing every column.
+
+**Relationship notation**
+
+| Symbol | Meaning |
+|--------|---------|
+| `\|\|` | Exactly one (mandatory) |
+| `o\|` | Zero or one (optional) |
+| `o{` | Zero or many |
+| `\|{` | One or many |
+| `PK` | Primary key |
+| `FK` | Foreign key |
+| `UK` | Unique key |
+
+---
+
+### 1 · Geography & Institution Structure
 
 ```mermaid
 erDiagram
-    User {
+
+    Country {
+        int     id        PK
+        string  name      UK
+        boolean is_active
+    }
+
+    State {
+        int     id         PK
+        int     country_id FK
+        string  name
+        boolean is_active
+    }
+
+    District {
+        int     id       PK
+        int     state_id FK
+        string  name
+        boolean is_active
+    }
+
+    Board {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Grade {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Institution {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    School {
+        int     id          PK
+        int     board_id    FK
+        int     district_id FK
+        string  name
+        boolean is_active
+        boolean is_verified
+    }
+
+    Country  ||--o{ State    : "has"
+    State    ||--o{ District : "has"
+    District ||--o{ School   : "located in"
+    Board    ||--o{ School   : "affiliated to"
+```
+
+---
+
+### 2 · Syllabus Hub — Central Pivot & All Lookup References
+
+> The `Syllabus` table is the single record that uniquely identifies one course. Only the FK columns relevant to the institution type are populated per row (school uses `board_id` + `grade_id`; college uses `program_id` + `semester_id`; competitive exam uses `competitive_exam_id`).
+
+```mermaid
+erDiagram
+
+    Syllabus {
+        int      id                       PK
+        int      institution_id           FK
+        int      country_id               FK
+        int      state_id                 FK "nullable"
+        int      board_id                 FK "nullable — school only"
+        int      grade_id                 FK "nullable — school only"
+        int      affiliated_university_id FK "nullable — college only"
+        int      program_id               FK "nullable — college only"
+        int      specialization_id        FK "nullable — college only"
+        int      semester_id              FK "nullable — college only"
+        int      competitive_exam_id      FK "nullable — comp-exam only"
+        int      exam_level_id            FK "nullable — comp-exam optional"
+        int      exam_paper_id            FK "nullable — comp-exam optional"
+        int      subject_id               FK
+        int      medium_id                FK "nullable"
+        string   container_slug           UK
+        string   supermemory_api_key      "nullable — set via Neon SQL editor"
+        boolean  has_exam_tracks
+        boolean  has_cb_questions
+        boolean  is_active
+        string   title
+        string   meta_title
+        string   meta_description
+        text     content
+        json     ncert_books              "nullable"
+        text     hero_image_url           "nullable"
+        datetime created_at
+        datetime updated_at
+    }
+
+    Subject {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Language {
+        int     id          PK
+        string  name
+        string  native_name
+        string  code        UK "ISO 639-1 e.g. en, ta"
+        boolean is_active
+    }
+
+    Institution {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    AffiliatedUniversity {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    Program {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    Specialization {
+        int     id         PK
+        int     program_id FK
+        string  name
+        boolean is_active
+    }
+
+    Semester {
+        int     id        PK
+        int     number
+        boolean is_active
+    }
+
+    CompetitiveExam {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    ExamLevel {
+        int     id                  PK
+        int     competitive_exam_id FK
+        string  name
+        boolean is_active
+    }
+
+    ExamPaper {
+        int     id                  PK
+        int     competitive_exam_id FK
+        int     exam_level_id       FK "nullable"
+        string  name
+        boolean is_active
+    }
+
+    Institution        ||--o{ Syllabus        : "type"
+    Subject            ||--o{ Syllabus        : "subject"
+    Language           ||--o{ Syllabus        : "medium"
+    AffiliatedUniversity ||--o{ Syllabus      : "university"
+    Program            ||--o{ Specialization  : "has"
+    Program            ||--o{ Syllabus        : "program"
+    Specialization     ||--o{ Syllabus        : "specialization"
+    Semester           ||--o{ Syllabus        : "semester"
+    CompetitiveExam    ||--o{ ExamLevel       : "has levels"
+    CompetitiveExam    ||--o{ ExamPaper       : "has papers"
+    CompetitiveExam    ||--o{ Syllabus        : "exam"
+    ExamLevel          ||--o{ ExamPaper       : "scopes papers"
+    ExamLevel          ||--o{ Syllabus        : "level"
+    ExamPaper          ||--o{ Syllabus        : "paper"
+```
+
+---
+
+### 3 · Academic Hierarchy & Question System
+
+```mermaid
+erDiagram
+
+    Syllabus {
         int id PK
-        string clerk_user_id
-        string name
-        string email
-        enum role "STUDENT|TEACHER|ADMIN"
-        int free_questions_used
-        string active_session_id
+        string title "stub — see Syllabus Hub"
+    }
+
+    Unit {
+        int     id          PK
+        int     syllabus_id FK
+        string  name
+        boolean is_active
+    }
+
+    Chapter {
+        int     id      PK
+        int     unit_id FK
+        string  name
+        boolean is_active
+    }
+
+    Subtopic {
+        int     id         PK
+        int     chapter_id FK
+        string  name
+        boolean is_active
+    }
+
+    MasterMark {
+        int     id        PK
+        int     value
+        boolean is_active
+    }
+
+    SyllabusAllowedMark {
+        int     id          PK
+        int     syllabus_id FK
+        int     mark_id     FK
+        boolean is_active
+    }
+
+    DifficultyLevel {
+        int    id    PK
+        string level "easy | medium | hard"
+    }
+
+    QuestionModeRef {
+        int     id        PK
+        string  name      "PRACTICE | CONTEST | PAPER"
+        boolean is_active
+    }
+
+    QuestionType {
+        int     id          PK
+        int     syllabus_id FK
+        string  name        "Numerical | Theory | Essay …"
+        boolean is_active
+    }
+
+    GenerationBatch {
+        int      id                  PK
+        int      syllabus_id         FK
+        int      unit_id             FK "nullable"
+        int      chapter_id          FK
+        int      subtopic_id         FK "nullable"
+        int      mark_id             FK
+        int      question_type_id    FK "nullable"
+        int      difficulty_level_id FK "nullable"
+        int      mode_id             FK
+        datetime generated_at
+        boolean  is_active
+        int      input_tokens
+        int      output_tokens
+    }
+
+    Question {
+        int     id                   PK
+        int     syllabus_id          FK
+        int     chapter_id           FK
+        int     subtopic_id          FK
+        int     generation_batch_id  FK
+        int     question_type_id     FK "nullable"
+        int     mark_id              FK
+        int     difficulty_level_id  FK "nullable"
+        int     mode_id              FK
+        text    question_text
+        text    question_image_url   "nullable"
+        text    answer_text
+        text    answer_image_url     "nullable"
+        text    quiz_question
+        text    quiz_expected_answer
+        string  evaluation_type      "NUMERIC | TEXT"
+        string  exam_track           "BASIC | STANDARD | nullable"
+        string  exam_probability     "LOW | MEDIUM | HIGH | nullable"
+        boolean is_competency_based
+        boolean is_approved
+        boolean is_active
+    }
+
+    Syllabus        ||--o{ Unit              : "has"
+    Syllabus        ||--o{ QuestionType      : "defines types"
+    Syllabus        ||--o{ SyllabusAllowedMark : "allows marks"
+    MasterMark      ||--o{ SyllabusAllowedMark : "referenced by"
+    Unit            ||--o{ Chapter           : "has"
+    Chapter         ||--o{ Subtopic          : "has"
+    MasterMark      ||--o{ GenerationBatch   : "mark"
+    DifficultyLevel ||--o{ GenerationBatch   : "difficulty"
+    QuestionModeRef ||--o{ GenerationBatch   : "mode"
+    QuestionType    ||--o{ GenerationBatch   : "type"
+    Chapter         ||--o{ GenerationBatch   : "chapter"
+    GenerationBatch ||--o{ Question          : "produces"
+    MasterMark      ||--o{ Question          : "mark"
+    DifficultyLevel ||--o{ Question          : "difficulty"
+    QuestionModeRef ||--o{ Question          : "mode"
+    QuestionType    ||--o{ Question          : "type"
+    Chapter         ||--o{ Question          : "chapter"
+    Subtopic        ||--o{ Question          : "subtopic"
+```
+
+---
+
+### 4 · User System & Subscriptions
+
+```mermaid
+erDiagram
+
+    Avatar {
+        int     id          PK
+        string  animal_name
+        string  svg_path
+        boolean is_active
+    }
+
+    User {
+        int      id                  PK
+        int      avatar_id           FK
+        string   clerk_user_id       UK "nullable"
+        string   name
+        string   email               UK
+        string   username            UK
+        string   role                "STUDENT | TEACHER | ADMIN"
+        boolean  is_active
+        boolean  onboarding_complete
+        int      free_questions_used
+        string   active_session_id   "nullable — single-device enforcement"
+        string   spirit_animal       "nullable"
+        string   spirit_adjective    "nullable"
+        datetime created_at
+    }
+
+    StudentProfile {
+        int id                 PK
+        int user_id            FK "unique — 1:1 with User"
+        int school_id          FK
+        int grade_id           FK
+        int medium_language_id FK "nullable"
+    }
+
+    TeacherSchoolAssignment {
+        int id                 PK
+        int user_id            FK
+        int school_id          FK
+        int medium_language_id FK "nullable"
+    }
+
+    TeacherSyllabusAssignment {
+        int id                PK
+        int teacher_school_id FK
+        int syllabus_id       FK
+    }
+
+    StudentSyllabus {
+        int id          PK
+        int user_id     FK
+        int syllabus_id FK
+    }
+
+    Subscription {
+        int      id                  PK
+        int      user_id             FK
+        string   plan_type           "SINGLE | ALL"
+        int      syllabus_id         FK "nullable — SINGLE plan only"
+        datetime expiry_date
+        boolean  is_active
+        string   razorpay_order_id   "nullable"
+        string   razorpay_payment_id "nullable"
+        string   customer_phone      "nullable"
+        datetime created_at
+    }
+
+    School {
+        int id   PK
+        string name "stub — see Geography diagram"
+    }
+
+    Grade {
+        int id   PK
+        string name "stub — see Geography diagram"
+    }
+
+    Language {
+        int id   PK
+        string name "stub — see Syllabus Hub"
     }
 
     Syllabus {
         int id PK
-        string title
-        string container_slug
-        int board_id FK
-        int grade_id FK
-        int subject_id FK
-        int competitive_exam_id FK
-        int affiliated_university_id FK
-        int program_id FK
-        int semester_id FK
-        string supermemory_api_key
+        string title "stub — see Syllabus Hub"
     }
 
-    Unit {
-        int id PK
-        int syllabus_id FK
-        string name
-    }
+    Avatar                  ||--o{ User                     : "used by"
+    User                    ||--o| StudentProfile            : "has profile"
+    User                    ||--o{ TeacherSchoolAssignment   : "teaches at"
+    User                    ||--o{ Subscription              : "holds"
+    School                  ||--o{ StudentProfile            : "attends"
+    School                  ||--o{ TeacherSchoolAssignment   : "at school"
+    Grade                   ||--o{ StudentProfile            : "enrolled in"
+    Language                ||--o{ StudentProfile            : "medium"
+    Language                ||--o{ TeacherSchoolAssignment   : "medium"
+    TeacherSchoolAssignment ||--o{ TeacherSyllabusAssignment : "assigned"
+    Syllabus                ||--o{ TeacherSyllabusAssignment : "taught"
+    StudentProfile          ||--o{ StudentSyllabus           : "enrolled"
+    Syllabus                ||--o{ StudentSyllabus           : "enrolled by"
+    Syllabus                ||--o{ Subscription              : "covers"
+```
 
-    Chapter {
-        int id PK
-        int unit_id FK
-        string name
-    }
+---
 
-    Subtopic {
-        int id PK
-        int chapter_id FK
-        string name
-    }
+### 5 · Practice Tracking & Engagement
 
-    GenerationBatch {
+```mermaid
+erDiagram
+
+    User {
         int id PK
-        int syllabus_id FK
-        int chapter_id FK
-        int mode_id FK
-        int mark_id FK
-        int difficulty_level_id FK
-        datetime generated_at
-        int input_tokens
-        int output_tokens
+        string name "stub — see User System"
     }
 
     Question {
         int id PK
-        int syllabus_id FK
+        string question_text "stub — see Question System"
+    }
+
+    Syllabus {
+        int id PK
+        string title "stub — see Syllabus Hub"
+    }
+
+    QuestionView {
+        int      user_id       FK "PK (composite with question_id)"
+        int      question_id   FK "PK (composite with user_id)"
+        datetime first_seen_at
+    }
+
+    PracticeProgress {
+        int      user_id          FK "PK (composite)"
+        int      syllabus_id      FK "PK (composite)"
+        string   filter_key          "PK (composite) — encoded filter state"
+        int      last_question_id FK
+        datetime updated_at
+    }
+
+    PracticeSession {
+        int      id                PK
+        int      user_id           FK
+        datetime started_at
+        datetime last_heartbeat_at
+        datetime ended_at          "nullable"
+        int      total_seconds
+    }
+
+    UserDailyStat {
+        int  user_id              FK "PK (composite with date)"
+        date date                    "PK (composite) — UTC date"
+        int  total_seconds
+        int  questions_attempted
+    }
+
+    UserOverallStat {
+        int user_id                   PK "also FK → User"
+        int total_seconds
+        int total_questions_attempted
+    }
+
+    QuestionLike {
+        int      id          PK
+        int      question_id FK
+        int      user_id     FK
+        boolean  is_active
+        datetime created_at
+    }
+
+    QuestionComment {
+        int      id           PK
+        int      question_id  FK
+        int      user_id      FK "nullable — guests allowed"
+        string   guest_name      "nullable"
+        int      parent_id    FK "nullable — self-ref for replies"
+        text     comment_text
+        text     image_url    "nullable"
+        int      like_count
+        boolean  is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    QuestionReport {
+        int      id            PK
+        int      question_id   FK
+        int      reported_by   FK "nullable"
+        string   report_type
+        text     report_reason
+        string   status        "PENDING|REVIEWING|RESOLVED|REJECTED"
+        int      reviewed_by   FK "nullable"
+        boolean  is_active
+        datetime created_at
+        datetime reviewed_at   "nullable"
+    }
+
+    SubjectInterest {
+        int      id          PK
+        int      user_id     FK
+        int      syllabus_id FK
+        datetime created_at
+    }
+
+    User     ||--o{ QuestionView     : "views"
+    User     ||--o{ PracticeProgress : "tracks"
+    User     ||--o{ PracticeSession  : "has"
+    User     ||--o{ UserDailyStat    : "daily stats"
+    User     ||--o| UserOverallStat  : "overall stats"
+    User     ||--o{ QuestionLike     : "likes"
+    User     ||--o{ QuestionComment  : "comments"
+    User     ||--o{ QuestionReport   : "reports"
+    User     ||--o{ SubjectInterest  : "interested in"
+
+    Question ||--o{ QuestionView     : "seen in"
+    Question ||--o{ PracticeProgress : "last seen"
+    Question ||--o{ QuestionLike     : "liked via"
+    Question ||--o{ QuestionComment  : "discussed in"
+    Question ||--o{ QuestionReport   : "reported via"
+
+    Syllabus ||--o{ PracticeProgress : "scoped to"
+    Syllabus ||--o{ SubjectInterest  : "interest in"
+
+    QuestionComment ||--o{ QuestionComment : "replies (self-ref)"
+```
+
+---
+
+### 6 · Contest System & Leaderboard
+
+```mermaid
+erDiagram
+
+    Syllabus {
+        int id PK
+        string title "stub — see Syllabus Hub"
+    }
+
+    User {
+        int id PK
+        string name "stub — see User System"
+    }
+
+    Question {
+        int id PK
+        string question_text "stub — see Question System"
+    }
+
+    Chapter {
+        int id PK
+        string name "stub — see Academic Hierarchy"
+    }
+
+    Contest {
+        int      id          PK
+        int      syllabus_id FK
+        string   title
+        datetime start_time
+        datetime end_time
+        string   status      "UPCOMING | LIVE | ENDED"
+    }
+
+    ContestQuestion {
+        int id          PK
+        int contest_id  FK
+        int question_id FK
+    }
+
+    ContestSubmission {
+        int      id          PK
+        int      contest_id  FK
+        int      question_id FK
+        int      user_id     FK
+        text     answer_text
+        boolean  is_correct
+        int      score
+        datetime submitted_at
+    }
+
+    ContestVote {
+        int id         PK
+        int contest_id FK
         int chapter_id FK
-        int subtopic_id FK
-        int generation_batch_id FK
-        int mode_id FK
-        int mark_id FK
-        string question_text
-        string answer_text
-        boolean is_approved
-        boolean is_active
-        enum exam_track "BASIC|STANDARD"
+        int user_id    FK
     }
 
-    Subscription {
-        int id PK
-        int user_id FK
-        int syllabus_id FK
-        enum plan_type "SINGLE|ALL"
-        date expiry_date
-        boolean is_active
-        string razorpay_order_id
-        string razorpay_payment_id
+    LeaderboardSnapshot {
+        int id          PK
+        int contest_id  FK
+        int user_id     FK
+        int rank
+        int total_score
     }
 
-    Purchase {
+    Syllabus  ||--o{ Contest             : "hosts"
+    Contest   ||--o{ ContestQuestion     : "has questions"
+    Contest   ||--o{ ContestSubmission   : "receives"
+    Contest   ||--o{ ContestVote         : "voted on"
+    Contest   ||--o{ LeaderboardSnapshot : "leaderboard"
+    Question  ||--o{ ContestQuestion     : "used in"
+    Question  ||--o{ ContestSubmission   : "answered in"
+    User      ||--o{ ContestSubmission   : "submits"
+    User      ||--o{ ContestVote         : "votes"
+    User      ||--o{ LeaderboardSnapshot : "ranked in"
+    Chapter   ||--o{ ContestVote         : "voted for"
+```
+
+---
+
+### 7 · Paper Generation
+
+```mermaid
+erDiagram
+
+    User {
         int id PK
-        int teacher_id FK
-        int syllabus_id FK
-        int total_marks
-        decimal total_amount
-        enum status "PENDING|PAID|FAILED"
-        string razorpay_order_id
+        string name "stub — see User System"
     }
 
-    GeneratedPaper {
+    Syllabus {
         int id PK
-        int teacher_id FK
-        int syllabus_id FK
-        int purchase_id FK
-        string question_pdf_url
-        string answer_key_pdf_url
+        string title "stub — see Syllabus Hub"
+    }
+
+    Question {
+        int id PK
+        string question_text "stub — see Question System"
     }
 
     PricingConfig {
-        int id PK
+        int     id             PK
         decimal price_per_mark
         boolean is_active
     }
 
-    Contest {
-        int id PK
-        int syllabus_id FK
-        string title
-        datetime start_time
-        datetime end_time
-        enum status "UPCOMING|LIVE|ENDED"
+    Purchase {
+        int     id                 PK
+        int     teacher_id         FK
+        int     syllabus_id        FK
+        int     total_marks
+        decimal total_amount
+        string  status             "PENDING | PAID | FAILED"
+        string  razorpay_order_id
     }
 
-    BlogPost {
-        int id PK
-        string title
-        string slug
-        string content
-        boolean is_published
-        string og_image_url
+    PaperGenerationJob {
+        int    id          PK
+        int    teacher_id  FK
+        int    purchase_id FK
+        string status      "PENDING | PROCESSING | DONE | FAILED"
     }
 
-    QuestionLike {
-        int user_id FK
+    GeneratedPaper {
+        int    id                 PK
+        int    teacher_id         FK
+        int    syllabus_id        FK
+        int    purchase_id        FK
+        text   question_pdf_url
+        text   answer_key_pdf_url
+    }
+
+    TeacherQuestionUsage {
+        int teacher_id  FK "PK (composite with question_id)"
+        int question_id FK "PK (composite with teacher_id)"
+        int paper_id    FK
+    }
+
+    MarketingPaper {
+        int      id         PK
+        string   token      UK "UUID — shareable link token"
+        string   title
+        string   subject
+        string   class_name
+        text     pdf_path
+        datetime created_at
+    }
+
+    MarketingPaperQuestion {
+        int id          PK
+        int paper_id    FK
         int question_id FK
+        int position
     }
 
-    PracticeProgress {
-        int user_id FK
-        int syllabus_id FK
-        int questions_answered
-    }
-
-    StudentProfile {
-        int id PK
-        int user_id FK
-        int school_id FK
-        int grade_id FK
-    }
-
-    User ||--o{ Subscription : "buys"
-    User ||--o{ Purchase : "makes"
-    User ||--o{ GeneratedPaper : "owns"
-    User ||--o{ QuestionLike : "likes"
-    User ||--o{ PracticeProgress : "tracks"
-    User ||--o| StudentProfile : "has"
-
-    Syllabus ||--o{ Unit : "contains"
-    Syllabus ||--o{ GenerationBatch : "batches"
-    Syllabus ||--o{ Question : "has"
-    Syllabus ||--o{ Subscription : "for"
-    Syllabus ||--o{ Purchase : "for"
-    Syllabus ||--o{ Contest : "hosts"
-
-    Unit ||--o{ Chapter : "contains"
-    Chapter ||--o{ Subtopic : "contains"
-    Chapter ||--o{ Question : "has"
-    Chapter ||--o{ GenerationBatch : "batches"
-    Subtopic ||--o{ Question : "categorises"
-
-    GenerationBatch ||--o{ Question : "produces"
-
-    Purchase ||--o{ GeneratedPaper : "unlocks"
-    Purchase ||--o{ PaperGenerationJob : "triggers"
-
-    GeneratedPaper ||--o{ TeacherQuestionUsage : "records"
-    Question ||--o{ TeacherQuestionUsage : "used in"
-    Question ||--o{ QuestionLike : "receives"
+    User             ||--o{ Purchase              : "makes"
+    User             ||--o{ PaperGenerationJob    : "triggers"
+    User             ||--o{ GeneratedPaper        : "owns"
+    User             ||--o{ TeacherQuestionUsage  : "used"
+    Syllabus         ||--o{ Purchase              : "for"
+    Syllabus         ||--o{ GeneratedPaper        : "for"
+    Purchase         ||--o{ PaperGenerationJob    : "spawns"
+    Purchase         ||--o{ GeneratedPaper        : "unlocks"
+    GeneratedPaper   ||--o{ TeacherQuestionUsage  : "records"
+    Question         ||--o{ TeacherQuestionUsage  : "used in"
+    MarketingPaper   ||--o{ MarketingPaperQuestion : "contains"
+    Question         ||--o{ MarketingPaperQuestion : "appears in"
 ```
+
+---
+
+### 8 · Syllabus Content Pages, Books & Quiz Show Module
+
+```mermaid
+erDiagram
+
+    Syllabus {
+        int id PK
+        string title "stub — see Syllabus Hub"
+    }
+
+    SyllabusYearlyPaper {
+        int     id                 PK
+        int     syllabus_id        FK
+        int     year
+        string  label              "e.g. 2024 Board Exam"
+        text    question_paper_url "nullable"
+        text    answer_key_url     "nullable"
+        int     sort_order
+        boolean is_active
+    }
+
+    SyllabusFaq {
+        int     id          PK
+        int     syllabus_id FK
+        text    question
+        text    answer
+        int     sort_order
+        boolean is_active
+    }
+
+    SyllabusSubPage {
+        int      id                 PK
+        int      syllabus_id        FK
+        int      parent_sub_page_id FK "nullable — self-ref for nesting"
+        string   slug
+        string   page_type          "syllabus|revision-notes|chapters|…"
+        string   title
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusSubPageFaq {
+        int     id          PK
+        int     sub_page_id FK
+        text    question
+        text    answer
+        int     sort_order
+        boolean is_active
+    }
+
+    SubPageQuestion {
+        int      id               PK
+        int      sub_page_id      FK
+        int      question_number
+        string   slug
+        text     question_text
+        text     answer_text
+        string   meta_title
+        string   meta_description
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusBook {
+        int      id               PK
+        int      syllabus_id      FK
+        string   name
+        string   author
+        string   edition
+        string   slug
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    BookChapter {
+        int      id               PK
+        int      book_id          FK
+        int      chapter_number
+        string   name
+        string   slug
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    BookQuestion {
+        int      id               PK
+        int      chapter_id       FK
+        int      question_number
+        string   slug
+        text     question_text
+        text     answer_text
+        string   meta_title
+        string   meta_description
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusPrompt {
+        int      id           PK
+        int      syllabus_id  FK
+        text     prompt_rules "injected as Claude system prompt"
+        boolean  is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusConfig {
+        int    id          PK
+        int    syllabus_id FK
+        string key
+        text   value
+    }
+
+    QuizShow {
+        int      id             PK
+        string   title
+        string   status         "LOBBY | ACTIVE | FINISHED"
+        string   host_token     UK "UUID"
+        datetime created_at
+        string   hook           "nullable"
+        text     hook_audio_url "nullable"
+        string   niche          "nullable"
+        int      month_group
+        boolean  is_image_based
+        text     video_path     "nullable"
+    }
+
+    QuizContestant {
+        int      id             PK
+        int      show_id        FK
+        string   name
+        string   username
+        string   password_hash
+        string   plain_password "nullable"
+        string   side           "LEFT | RIGHT"
+        int      score
+        string   session_token  "nullable"
+        datetime created_at
+    }
+
+    QuizQuestion {
+        int      id            PK
+        int      show_id       FK
+        int      order_index
+        string   genre         "CURRENT_AFFAIRS|SCIENCE|HISTORY|…"
+        string   question_text
+        json     options       "array of 4 option strings"
+        int      correct_index
+        string   status        "PENDING|ACTIVE|BUZZED|REVEALED"
+        datetime activated_at  "nullable"
+        text     image_url     "nullable"
+        text     audio_url     "nullable — ElevenLabs pre-recorded"
+        datetime created_at
+    }
+
+    QuizBuzz {
+        int      id            PK
+        int      question_id   FK
+        int      contestant_id FK
+        datetime server_ts
+        float    delta_ms      "ms since question activated_at"
+        boolean  is_winner
+        boolean  is_correct    "nullable — set when host marks answer"
+    }
+
+    Syllabus        ||--o{ SyllabusYearlyPaper  : "has"
+    Syllabus        ||--o{ SyllabusFaq          : "has FAQs"
+    Syllabus        ||--o{ SyllabusSubPage      : "has sub-pages"
+    Syllabus        ||--o{ SyllabusBook         : "has books"
+    Syllabus        ||--o{ SyllabusPrompt       : "has prompts"
+    Syllabus        ||--o{ SyllabusConfig       : "has config"
+
+    SyllabusSubPage ||--o{ SyllabusSubPage      : "nests (self-ref)"
+    SyllabusSubPage ||--o{ SyllabusSubPageFaq   : "has FAQs"
+    SyllabusSubPage ||--o{ SubPageQuestion      : "has Q&A"
+
+    SyllabusBook    ||--o{ BookChapter          : "has chapters"
+    BookChapter     ||--o{ BookQuestion         : "has questions"
+
+    QuizShow        ||--o{ QuizContestant       : "has contestants"
+    QuizShow        ||--o{ QuizQuestion         : "has questions"
+    QuizQuestion    ||--o{ QuizBuzz             : "receives buzzes"
+    QuizContestant  ||--o{ QuizBuzz             : "sends buzz"
+```
+
+> **Standalone tables** (no FK relations to the rest of the schema):
+> - `blog_posts` — CMS blog articles (title, slug, content, published flag, timestamps)
+> - `document_uploads` — tracks PDFs/DOCXs pushed to Supermemory (supermemory_id, filename, file_type, container_slug)
+> - `pricing_config` — admin-set price-per-mark (decimal) for exam paper generation
 
 ---
 
