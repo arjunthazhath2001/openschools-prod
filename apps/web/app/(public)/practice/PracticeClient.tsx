@@ -253,6 +253,9 @@ export default function PracticeClient() {
   }, [isSignedIn, dbUserId, current, mobileLiked]);
 
   // Fetch all viewed question IDs once per user load.
+  // r.ok guard: a 429 would return { error: "..." }; passing that to new Set()
+  // produces a Set with the string "error" instead of question IDs — wrong data
+  // silently corrupting the "already seen" tracking. Return [] on error instead.
   useEffect(() => {
     if (!dbUserId) return;
     fetch(`${API}/practice/viewed-ids?user_id=${dbUserId}`)
@@ -317,10 +320,20 @@ export default function PracticeClient() {
     if (filters.examTrack)    p.set("exam_track",          filters.examTrack);
 
     setLoading(true);
+    // WHY the r.ok guard:
+    // fetch() only rejects (throws) on a complete network failure — it resolves
+    // successfully even for HTTP error codes like 429 (Too Many Requests).
+    // Without the guard, r.json() on a 429 response gives { error: "..." } (an
+    // object, not an array). Storing that object in `questions` state then causes
+    // a runtime crash the next time any code calls questions.map() or questions.filter(),
+    // because plain objects don't have those array methods — producing the
+    // "X.map is not a function" white-screen error. Returning [] on any non-2xx
+    // keeps `questions` as an array at all times, so the UI degrades gracefully
+    // (shows empty list) instead of crashing.
     fetch(`${API}/questions?${p}`)
       .then(async (r) => (r.ok ? (r.json() as Promise<Question[]>) : []))
       .then((data) => {
-        if (!Array.isArray(data)) return; // guard: 429 or unexpected shape
+        if (!Array.isArray(data)) return; // extra safety net for unexpected shapes
         setQuestions(data);
         setIndex(0);
         setView("question");

@@ -336,6 +336,9 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load college specializations when program chosen ──
+  // r.ok guard: fetch() resolves even on 429 — without the check, r.json() gives
+  // { error: "..." }, setCollegeSpecs stores an object, and the Dropdown's
+  // .map() call on that object crashes with "X.map is not a function".
   useEffect(() => {
     if (instType !== "college" || !collegeProgramId) { setCollegeSpecs([]); return; }
     fetch(`${API}/higher-education/public/specializations?program_id=${collegeProgramId}`)
@@ -343,6 +346,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   }, [collegeProgramId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load exam levels when competitive exam chosen ──
+  // Same r.ok guard — see college specializations comment above.
   useEffect(() => {
     if (instType !== "competitive" || !boardId) { setCompetitiveExamLevels([]); setCompetitiveExamPapers([]); return; }
     fetch(`${API}/competitive-exams/public/levels?exam_id=${boardId}`)
@@ -350,6 +354,7 @@ function SidebarContent({ filters, onChange, onSubmit, onFreeUnitResolved, onLea
   }, [boardId, instType]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load exam papers when competitive exam or level chosen ──
+  // Same r.ok guard — see college specializations comment above.
   useEffect(() => {
     if (instType !== "competitive" || !boardId) { setCompetitiveExamPapers([]); return; }
     const url = competitiveLevelId
