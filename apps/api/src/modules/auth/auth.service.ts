@@ -7,6 +7,7 @@ export const authService = {
   checkSession: (user_id: number, session_id: string) => authRepository.checkSession(user_id, session_id),
   updateUser: (id: number, data: { role?: string; name?: string }) => authRepository.updateUser(id, data),
   getUserByClerkId: (clerk_user_id: string) => authRepository.getUserByClerkId(clerk_user_id),
+  deleteUser: (id: number) => authRepository.deleteUser(id),
 
   async syncUser(data: { clerk_user_id: string; name: string; email: string }) {
     const base      = (data.email.split("@")[0] ?? data.email).replace(/[^a-z0-9_]/gi, "_").toLowerCase();

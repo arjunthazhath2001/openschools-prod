@@ -33,6 +33,7 @@ export default function StudentsPage() {
   const [search,      setSearch]      = useState("");
   const [query,       setQuery]       = useState("");
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const [deleting,    setDeleting]    = useState<Set<number>>(new Set());
 
   useEffect(() => {
     setLoading(true);
@@ -65,6 +66,25 @@ export default function StudentsPage() {
       next.has(id) ? next.delete(id) : next.add(id);
       return next;
     });
+  }
+
+  async function handleDelete(e: React.MouseEvent, id: number) {
+    e.stopPropagation(); // don't expand/collapse the row
+    if (!confirm("Delete this student and ALL their data permanently? This cannot be undone.")) return;
+    setDeleting((prev) => new Set(prev).add(id));
+    try {
+      const res = await fetch(`${API}/auth/users/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error((data as any)?.error ?? "Delete failed");
+      }
+      setStudents((prev) => prev.filter((s) => s.id !== id));
+      setExpandedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    } catch (err: any) {
+      setError(err.message ?? "Failed to delete student");
+    } finally {
+      setDeleting((prev) => { const next = new Set(prev); next.delete(id); return next; });
+    }
   }
 
   return (
@@ -122,16 +142,17 @@ export default function StudentsPage() {
               <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">State</th>
               <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Country</th>
               <th className="text-left px-4 py-3 text-gray-400 font-medium whitespace-nowrap">Joined</th>
+              <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-gray-600 text-xs">Loading…</td>
+                <td colSpan={9} className="px-4 py-8 text-center text-gray-600 text-xs">Loading…</td>
               </tr>
             ) : students.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-gray-600 text-xs">No students found</td>
+                <td colSpan={9} className="px-4 py-8 text-center text-gray-600 text-xs">No students found</td>
               </tr>
             ) : students.map((s) => {
               const profile  = s.student_profile;
@@ -167,11 +188,20 @@ export default function StudentsPage() {
                   <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">
                     {new Date(s.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
                   </td>
+                  <td className="px-4 py-3">
+                    <button
+                      onClick={(e) => handleDelete(e, s.id)}
+                      disabled={deleting.has(s.id)}
+                      className="px-2.5 py-1 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-950/50 border border-red-900/50 hover:border-red-800 rounded transition-colors disabled:opacity-40 whitespace-nowrap"
+                    >
+                      {deleting.has(s.id) ? "Deleting…" : "Delete"}
+                    </button>
+                  </td>
                 </tr>,
                 expanded && (
                   <tr key={`exp-${s.id}`} className="border-b border-gray-800/50 bg-gray-900/40">
                     <td />
-                    <td colSpan={7} className="px-4 py-3">
+                    <td colSpan={8} className="px-4 py-3">
                       <div className="flex flex-wrap items-start gap-6">
                         <div>
                           <p className="text-[11px] text-gray-500 uppercase tracking-wider font-semibold mb-1">Grade</p>

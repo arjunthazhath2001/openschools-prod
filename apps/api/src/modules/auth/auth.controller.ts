@@ -76,6 +76,18 @@ export const authController = {
     res.json(result);
   },
 
+  async deleteUser(req: Request, res: Response) {
+    const id = Number(req.params["id"]);
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid user id" }); return; }
+    try {
+      await authService.deleteUser(id);
+      res.json({ deleted: id });
+    } catch (err: any) {
+      console.error("[auth/deleteUser] error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   async onboarding(req: Request, res: Response) {
     const { user_id, role, medium_language_id, school_id, grade_id, subject_ids, school_grade_subjects } = req.body ?? {};
     if (!user_id || !role || !["STUDENT", "TEACHER"].includes(role)) {

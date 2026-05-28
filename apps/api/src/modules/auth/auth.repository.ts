@@ -225,6 +225,57 @@ export const authRepository = {
       select: { id: true, role: true, onboarding_complete: true },
     }),
 
+  deleteUser: async (id: number) => {
+    return prisma.$transaction(async (tx) => {
+      // Teacher assignments: children must go before the parent row
+      const teacherAssignments = await tx.teacherSchoolAssignment.findMany({
+        where:  { user_id: id },
+        select: { id: true },
+      });
+      if (teacherAssignments.length > 0) {
+        await tx.teacherSyllabusAssignment.deleteMany({
+          where: { teacher_school_id: { in: teacherAssignments.map((a) => a.id) } },
+        });
+      }
+      await tx.teacherSchoolAssignment.deleteMany({ where: { user_id: id } });
+
+      // StudentSyllabus references StudentProfile.user_id — must precede StudentProfile
+      await tx.studentSyllabus.deleteMany({ where: { user_id: id } });
+      await tx.studentProfile.deleteMany({ where: { user_id: id } });
+
+      // Practice & stats
+      await tx.questionView.deleteMany({ where: { user_id: id } });
+      await tx.practiceProgress.deleteMany({ where: { user_id: id } });
+      await tx.practiceSession.deleteMany({ where: { user_id: id } });
+      await tx.userDailyStat.deleteMany({ where: { user_id: id } });
+      await tx.userOverallStat.deleteMany({ where: { user_id: id } });
+
+      // Contest participation
+      await tx.contestSubmission.deleteMany({ where: { user_id: id } });
+      await tx.contestVote.deleteMany({ where: { user_id: id } });
+      await tx.leaderboardSnapshot.deleteMany({ where: { user_id: id } });
+
+      // Engagement
+      await tx.subscription.deleteMany({ where: { user_id: id } });
+      await tx.questionLike.deleteMany({ where: { user_id: id } });
+      await (tx as any).subjectInterest.deleteMany({ where: { user_id: id } });
+
+      // Comments & reports: user_id/reported_by/reviewed_by are nullable — anonymize rather than
+      // delete so other users' replies in the same thread aren't orphaned
+      await tx.questionComment.updateMany({ where: { user_id: id }, data: { user_id: null } });
+      await tx.questionReport.updateMany({ where: { reported_by: id }, data: { reported_by: null } });
+      await tx.questionReport.updateMany({ where: { reviewed_by: id }, data: { reviewed_by: null } });
+
+      // Paper generation (teacher-only features; safe to run even if user has no rows)
+      await tx.teacherQuestionUsage.deleteMany({ where: { teacher_id: id } });
+      await tx.generatedPaper.deleteMany({ where: { teacher_id: id } });
+      await tx.paperGenerationJob.deleteMany({ where: { teacher_id: id } });
+      await tx.purchase.deleteMany({ where: { teacher_id: id } });
+
+      return tx.user.delete({ where: { id } });
+    });
+  },
+
   completeStudentOnboarding: async (data: {
     user_id:             number;
     school_id:           number;

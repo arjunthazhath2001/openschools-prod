@@ -8,6 +8,7 @@ router.get("/users",               authController.listUsers);
 router.get("/students",            authController.listStudents);
 router.get("/teachers",            authController.listTeachers);
 router.patch("/users/:id",  authController.updateUser);
+router.delete("/users/:id", authController.deleteUser);
 router.post("/sync",           authController.sync);
 router.post("/onboarding",     authController.onboarding);
 router.get("/session-check",   authController.sessionCheck);
