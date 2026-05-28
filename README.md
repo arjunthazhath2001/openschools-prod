@@ -222,7 +222,7 @@ Think of it like a restaurant:
 | Package manager | **pnpm** | Faster, more efficient than npm |
 | Build system | **Turborepo** | Runs builds/linting across all apps in one command |
 | Production server | **PM2** | Keeps the app running 24/7; auto-restarts on crash |
-| CI/CD | **GitHub Actions** | Auto-deploys to the VPS when code is pushed to `main` |
+| CI/CD | **GitHub Actions** | Auto-deploys to the EC2 instance when code is pushed to `main` |
 
 ---
 
@@ -1388,9 +1388,9 @@ Developer pushes to main
         ↓
 GitHub Actions triggers the workflow (.github/workflows/deploy.yml)
         ↓
-Self-hosted runner on our VPS picks up the job
+Self-hosted runner on our EC2 instance picks up the job
         ↓
-Inside /var/www/openschools on the VPS:
+Inside /var/www/openschools on the EC2 instance:
   1. git pull          — get the latest code
   2. pnpm install      — install/update packages
   3. prisma migrate    — apply any new database changes
@@ -1401,7 +1401,7 @@ Site is updated (~3–5 minutes after push)
 ```
 
 **Runner setup details:**
-- The runner runs as the `github` user on the VPS
+- The runner runs as the `github` user on the EC2 instance
 - pnpm store is at `/var/pnpm-store/v10`
 - PM2 manages two processes: `web` (Next.js on port 3000) and `api` (Express on port 5000)
 - Nginx sits in front and proxies public traffic to these ports
@@ -1580,7 +1580,7 @@ Teachers pay per mark to generate CBSE-format exam papers from a curated questio
 INSERT INTO pricing_config (price_per_mark, is_active) VALUES (0.50, true);
 ```
 
-**VPS dependency** (if Puppeteer fails to launch):
+**EC2 dependency** (if Puppeteer fails to launch on the server):
 ```bash
 apt-get install -y chromium-browser libnss3 libatk-bridge2.0-0 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libasound2
 ```
@@ -2235,7 +2235,7 @@ If the platform scales to multiple developers owning separate modules, the one r
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| `pnpm install` fails with 404 errors | Package store out of sync on VPS | `cp -a /root/.local/share/pnpm/store/v10/. /var/pnpm-store/v10/ && chown -R github:github /var/pnpm-store` |
+| `pnpm install` fails with 404 errors | Package store out of sync on EC2 | `cp -a /root/.local/share/pnpm/store/v10/. /var/pnpm-store/v10/ && chown -R github:github /var/pnpm-store` |
 | API `.env` not loading | Dotenv loads from current working directory | `.env` file must be at `apps/api/.env` |
 | Blog shows "no posts" after publishing | Stale build cache | Pages use `force-dynamic` — clear `.next` and rebuild |
 | `params.slug` is undefined on a page | Next.js 16 change | `params` is a Promise — always `const { slug } = await params` |
