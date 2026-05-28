@@ -279,6 +279,7 @@ function ProfileCard({
   storedAdjective,
   stats,
   statsLoading,
+  clerkImageUrl,
 }: {
   name:             string;
   dbUserId:         number | null;
@@ -286,6 +287,7 @@ function ProfileCard({
   storedAdjective:  string | null;
   stats:            UserStats | null;
   statsLoading:     boolean;
+  clerkImageUrl:    string | null;
 }) {
   const [sharingWA, setSharingWA] = useState(false);
   const [sharingIG, setSharingIG] = useState(false);
@@ -356,19 +358,39 @@ function ProfileCard({
         </p>
       </div>
 
-      {/* Spirit animal */}
+      {/* Profile photo (Clerk/Google) with spirit animal badge */}
       <div className="flex justify-center mb-2">
-        {spirit ? (
-          <img
-            src={openmoji(spirit.animal.unicode)}
-            alt={spirit.animal.name}
-            width={88}
-            height={88}
-            className=""
-          />
-        ) : (
-          <div className="w-[88px] h-[88px] flex items-center justify-center text-5xl">🌟</div>
-        )}
+        <div className="relative">
+          {clerkImageUrl ? (
+            <img
+              src={clerkImageUrl}
+              alt={name}
+              width={88}
+              height={88}
+              referrerPolicy="no-referrer"
+              className="rounded-full object-cover"
+              style={{ width: 88, height: 88 }}
+            />
+          ) : spirit ? (
+            <img
+              src={openmoji(spirit.animal.unicode)}
+              alt={spirit.animal.name}
+              width={88}
+              height={88}
+            />
+          ) : (
+            <div className="w-[88px] h-[88px] flex items-center justify-center text-5xl">🌟</div>
+          )}
+          {/* Spirit animal emoji badge — shown only when a real photo is displayed */}
+          {clerkImageUrl && spirit && (
+            <span
+              className="absolute -bottom-1 -right-1 text-xl leading-none select-none"
+              title={spirit.animal.name}
+            >
+              {spirit.animal.emoji}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Spirit title */}
@@ -475,8 +497,9 @@ function ProfileCard({
 
 export default function DashboardHome() {
   const { user } = useUser();
-  const firstName = user?.firstName ?? user?.username ?? "there";
-  const fullName  = user?.fullName  ?? user?.firstName ?? user?.username ?? "Student";
+  const firstName    = user?.firstName ?? user?.username ?? "there";
+  const fullName     = user?.fullName  ?? user?.firstName ?? user?.username ?? "Student";
+  const clerkImageUrl = user?.imageUrl ?? null;
 
   const [dbUserId,        setDbUserId]        = useState<number | null>(null);
   const [storedAnimal,    setStoredAnimal]    = useState<string | null>(null);
@@ -539,6 +562,7 @@ export default function DashboardHome() {
             storedAdjective={storedAdjective}
             stats={stats}
             statsLoading={statsLoading}
+            clerkImageUrl={clerkImageUrl}
           />
         </div>
 
