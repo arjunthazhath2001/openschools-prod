@@ -6,7 +6,7 @@
 
 ## What Is OpenSchools?
 
-OpenSchools is an **online study platform** for school and competitive-exam students in India. Think of it like a Netflix-style question bank — students pick their board (CBSE, ICSE, IB), exam (JEE, NEET, UPSC…), subject, and chapter, then get curated practice questions with detailed answers. Teachers can generate custom exam papers. An AI (Claude) generates new questions automatically by reading uploaded textbooks.
+OpenSchools is an **online study platform** for school and competitive-exam students in India. Think of it like a Netflix-style question bank — students pick their board (CBSE, ICSE, IB), exam (JEE, NEET, UPSC…), subject, and chapter, then get curated practice questions with detailed answers. Teachers can generate custom exam papers. An AI (Claude) generates new questions automatically by reading uploaded PYQs & textbooks.
 
 ---
 
