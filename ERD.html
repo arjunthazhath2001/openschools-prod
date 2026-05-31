@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenSchools — Entity Relationship Diagrams</title>
+
+  <!-- Mermaid.js — renders erDiagram blocks into SVG -->
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <!-- svg-pan-zoom — adds scroll-to-zoom + drag-to-pan on every SVG -->
+  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0f172a;
+      --surface:  #1e293b;
+      --border:   #334155;
+      --text:     #e2e8f0;
+      --muted:    #94a3b8;
+      --accent:   #3b82f6;
+      --sidebar-w: 270px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ── Sidebar ─────────────────────────────────────────────────── */
+    nav {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      position: fixed;
+      top: 0; left: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 28px 0 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    nav .nav-logo {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0 20px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    nav a {
+      display: block;
+      padding: 7px 20px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 12.5px;
+      line-height: 1.45;
+      border-left: 2px solid transparent;
+      transition: color 0.12s, background 0.12s, border-color 0.12s;
+    }
+    nav a:hover { color: var(--text); background: rgba(255,255,255,0.04); border-left-color: var(--accent); }
+
+    nav .nav-hint {
+      margin-top: auto;
+      padding: 20px 20px 0;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.6;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ── Main ────────────────────────────────────────────────────── */
+    main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      padding: 44px 48px 80px;
+      max-width: calc(100vw - var(--sidebar-w));
+    }
+
+    .page-title    { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+    .page-subtitle { font-size: 13px; color: var(--muted); line-height: 1.7; margin-bottom: 52px; }
+    .page-subtitle code {
+      font-size: 11.5px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+
+    /* ── Section ─────────────────────────────────────────────────── */
+    .section { margin-bottom: 60px; scroll-margin-top: 32px; }
+
+    .section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .section-title { font-size: 17px; font-weight: 600; }
+    .section-desc  { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* ── Zoom controls ───────────────────────────────────────────── */
+    .zoom-controls { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .zoom-controls button {
+      padding: 5px 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+      white-space: nowrap;
+    }
+    .zoom-controls button:hover { background: var(--accent); border-color: var(--accent); }
+
+    /* ── Diagram container ───────────────────────────────────────── */
+    .diagram-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      height: 600px;
+      position: relative;
+    }
+    .diagram-container .mermaid {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .diagram-container svg {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    .loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+
+    .hint { font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+    /* ── Standalone-tables note ──────────────────────────────────── */
+    .standalone-note {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px 22px;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .standalone-note strong { color: var(--text); }
+    .standalone-note code {
+      font-size: 11.5px;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+<nav>
+  <div class="nav-logo">OpenSchools · ERD</div>
+  <a href="#s1">1 · Geography &amp; Institutions</a>
+  <a href="#s2">2 · Syllabus Hub</a>
+  <a href="#s3">3 · Academic &amp; Questions</a>
+  <a href="#s4">4 · Users &amp; Subscriptions</a>
+  <a href="#s5">5 · Practice Tracking</a>
+  <a href="#s6">6 · Contests &amp; Leaderboard</a>
+  <a href="#s7">7 · Paper Generation</a>
+  <a href="#s8">8 · Content Pages &amp; Quiz Show</a>
+  <div class="nav-hint">
+    <strong style="color:var(--text)">Controls</strong><br>
+    Scroll wheel → zoom<br>
+    Drag → pan<br>
+    Buttons → fit / reset
+  </div>
+</nav>
+
+<!-- ── Main ───────────────────────────────────────────────────────────── -->
+<main>
+  <div class="page-title">Entity Relationship Diagrams</div>
+  <div class="page-subtitle">
+    Full schema lives in <code>packages/database/prisma/schema.prisma</code>.
+    Diagrams are split into 8 focused domains — stub tables (id + label only)
+    anchor FK arrows without re-listing every column.<br><br>
+    <strong style="color:var(--text)">How to use:</strong>
+    Scroll wheel to zoom &nbsp;·&nbsp; Drag to pan &nbsp;·&nbsp; Use buttons for fit / reset
+  </div>
+
+
+  <!-- ── 1 · Geography & Institution Structure ──────────────────────── -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div>
+        <div class="section-title">1 · Geography &amp; Institution Structure</div>
+        <div class="section-desc">Country → State → District → School · Board and Grade lookup tables</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz1')">＋ In</button>
+        <button onclick="zFit('pz1')">Fit</button>
+        <button onclick="zOut('pz1')">－ Out</button>
+        <button onclick="zReset('pz1')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c1">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d1">
+erDiagram
+
+    Country {
+        int     id        PK
+        string  name      UK
+        boolean is_active
+    }
+
+    State {
+        int     id         PK
+        int     country_id FK
+        string  name
+        boolean is_active
+    }
+
+    District {
+        int     id       PK
+        int     state_id FK
+        string  name
+        boolean is_active
+    }
+
+    Board {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Grade {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Institution {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    School {
+        int     id          PK
+        int     board_id    FK
+        int     district_id FK
+        string  name
+        boolean is_active
+        boolean is_verified
+    }
+
+    Country  ||--o{ State    : "has"
+    State    ||--o{ District : "has"
+    District ||--o{ School   : "located in"
+    Board    ||--o{ School   : "affiliated to"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 2 · Syllabus Hub ───────────────────────────────────────────── -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div>
+        <div class="section-title">2 · Syllabus Hub — Central Pivot &amp; All Lookup References</div>
+        <div class="section-desc">The Syllabus row uniquely identifies one course. Only FK columns relevant to the institution type are populated per row.</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz2')">＋ In</button>
+        <button onclick="zFit('pz2')">Fit</button>
+        <button onclick="zOut('pz2')">－ Out</button>
+        <button onclick="zReset('pz2')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c2">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d2">
+erDiagram
+
+    Syllabus {
+        int      id                       PK
+        int      institution_id           FK
+        int      country_id               FK
+        int      state_id                 FK "nullable"
+        int      board_id                 FK "nullable school only"
+        int      grade_id                 FK "nullable school only"
+        int      affiliated_university_id FK "nullable college only"
+        int      program_id               FK "nullable college only"
+        int      specialization_id        FK "nullable college only"
+        int      semester_id              FK "nullable college only"
+        int      competitive_exam_id      FK "nullable comp-exam only"
+        int      exam_level_id            FK "nullable comp-exam optional"
+        int      exam_paper_id            FK "nullable comp-exam optional"
+        int      subject_id               FK
+        int      medium_id                FK "nullable"
+        string   container_slug           UK
+        boolean  has_exam_tracks
+        boolean  has_cb_questions
+        boolean  is_active
+        string   title
+        datetime created_at
+        datetime updated_at
+    }
+
+    Subject {
+        int     id        PK
+        string  name
+        string  slug      UK
+        boolean is_active
+    }
+
+    Language {
+        int     id          PK
+        string  name
+        string  native_name
+        string  code        UK "ISO 639-1 e.g. en ta"
+        boolean is_active
+    }
+
+    Institution {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    AffiliatedUniversity {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    Program {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    Specialization {
+        int     id         PK
+        int     program_id FK
+        string  name
+        boolean is_active
+    }
+
+    Semester {
+        int     id        PK
+        int     number
+        boolean is_active
+    }
+
+    CompetitiveExam {
+        int     id        PK
+        string  name
+        boolean is_active
+    }
+
+    ExamLevel {
+        int     id                  PK
+        int     competitive_exam_id FK
+        string  name
+        boolean is_active
+    }
+
+    ExamPaper {
+        int     id                  PK
+        int     competitive_exam_id FK
+        int     exam_level_id       FK "nullable"
+        string  name
+        boolean is_active
+    }
+
+    Institution        ||--o{ Syllabus       : "type"
+    Subject            ||--o{ Syllabus       : "subject"
+    Language           ||--o{ Syllabus       : "medium"
+    AffiliatedUniversity ||--o{ Syllabus     : "university"
+    Program            ||--o{ Specialization : "has"
+    Program            ||--o{ Syllabus       : "program"
+    Specialization     ||--o{ Syllabus       : "specialization"
+    Semester           ||--o{ Syllabus       : "semester"
+    CompetitiveExam    ||--o{ ExamLevel      : "has levels"
+    CompetitiveExam    ||--o{ ExamPaper      : "has papers"
+    CompetitiveExam    ||--o{ Syllabus       : "exam"
+    ExamLevel          ||--o{ ExamPaper      : "scopes papers"
+    ExamLevel          ||--o{ Syllabus       : "level"
+    ExamPaper          ||--o{ Syllabus       : "paper"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 3 · Academic Hierarchy & Question System ───────────────────── -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div>
+        <div class="section-title">3 · Academic Hierarchy &amp; Question System</div>
+        <div class="section-desc">Unit → Chapter → Subtopic → Question · GenerationBatch tracks each AI run</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz3')">＋ In</button>
+        <button onclick="zFit('pz3')">Fit</button>
+        <button onclick="zOut('pz3')">－ Out</button>
+        <button onclick="zReset('pz3')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c3">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d3">
+erDiagram
+
+    Syllabus {
+        int id PK
+        string title "stub"
+    }
+
+    Unit {
+        int     id          PK
+        int     syllabus_id FK
+        string  name
+        boolean is_active
+    }
+
+    Chapter {
+        int     id      PK
+        int     unit_id FK
+        string  name
+        boolean is_active
+    }
+
+    Subtopic {
+        int     id         PK
+        int     chapter_id FK
+        string  name
+        boolean is_active
+    }
+
+    MasterMark {
+        int     id        PK
+        int     value
+        boolean is_active
+    }
+
+    SyllabusAllowedMark {
+        int     id          PK
+        int     syllabus_id FK
+        int     mark_id     FK
+        boolean is_active
+    }
+
+    DifficultyLevel {
+        int    id    PK
+        string level "easy or medium or hard"
+    }
+
+    QuestionModeRef {
+        int     id        PK
+        string  name      "PRACTICE or CONTEST or PAPER"
+        boolean is_active
+    }
+
+    QuestionType {
+        int     id          PK
+        int     syllabus_id FK
+        string  name        "Numerical or Theory or Essay"
+        boolean is_active
+    }
+
+    GenerationBatch {
+        int      id                  PK
+        int      syllabus_id         FK
+        int      unit_id             FK "nullable"
+        int      chapter_id          FK
+        int      subtopic_id         FK "nullable"
+        int      mark_id             FK
+        int      question_type_id    FK "nullable"
+        int      difficulty_level_id FK "nullable"
+        int      mode_id             FK
+        datetime generated_at
+        boolean  is_active
+        int      input_tokens
+        int      output_tokens
+    }
+
+    Question {
+        int     id                   PK
+        int     syllabus_id          FK
+        int     chapter_id           FK
+        int     subtopic_id          FK
+        int     generation_batch_id  FK
+        int     question_type_id     FK "nullable"
+        int     mark_id              FK
+        int     difficulty_level_id  FK "nullable"
+        int     mode_id              FK
+        text    question_text
+        text    answer_text
+        string  evaluation_type      "NUMERIC or TEXT"
+        string  exam_track           "BASIC or STANDARD or null"
+        string  exam_probability     "LOW or MEDIUM or HIGH or null"
+        boolean is_competency_based
+        boolean is_approved
+        boolean is_active
+    }
+
+    Syllabus        ||--o{ Unit                : "has"
+    Syllabus        ||--o{ QuestionType        : "defines types"
+    Syllabus        ||--o{ SyllabusAllowedMark : "allows marks"
+    MasterMark      ||--o{ SyllabusAllowedMark : "referenced by"
+    Unit            ||--o{ Chapter             : "has"
+    Chapter         ||--o{ Subtopic            : "has"
+    MasterMark      ||--o{ GenerationBatch     : "mark"
+    DifficultyLevel ||--o{ GenerationBatch     : "difficulty"
+    QuestionModeRef ||--o{ GenerationBatch     : "mode"
+    QuestionType    ||--o{ GenerationBatch     : "type"
+    Chapter         ||--o{ GenerationBatch     : "chapter"
+    GenerationBatch ||--o{ Question            : "produces"
+    MasterMark      ||--o{ Question            : "mark"
+    DifficultyLevel ||--o{ Question            : "difficulty"
+    QuestionModeRef ||--o{ Question            : "mode"
+    QuestionType    ||--o{ Question            : "type"
+    Chapter         ||--o{ Question            : "chapter"
+    Subtopic        ||--o{ Question            : "subtopic"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 4 · User System & Subscriptions ───────────────────────────── -->
+  <div class="section" id="s4">
+    <div class="section-header">
+      <div>
+        <div class="section-title">4 · User System &amp; Subscriptions</div>
+        <div class="section-desc">User, StudentProfile, TeacherSchoolAssignment, Subscription — identity and access layer</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz4')">＋ In</button>
+        <button onclick="zFit('pz4')">Fit</button>
+        <button onclick="zOut('pz4')">－ Out</button>
+        <button onclick="zReset('pz4')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c4">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d4">
+erDiagram
+
+    Avatar {
+        int     id          PK
+        string  animal_name
+        string  svg_path
+        boolean is_active
+    }
+
+    User {
+        int      id                  PK
+        int      avatar_id           FK
+        string   clerk_user_id       UK "nullable"
+        string   name
+        string   email               UK
+        string   username            UK
+        string   role                "STUDENT or TEACHER or ADMIN"
+        boolean  is_active
+        boolean  onboarding_complete
+        int      free_questions_used
+        string   active_session_id   "nullable"
+        string   spirit_animal       "nullable"
+        string   spirit_adjective    "nullable"
+        datetime created_at
+    }
+
+    StudentProfile {
+        int id                 PK
+        int user_id            FK "unique 1:1 with User"
+        int school_id          FK
+        int grade_id           FK
+        int medium_language_id FK "nullable"
+    }
+
+    TeacherSchoolAssignment {
+        int id                 PK
+        int user_id            FK
+        int school_id          FK
+        int medium_language_id FK "nullable"
+    }
+
+    TeacherSyllabusAssignment {
+        int id                PK
+        int teacher_school_id FK
+        int syllabus_id       FK
+    }
+
+    StudentSyllabus {
+        int id          PK
+        int user_id     FK
+        int syllabus_id FK
+    }
+
+    Subscription {
+        int      id                  PK
+        int      user_id             FK
+        string   plan_type           "SINGLE or ALL"
+        int      syllabus_id         FK "nullable SINGLE plan only"
+        datetime expiry_date
+        boolean  is_active
+        string   razorpay_order_id   "nullable"
+        string   razorpay_payment_id "nullable"
+        string   customer_phone      "nullable"
+        datetime created_at
+    }
+
+    School {
+        int    id   PK
+        string name "stub"
+    }
+
+    Grade {
+        int    id   PK
+        string name "stub"
+    }
+
+    Language {
+        int    id   PK
+        string name "stub"
+    }
+
+    Syllabus {
+        int    id    PK
+        string title "stub"
+    }
+
+    Avatar                  ||--o{ User                     : "used by"
+    User                    ||--o| StudentProfile            : "has profile"
+    User                    ||--o{ TeacherSchoolAssignment   : "teaches at"
+    User                    ||--o{ Subscription              : "holds"
+    School                  ||--o{ StudentProfile            : "attends"
+    School                  ||--o{ TeacherSchoolAssignment   : "at school"
+    Grade                   ||--o{ StudentProfile            : "enrolled in"
+    Language                ||--o{ StudentProfile            : "medium"
+    Language                ||--o{ TeacherSchoolAssignment   : "medium"
+    TeacherSchoolAssignment ||--o{ TeacherSyllabusAssignment : "assigned"
+    Syllabus                ||--o{ TeacherSyllabusAssignment : "taught"
+    StudentProfile          ||--o{ StudentSyllabus           : "enrolled"
+    Syllabus                ||--o{ StudentSyllabus           : "enrolled by"
+    Syllabus                ||--o{ Subscription              : "covers"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 5 · Practice Tracking & Engagement ────────────────────────── -->
+  <div class="section" id="s5">
+    <div class="section-header">
+      <div>
+        <div class="section-title">5 · Practice Tracking &amp; Engagement</div>
+        <div class="section-desc">Views, progress, sessions, daily stats, likes, comments, reports, subject interests</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz5')">＋ In</button>
+        <button onclick="zFit('pz5')">Fit</button>
+        <button onclick="zOut('pz5')">－ Out</button>
+        <button onclick="zReset('pz5')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c5">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d5">
+erDiagram
+
+    User {
+        int id PK
+        string name "stub"
+    }
+
+    Question {
+        int id PK
+        string question_text "stub"
+    }
+
+    Syllabus {
+        int id PK
+        string title "stub"
+    }
+
+    QuestionView {
+        int      user_id       FK "PK composite"
+        int      question_id   FK "PK composite"
+        datetime first_seen_at
+    }
+
+    PracticeProgress {
+        int      user_id          FK "PK composite"
+        int      syllabus_id      FK "PK composite"
+        string   filter_key          "PK composite encoded filter state"
+        int      last_question_id FK
+        datetime updated_at
+    }
+
+    PracticeSession {
+        int      id                PK
+        int      user_id           FK
+        datetime started_at
+        datetime last_heartbeat_at
+        datetime ended_at          "nullable"
+        int      total_seconds
+    }
+
+    UserDailyStat {
+        int  user_id              FK "PK composite"
+        date date                    "PK composite UTC date"
+        int  total_seconds
+        int  questions_attempted
+    }
+
+    UserOverallStat {
+        int user_id                   PK "also FK to User"
+        int total_seconds
+        int total_questions_attempted
+    }
+
+    QuestionLike {
+        int      id          PK
+        int      question_id FK
+        int      user_id     FK
+        boolean  is_active
+        datetime created_at
+    }
+
+    QuestionComment {
+        int      id           PK
+        int      question_id  FK
+        int      user_id      FK "nullable guests allowed"
+        string   guest_name      "nullable"
+        int      parent_id    FK "nullable self-ref for replies"
+        text     comment_text
+        int      like_count
+        boolean  is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    QuestionReport {
+        int      id            PK
+        int      question_id   FK
+        int      reported_by   FK "nullable"
+        string   report_type
+        text     report_reason
+        string   status        "PENDING or REVIEWING or RESOLVED or REJECTED"
+        int      reviewed_by   FK "nullable"
+        boolean  is_active
+        datetime created_at
+        datetime reviewed_at   "nullable"
+    }
+
+    SubjectInterest {
+        int      id          PK
+        int      user_id     FK
+        int      syllabus_id FK
+        datetime created_at
+    }
+
+    User     ||--o{ QuestionView     : "views"
+    User     ||--o{ PracticeProgress : "tracks"
+    User     ||--o{ PracticeSession  : "has"
+    User     ||--o{ UserDailyStat    : "daily stats"
+    User     ||--o| UserOverallStat  : "overall stats"
+    User     ||--o{ QuestionLike     : "likes"
+    User     ||--o{ QuestionComment  : "comments"
+    User     ||--o{ QuestionReport   : "reports"
+    User     ||--o{ SubjectInterest  : "interested in"
+
+    Question ||--o{ QuestionView     : "seen in"
+    Question ||--o{ PracticeProgress : "last seen"
+    Question ||--o{ QuestionLike     : "liked via"
+    Question ||--o{ QuestionComment  : "discussed in"
+    Question ||--o{ QuestionReport   : "reported via"
+
+    Syllabus ||--o{ PracticeProgress : "scoped to"
+    Syllabus ||--o{ SubjectInterest  : "interest in"
+
+    QuestionComment ||--o{ QuestionComment : "replies self-ref"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 6 · Contest System & Leaderboard ──────────────────────────── -->
+  <div class="section" id="s6">
+    <div class="section-header">
+      <div>
+        <div class="section-title">6 · Contest System &amp; Leaderboard</div>
+        <div class="section-desc">Timed competitions — questions, submissions, voting, and leaderboard snapshots</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz6')">＋ In</button>
+        <button onclick="zFit('pz6')">Fit</button>
+        <button onclick="zOut('pz6')">－ Out</button>
+        <button onclick="zReset('pz6')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c6">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d6">
+erDiagram
+
+    Syllabus {
+        int id PK
+        string title "stub"
+    }
+
+    User {
+        int id PK
+        string name "stub"
+    }
+
+    Question {
+        int id PK
+        string question_text "stub"
+    }
+
+    Chapter {
+        int id PK
+        string name "stub"
+    }
+
+    Contest {
+        int      id          PK
+        int      syllabus_id FK
+        string   title
+        datetime start_time
+        datetime end_time
+        string   status      "UPCOMING or LIVE or ENDED"
+    }
+
+    ContestQuestion {
+        int id          PK
+        int contest_id  FK
+        int question_id FK
+    }
+
+    ContestSubmission {
+        int      id          PK
+        int      contest_id  FK
+        int      question_id FK
+        int      user_id     FK
+        text     answer_text
+        boolean  is_correct
+        int      score
+        datetime submitted_at
+    }
+
+    ContestVote {
+        int id         PK
+        int contest_id FK
+        int chapter_id FK
+        int user_id    FK
+    }
+
+    LeaderboardSnapshot {
+        int id          PK
+        int contest_id  FK
+        int user_id     FK
+        int rank
+        int total_score
+    }
+
+    Syllabus  ||--o{ Contest             : "hosts"
+    Contest   ||--o{ ContestQuestion     : "has questions"
+    Contest   ||--o{ ContestSubmission   : "receives"
+    Contest   ||--o{ ContestVote         : "voted on"
+    Contest   ||--o{ LeaderboardSnapshot : "leaderboard"
+    Question  ||--o{ ContestQuestion     : "used in"
+    Question  ||--o{ ContestSubmission   : "answered in"
+    User      ||--o{ ContestSubmission   : "submits"
+    User      ||--o{ ContestVote         : "votes"
+    User      ||--o{ LeaderboardSnapshot : "ranked in"
+    Chapter   ||--o{ ContestVote         : "voted for"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 7 · Paper Generation ───────────────────────────────────────── -->
+  <div class="section" id="s7">
+    <div class="section-header">
+      <div>
+        <div class="section-title">7 · Paper Generation</div>
+        <div class="section-desc">Teacher exam paper flow — purchase, Razorpay, PDF generation, marketing papers</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz7')">＋ In</button>
+        <button onclick="zFit('pz7')">Fit</button>
+        <button onclick="zOut('pz7')">－ Out</button>
+        <button onclick="zReset('pz7')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c7">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d7">
+erDiagram
+
+    User {
+        int id PK
+        string name "stub"
+    }
+
+    Syllabus {
+        int id PK
+        string title "stub"
+    }
+
+    Question {
+        int id PK
+        string question_text "stub"
+    }
+
+    PricingConfig {
+        int     id             PK
+        decimal price_per_mark
+        boolean is_active
+    }
+
+    Purchase {
+        int     id                 PK
+        int     teacher_id         FK
+        int     syllabus_id        FK
+        int     total_marks
+        decimal total_amount
+        string  status             "PENDING or PAID or FAILED"
+        string  razorpay_order_id
+    }
+
+    PaperGenerationJob {
+        int    id          PK
+        int    teacher_id  FK
+        int    purchase_id FK
+        string status      "PENDING or PROCESSING or DONE or FAILED"
+    }
+
+    GeneratedPaper {
+        int    id                 PK
+        int    teacher_id         FK
+        int    syllabus_id        FK
+        int    purchase_id        FK
+        text   question_pdf_url
+        text   answer_key_pdf_url
+    }
+
+    TeacherQuestionUsage {
+        int teacher_id  FK "PK composite"
+        int question_id FK "PK composite"
+        int paper_id    FK
+    }
+
+    MarketingPaper {
+        int      id         PK
+        string   token      UK "UUID shareable link token"
+        string   title
+        string   subject
+        string   class_name
+        text     pdf_path
+        datetime created_at
+    }
+
+    MarketingPaperQuestion {
+        int id          PK
+        int paper_id    FK
+        int question_id FK
+        int position
+    }
+
+    User             ||--o{ Purchase              : "makes"
+    User             ||--o{ PaperGenerationJob    : "triggers"
+    User             ||--o{ GeneratedPaper        : "owns"
+    User             ||--o{ TeacherQuestionUsage  : "used"
+    Syllabus         ||--o{ Purchase              : "for"
+    Syllabus         ||--o{ GeneratedPaper        : "for"
+    Purchase         ||--o{ PaperGenerationJob    : "spawns"
+    Purchase         ||--o{ GeneratedPaper        : "unlocks"
+    GeneratedPaper   ||--o{ TeacherQuestionUsage  : "records"
+    Question         ||--o{ TeacherQuestionUsage  : "used in"
+    MarketingPaper   ||--o{ MarketingPaperQuestion : "contains"
+    Question         ||--o{ MarketingPaperQuestion : "appears in"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── 8 · Content Pages, Books & Quiz Show ───────────────────────── -->
+  <div class="section" id="s8">
+    <div class="section-header">
+      <div>
+        <div class="section-title">8 · Syllabus Content Pages, Books &amp; Quiz Show Module</div>
+        <div class="section-desc">SEO sub-pages, textbook Q&amp;A, yearly papers, FAQs, SyllabusConfig, SyllabusPrompt, and live quiz show</div>
+      </div>
+      <div class="zoom-controls">
+        <button onclick="zIn('pz8')">＋ In</button>
+        <button onclick="zFit('pz8')">Fit</button>
+        <button onclick="zOut('pz8')">－ Out</button>
+        <button onclick="zReset('pz8')">Reset</button>
+      </div>
+    </div>
+    <div class="diagram-container" id="c8">
+      <div class="loading">Rendering…</div>
+      <pre class="mermaid" id="d8">
+erDiagram
+
+    Syllabus {
+        int id PK
+        string title "stub"
+    }
+
+    SyllabusYearlyPaper {
+        int     id                 PK
+        int     syllabus_id        FK
+        int     year
+        string  label              "e.g. 2024 Board Exam"
+        text    question_paper_url "nullable"
+        text    answer_key_url     "nullable"
+        int     sort_order
+        boolean is_active
+    }
+
+    SyllabusFaq {
+        int     id          PK
+        int     syllabus_id FK
+        text    question
+        text    answer
+        int     sort_order
+        boolean is_active
+    }
+
+    SyllabusSubPage {
+        int      id                 PK
+        int      syllabus_id        FK
+        int      parent_sub_page_id FK "nullable self-ref"
+        string   slug
+        string   page_type          "syllabus or revision-notes or chapters etc"
+        string   title
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusSubPageFaq {
+        int     id          PK
+        int     sub_page_id FK
+        text    question
+        text    answer
+        int     sort_order
+        boolean is_active
+    }
+
+    SubPageQuestion {
+        int      id               PK
+        int      sub_page_id      FK
+        int      question_number
+        string   slug
+        text     question_text
+        text     answer_text
+        string   meta_title
+        string   meta_description
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusBook {
+        int      id               PK
+        int      syllabus_id      FK
+        string   name
+        string   author
+        string   edition
+        string   slug
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    BookChapter {
+        int      id               PK
+        int      book_id          FK
+        int      chapter_number
+        string   name
+        string   slug
+        string   meta_title
+        string   meta_description
+        text     content
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    BookQuestion {
+        int      id               PK
+        int      chapter_id       FK
+        int      question_number
+        string   slug
+        text     question_text
+        text     answer_text
+        string   meta_title
+        string   meta_description
+        boolean  is_active
+        int      sort_order
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusPrompt {
+        int      id           PK
+        int      syllabus_id  FK
+        text     prompt_rules "injected as Claude system prompt"
+        boolean  is_active
+        datetime created_at
+        datetime updated_at
+    }
+
+    SyllabusConfig {
+        int    id          PK
+        int    syllabus_id FK
+        string key
+        text   value
+    }
+
+    QuizShow {
+        int      id             PK
+        string   title
+        string   status         "LOBBY or ACTIVE or FINISHED"
+        string   host_token     UK "UUID"
+        datetime created_at
+        string   hook           "nullable"
+        string   niche          "nullable"
+        int      month_group
+        boolean  is_image_based
+        text     video_path     "nullable"
+    }
+
+    QuizContestant {
+        int      id             PK
+        int      show_id        FK
+        string   name
+        string   username
+        string   password_hash
+        string   side           "LEFT or RIGHT"
+        int      score
+        string   session_token  "nullable"
+        datetime created_at
+    }
+
+    QuizQuestion {
+        int      id            PK
+        int      show_id       FK
+        int      order_index
+        string   genre         "CURRENT_AFFAIRS or SCIENCE etc"
+        string   question_text
+        json     options       "array of 4 option strings"
+        int      correct_index
+        string   status        "PENDING or ACTIVE or BUZZED or REVEALED"
+        datetime activated_at  "nullable"
+        text     image_url     "nullable"
+        text     audio_url     "nullable"
+        datetime created_at
+    }
+
+    QuizBuzz {
+        int      id            PK
+        int      question_id   FK
+        int      contestant_id FK
+        datetime server_ts
+        float    delta_ms      "ms since question activated_at"
+        boolean  is_winner
+        boolean  is_correct    "nullable"
+    }
+
+    Syllabus        ||--o{ SyllabusYearlyPaper  : "has"
+    Syllabus        ||--o{ SyllabusFaq          : "has FAQs"
+    Syllabus        ||--o{ SyllabusSubPage      : "has sub-pages"
+    Syllabus        ||--o{ SyllabusBook         : "has books"
+    Syllabus        ||--o{ SyllabusPrompt       : "has prompts"
+    Syllabus        ||--o{ SyllabusConfig       : "has config"
+
+    SyllabusSubPage ||--o{ SyllabusSubPage      : "nests self-ref"
+    SyllabusSubPage ||--o{ SyllabusSubPageFaq   : "has FAQs"
+    SyllabusSubPage ||--o{ SubPageQuestion      : "has Q and A"
+
+    SyllabusBook    ||--o{ BookChapter          : "has chapters"
+    BookChapter     ||--o{ BookQuestion         : "has questions"
+
+    QuizShow        ||--o{ QuizContestant       : "has contestants"
+    QuizShow        ||--o{ QuizQuestion         : "has questions"
+    QuizQuestion    ||--o{ QuizBuzz             : "receives buzzes"
+    QuizContestant  ||--o{ QuizBuzz             : "sends buzz"
+      </pre>
+    </div>
+    <div class="hint">Scroll to zoom · Drag to pan</div>
+  </div>
+
+
+  <!-- ── Standalone tables note ─────────────────────────────────────── -->
+  <div class="standalone-note">
+    <strong>Standalone tables</strong> (no FK relations to the rest of the schema):<br>
+    <code>blog_posts</code> — CMS blog articles (title, slug, content, published flag, timestamps)<br>
+    <code>document_uploads</code> — tracks PDFs/DOCXs pushed to Supermemory (supermemory_id, filename, file_type, container_slug)<br>
+    <code>pricing_config</code> — admin-set price-per-mark (decimal) for exam paper generation
+  </div>
+
+</main>
+
+
+<script>
+  // ── Mermaid initialisation ──────────────────────────────────────────
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'dark',
+    er: { diagramPadding: 32, layoutDirection: 'TB', minEntityWidth: 100, minEntityHeight: 75, entityPadding: 17 },
+    themeVariables: {
+      background:       '#1e293b',
+      primaryColor:     '#1e3a5f',
+      primaryTextColor: '#e2e8f0',
+      lineColor:        '#60a5fa',
+      edgeLabelBackground: '#1e293b',
+    },
+  });
+
+  // ── pan-zoom registry ───────────────────────────────────────────────
+  const pz = {};
+
+  function zIn(id)    { pz[id]?.zoomIn(); }
+  function zOut(id)   { pz[id]?.zoomOut(); }
+  function zFit(id)   { pz[id]?.fit(); pz[id]?.center(); }
+  function zReset(id) { pz[id]?.resetZoom(); pz[id]?.center(); }
+
+  // ── Render + wire up pan-zoom ───────────────────────────────────────
+  const diagrams = [
+    { containerId:'c1', pzId:'pz1' },
+    { containerId:'c2', pzId:'pz2' },
+    { containerId:'c3', pzId:'pz3' },
+    { containerId:'c4', pzId:'pz4' },
+    { containerId:'c5', pzId:'pz5' },
+    { containerId:'c6', pzId:'pz6' },
+    { containerId:'c7', pzId:'pz7' },
+    { containerId:'c8', pzId:'pz8' },
+  ];
+
+  async function init() {
+    try {
+      await mermaid.run({ querySelector: '.mermaid' });
+    } catch(e) {
+      console.warn('Mermaid render error:', e);
+    }
+
+    // Remove all loading spinners
+    document.querySelectorAll('.loading').forEach(el => el.remove());
+
+    diagrams.forEach(({ containerId, pzId }) => {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const svg = container.querySelector('svg');
+      if (!svg) return;
+
+      // Let svg-pan-zoom control sizing
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.style.width  = '100%';
+      svg.style.height = '100%';
+      svg.style.display = 'block';
+
+      try {
+        pz[pzId] = svgPanZoom(svg, {
+          zoomEnabled:          true,
+          controlIconsEnabled:  false,
+          fit:                  true,
+          center:               true,
+          minZoom:              0.05,
+          maxZoom:              30,
+          zoomScaleSensitivity: 0.3,
+          mouseWheelZoomEnabled: true,
+          dblClickZoomEnabled:  true,
+          preventMouseEventsDefault: true,
+        });
+      } catch(e) {
+        console.warn('svgPanZoom failed for', pzId, e);
+      }
+    });
+  }
+
+  init();
+</script>
+
+</body>
+</html>
