@@ -101,21 +101,21 @@ sequenceDiagram
     end
     W-->>B: render page with filters
 
-    B->>A: GET /practice/questions?filters…
-    A->>D: findMany(Question) with where
-    D-->>A: questions array
-    A-->>B: paginated questions
-
-    B->>C: user clicks question (signed in)
-    C-->>B: session token
-    B->>A: POST /practice/questions/:id/record-view
-    A->>D: increment free_questions_used
-    A->>D: check active Subscription
-    D-->>A: { allowed: bool, questions_used }
-    A-->>B: { allowed, questions_used }
-    alt not allowed
-        B->>B: show Paywall modal
+    B->>A: GET /questions?syllabus_id=X&unit_id=Y&chapter_id=Z…
+    A->>R: GET "q:{filters JSON}"
+    alt cache hit
+        R-->>A: cached questions array
+    else cache miss
+        A->>D: findMany(Question) with where clause
+        D-->>A: questions array
+        A->>R: SET "q:{filters JSON}" (24 h TTL)
     end
+    A-->>B: questions array
+
+    Note over B: user opens answer tab
+    B->>A: POST /practice/questions/:id/view
+    A->>D: upsert QuestionView (user_id, question_id)
+    A-->>B: ok
 ```
 
 ### Request Flow — Paper Generation (Teacher)
@@ -246,8 +246,7 @@ app/
 │
 ├── onboarding/           → New user setup (role, school, grade)
 │
-├── dashboard/            → Logged-in user area
-│   ├── practice/         → Filter + practice questions
+├── dashboard/            → Logged-in user area (home has quick-nav card → /practice)
 │   ├── contests/         → Timed competitions with leaderboard
 │   ├── leaderboard/      → Global ranking
 │   ├── liked/            → Saved/liked questions
