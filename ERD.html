@@ -7,8 +7,8 @@
 
   <!-- Mermaid.js — renders erDiagram blocks into SVG -->
   <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
-  <!-- svg-pan-zoom — adds scroll-to-zoom + drag-to-pan on every SVG -->
-  <script src="https://cdn.jsdelivr.net/npm/svg-pan-zoom@3.6.1/dist/svg-pan-zoom.min.js"></script>
+  <!-- panzoom — drag-to-pan + scroll-to-zoom on every SVG -->
+  <script src="https://cdn.jsdelivr.net/npm/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -131,7 +131,9 @@
       overflow: hidden;
       height: 600px;
       position: relative;
+      cursor: grab;
     }
+    .diagram-container:active { cursor: grabbing; }
     .diagram-container .mermaid {
       width: 100%;
       height: 100%;
@@ -1264,15 +1266,20 @@ erDiagram
     },
   });
 
-  // ── pan-zoom registry ───────────────────────────────────────────────
+  // ── registry: { instance, fitScale } per diagram ───────────────────
   const pz = {};
 
-  function zIn(id)    { pz[id]?.zoomIn(); }
-  function zOut(id)   { pz[id]?.zoomOut(); }
-  function zFit(id)   { pz[id]?.fit(); pz[id]?.center(); }
-  function zReset(id) { pz[id]?.resetZoom(); pz[id]?.center(); }
+  function zIn(id)    { pz[id]?.instance.zoomIn(); }
+  function zOut(id)   { pz[id]?.instance.zoomOut(); }
+  function zReset(id) { pz[id]?.instance.reset(); }
+  function zFit(id) {
+    const entry = pz[id];
+    if (!entry) return;
+    entry.instance.zoom(entry.fitScale);
+    entry.instance.pan({ x: entry.fitPanX, y: entry.fitPanY });
+  }
 
-  // ── Render + wire up pan-zoom ───────────────────────────────────────
+  // ── Render + wire up panzoom ────────────────────────────────────────
   const diagrams = [
     { containerId:'c1', pzId:'pz1' },
     { containerId:'c2', pzId:'pz2' },
@@ -1291,7 +1298,6 @@ erDiagram
       console.warn('Mermaid render error:', e);
     }
 
-    // Remove all loading spinners
     document.querySelectorAll('.loading').forEach(el => el.remove());
 
     diagrams.forEach(({ containerId, pzId }) => {
@@ -1300,29 +1306,41 @@ erDiagram
       const svg = container.querySelector('svg');
       if (!svg) return;
 
-      // Let svg-pan-zoom control sizing
-      svg.removeAttribute('width');
-      svg.removeAttribute('height');
-      svg.style.width  = '100%';
-      svg.style.height = '100%';
-      svg.style.display = 'block';
+      // Read natural SVG dimensions before we modify anything
+      const vb = svg.viewBox?.baseVal;
+      const svgW = (vb && vb.width)  ? vb.width  : svg.getBoundingClientRect().width;
+      const svgH = (vb && vb.height) ? vb.height : svg.getBoundingClientRect().height;
+      const cW = container.clientWidth;
+      const cH = container.clientHeight;
 
-      try {
-        pz[pzId] = svgPanZoom(svg, {
-          zoomEnabled:          true,
-          controlIconsEnabled:  false,
-          fit:                  true,
-          center:               true,
-          minZoom:              0.05,
-          maxZoom:              30,
-          zoomScaleSensitivity: 0.3,
-          mouseWheelZoomEnabled: true,
-          dblClickZoomEnabled:  true,
-          preventMouseEventsDefault: true,
-        });
-      } catch(e) {
-        console.warn('svgPanZoom failed for', pzId, e);
-      }
+      // Scale to fit with a little padding, centred
+      const fitScale = (svgW && svgH)
+        ? Math.min(cW / svgW, cH / svgH) * 0.88
+        : 1;
+      const fitPanX = (cW - svgW * fitScale) / 2;
+      const fitPanY = (cH - svgH * fitScale) / 2;
+
+      // panzoom works on the SVG element directly
+      const instance = Panzoom(svg, {
+        maxScale:  20,
+        minScale:  0.05,
+        step:      0.15,
+        // Start fitted to container
+        startScale: fitScale,
+        startX:     fitPanX,
+        startY:     fitPanY,
+        // Allow panning outside bounds so large diagrams aren't clipped
+        contain: false,
+        cursor: 'grab',
+      });
+
+      // Wire scroll-wheel → zoom (must be on the container, not the SVG)
+      container.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        instance.zoomWithWheel(e);
+      }, { passive: false });
+
+      pz[pzId] = { instance, fitScale, fitPanX, fitPanY };
     });
   }
 
