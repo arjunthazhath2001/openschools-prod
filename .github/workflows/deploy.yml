@@ -35,9 +35,9 @@ jobs:
           pnpm install
           T "Done: install"
 
-          T "Running database migrations..."
-          pnpm --filter @repo/database exec prisma migrate deploy
-          T "Done: migrate"
+          T "Syncing database schema..."
+          pnpm --filter @repo/database exec prisma db push --accept-data-loss
+          T "Done: db-push"
 
           T "Generating Prisma client..."
           pnpm --filter @repo/database run generate
