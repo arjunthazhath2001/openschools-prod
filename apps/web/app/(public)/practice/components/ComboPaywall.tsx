@@ -232,25 +232,28 @@ export default function ComboPaywall({ userId }: Props) {
               )}
             </div>
 
-            {/* Selected chips */}
+            {/* Selected chips — 2 per row */}
             {selected.length > 0 && (
-              <div className="w-full max-w-sm flex flex-wrap gap-2 justify-center">
+              <div className="w-full max-w-sm flex flex-wrap gap-1.5">
                 {selected.map((s) => (
                   <span
                     key={s.id}
-                    className="flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full"
+                    className="flex items-center gap-1 min-w-0 rounded-full"
                     style={{
+                      width:      "calc(50% - 0.1875rem)",
+                      padding:    "3px 8px",
                       background: isDark ? "#1e3a5f" : "#dbeafe",
                       color:      isDark ? "#93c5fd"  : "#1d4ed8",
                       border:     `1px solid ${isDark ? "rgba(147,197,253,0.2)" : "rgba(29,78,216,0.2)"}`,
+                      fontSize:   "11px",
                     }}
                   >
-                    {s.title}
+                    <span className="truncate flex-1 min-w-0">{s.title}</span>
                     <button
                       onClick={() => removeSubject(s.id)}
-                      className="cursor-pointer opacity-70 hover:opacity-100"
+                      className="cursor-pointer opacity-60 hover:opacity-100 shrink-0"
                     >
-                      <X size={11} />
+                      <X size={10} />
                     </button>
                   </span>
                 ))}
