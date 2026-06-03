@@ -165,7 +165,7 @@ async findById(id: number) {
 
 ### Live Demo (What the Interviewer Sees)
 
-> "Sir, we use Razorpay for payments. We have two subscription plans — a Single Subject plan at ₹220, and an All Subjects plan at ₹499. Both are annual subscriptions. When a user wants to subscribe, the frontend calls our backend to create a Razorpay order. Razorpay gives us an order ID. We then open the Razorpay checkout popup on the frontend using that order ID. Once the user pays, Razorpay gives us a payment ID and a signature. We send those three values back to our backend, which verifies the HMAC signature to confirm the payment is legitimate. If valid, we create the subscription record in our DB and the user is subscribed for one year."
+> "Sir, we use Razorpay for payments. We have two ways to purchase — a Single Subject plan at ₹100 per subject per year, or a Bundle where the user searches and adds as many subjects as they want and pays ₹100 per subject in a single transaction. Both are annual subscriptions. When a user wants to subscribe, the frontend calls our backend to create a Razorpay order with the total amount. Razorpay gives us an order ID. We then open the Razorpay checkout popup on the frontend using that order ID. Once the user pays, Razorpay gives us a payment ID and a signature. We send those back to our backend, which verifies the HMAC signature to confirm the payment is legitimate. If valid, for a Bundle we create one subscription record per subject in a single DB transaction, and each subscription is valid for one year."
 
 ---
 
@@ -175,23 +175,22 @@ async findById(id: number) {
 Table: subscriptions
 - id                   (Int, PK)
 - user_id              (Int, FK → users)
-- plan_type            (Enum: SINGLE | ALL)
-- syllabus_id          (Int, FK → syllabi, nullable — only for SINGLE plan)
-- razorpay_order_id    (String)
-- razorpay_payment_id  (String, nullable — null until payment verified)
-- status               (Enum: PENDING | ACTIVE | EXPIRED)
+- plan_type            (Enum: SINGLE | BUNDLE)
+- syllabus_id          (Int, FK → syllabi, nullable)
+- razorpay_order_id    (String, nullable)
+- razorpay_payment_id  (String, nullable)
+- is_active            (Boolean)
 - expiry_date          (DateTime)
 - created_at           (DateTime)
+
+Note: For a BUNDLE purchase of N subjects, N separate rows are created (one per
+syllabus_id), all sharing the same razorpay_order_id and razorpay_payment_id.
+Each row represents 1 year of access to that specific subject.
 
 Table: syllabi
 - id           (Int, PK)
 - title        (String)
 - supermemory_api_key (String, nullable)
-
-Table: pricing_config
-- id           (Int, PK)
-- plan_type    (String)
-- amount_paise (Int)   -- 22000 = ₹220, 49900 = ₹499
 ```
 
 ---
@@ -214,7 +213,7 @@ GET  /subscriptions/status   → Check if user has active subscription (query: ?
 apps/web/app/dashboard/subscriptions/page.tsx
 ```
 
-User clicks "Subscribe — Single Subject ₹220" or "Subscribe — All Subjects ₹499".
+User either clicks "Pay ₹100 to Unlock" on the single-subject `InlinePaywall` (for the currently selected subject), or uses the `ComboPaywall` to search and add multiple subjects before paying the combined total (₹100 × number of subjects).
 
 ---
 
@@ -223,10 +222,19 @@ User clicks "Subscribe — Single Subject ₹220" or "Subscribe — All Subjects
 Frontend calls `POST /subscriptions/order`:
 
 ```typescript
-const res = await fetch("/api-proxy/subscriptions/order", {
+// Single subject
+const res = await fetch(`${API}/subscriptions/order`, {
   method: "POST",
   body: JSON.stringify({ user_id, plan_type: "SINGLE", syllabus_id })
 });
+
+// Bundle (multiple subjects)
+const res = await fetch(`${API}/subscriptions/order`, {
+  method: "POST",
+  body: JSON.stringify({ user_id, plan_type: "BUNDLE", syllabus_ids: [1, 5, 12] })
+});
+// amount = syllabus_ids.length * 10000 paise (₹100 each)
+
 const { order_id, amount } = await res.json();
 ```
 
@@ -245,18 +253,15 @@ POST /subscriptions/order
 
 ```typescript
 // subscriptions.repository.ts
-async createOrder({ user_id, plan_type, syllabus_id }) {
-  const amount = plan_type === "SINGLE" ? 22000 : 49900; // in paise
-  const order = await rzp.orders.create({
+async createOrder({ user_id, plan_type, syllabus_id, syllabus_ids }) {
+  const count  = plan_type === "BUNDLE" ? (syllabus_ids?.length ?? 1) : 1;
+  const amount = count * 10000; // ₹100 per subject in paise
+  const order  = await rzp.orders.create({
     amount,
     currency: "INR",
     receipt: `rcpt_${user_id}_${Date.now()}`
   });
-  // Save a PENDING subscription record
-  await prisma.subscription.create({
-    data: { user_id, plan_type, syllabus_id, razorpay_order_id: order.id, status: "PENDING" }
-  });
-  return { order_id: order.id, amount };
+  return { order_id: order.id, amount, currency: "INR", key_id: process.env.RAZORPAY_KEY_ID };
 }
 ```
 
@@ -301,24 +306,29 @@ async verify(req, res) {
 
   if (expected !== razorpay_signature) throw new Error("Invalid signature");
 
-  // Activate subscription
-  await subscriptionsService.activateSubscription({ razorpay_order_id, razorpay_payment_id });
+  // Create subscription(s)
+  if (plan_type === "BUNDLE") {
+    // One row per syllabus_id, all in a single transaction
+    return subscriptionsRepository.createBundleSubscriptions({ user_id, syllabus_ids, razorpay_order_id, razorpay_payment_id });
+  }
+  return [await subscriptionsRepository.createSubscription({ user_id, plan_type, syllabus_id, razorpay_order_id, razorpay_payment_id })];
 }
 ```
 
 ```typescript
-// subscriptions.repository.ts — activateSubscription
+// subscriptions.repository.ts — createBundleSubscriptions
 const expiry = new Date();
 expiry.setFullYear(expiry.getFullYear() + 1);
 
-await prisma.subscription.update({
-  where: { razorpay_order_id },
-  data: {
-    razorpay_payment_id,
-    status: "ACTIVE",
-    expiry_date: expiry
-  }
-});
+// Atomic: all subjects activate together or none do
+await prisma.$transaction(
+  syllabus_ids.map((syllabus_id) =>
+    prisma.subscription.create({
+      data: { user_id, plan_type: "BUNDLE", syllabus_id, expiry_date: expiry,
+              is_active: true, razorpay_order_id, razorpay_payment_id }
+    })
+  )
+);
 ```
 
 ---
@@ -327,15 +337,16 @@ await prisma.subscription.update({
 
 ```typescript
 GET /subscriptions/status?user_id=123
-→ subscriptions.repository.ts → findActiveSubscription()
+→ subscriptions.repository.ts → getStatus()
 
-// Returns { is_active: true, plan_type: "SINGLE", expiry_date: "..." }
+// Returns { has_active_subscription, plan_type, syllabus_id, expiry_date }
 prisma.subscription.findFirst({
   where: {
     user_id,
-    status: "ACTIVE",
+    is_active: true,
     expiry_date: { gt: new Date() }
-  }
+  },
+  orderBy: { created_at: "desc" }
 })
 ```
 
@@ -345,11 +356,13 @@ prisma.subscription.findFirst({
 
 | Step | File | What Happens |
 |------|------|--------------|
-| Plan selection | `subscriptions/page.tsx` | User picks plan |
-| Create order | `subscriptions.repository.ts` | Razorpay order created, PENDING subscription saved |
+| Single subject | `InlinePaywall.tsx` | User clicks pay for the currently selected subject |
+| Bundle | `ComboPaywall.tsx` | User searches + adds N subjects; total = ₹100 × N |
+| Create order | `subscriptions.repository.ts` | Razorpay order created with total amount |
 | Payment | Razorpay JS SDK | User pays via popup |
-| Verify | `subscriptions.controller.ts` | HMAC verified, subscription set to ACTIVE, expiry = +1 year |
-| Status check | `subscriptions.repository.ts` | Prisma query for ACTIVE subscription with future expiry |
+| Verify (SINGLE) | `subscriptions.service.ts` | HMAC verified, 1 subscription row created, expiry = +1 year |
+| Verify (BUNDLE) | `subscriptions.service.ts` | HMAC verified, N rows created in a transaction (one per syllabus) |
+| Access check | `subscriptions.repository.ts` | `recordView` looks for any active sub with matching `syllabus_id` |
 
 ---
 

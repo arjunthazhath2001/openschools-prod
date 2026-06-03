@@ -305,7 +305,7 @@ We use **PostgreSQL** with **Prisma** as the ORM. The schema (`prisma/schema.pri
 | `Contest` | A timed competition with start/end times |
 | `ContestSubmission` | User's answers to each contest question |
 | `Purchase` | Razorpay payment records |
-| `Subscription` | Active subscription rows (`SINGLE` or `ALL` plan, expiry date) |
+| `Subscription` | Active subscription rows (`SINGLE` or `BUNDLE` plan, expiry date) |
 | `BlogPost` | Blog articles (title, slug, content, published status) |
 | `QuestionLike / QuestionComment / QuestionReport` | Engagement and moderation |
 | `PracticeSession` | Tracks how long each user practices each day |
@@ -827,8 +827,8 @@ erDiagram
     Subscription {
         int      id                  PK
         int      user_id             FK
-        string   plan_type           "SINGLE | ALL"
-        int      syllabus_id         FK "nullable — SINGLE plan only"
+        string   plan_type           "SINGLE | BUNDLE"
+        int      syllabus_id         FK "nullable"
         datetime expiry_date
         boolean  is_active
         string   razorpay_order_id   "nullable"
@@ -1531,8 +1531,8 @@ with:
 **Signed-in users:** 20 lifetime free questions (`users.free_questions_used` counter, incremented on the backend by `POST /practice/questions/:id/record-view`). On the 21st, a paywall modal appears.
 
 **Paid plans (via Razorpay):**
-- **SINGLE** plan (₹100/year): access to one chosen syllabus only
-- **ALL** plan (₹499/year): unlimited access across all syllabi
+- **SINGLE** plan (₹100/year): access to one chosen syllabus, purchased from the `InlinePaywall` on the practice page
+- **BUNDLE** plan (₹100/subject/year): user searches and selects any number of subjects in the `ComboPaywall`, pays the combined total in one transaction — one subscription row is created per subject, all sharing the same Razorpay payment ID
 
 Subscriptions expire after 1 year (`expiry_date`). The `Subscription` table records each payment with `razorpay_order_id` and `razorpay_payment_id`.
 
@@ -1544,11 +1544,10 @@ Subscriptions expire after 1 year (`expiry_date`). The `Subscription` table reco
 |---|---|---|
 | Guest, ≤ 5 questions | Next question | Allowed |
 | Guest, > 5 questions | Next question | AuthGate modal (sign up) |
-| Signed in, `free_questions_used` < 20 | Next question | Allowed, counter incremented |
-| Signed in, `free_questions_used` ≥ 20, no subscription | Next question | Paywall modal |
-| Signed in, active `ALL` plan | Next question | Always allowed |
-| Signed in, active `SINGLE` plan for syllabus X | Next on syllabus X | Allowed |
-| Signed in, active `SINGLE` plan for syllabus X | Next on syllabus Y | Paywall modal |
+| Signed in, `free_questions_used` < 10 | Next question | Allowed, counter incremented |
+| Signed in, `free_questions_used` ≥ 10, no subscription | Next question | Paywall shown |
+| Signed in, active `SINGLE` or `BUNDLE` sub for syllabus X | Next on syllabus X | Allowed |
+| Signed in, no sub for syllabus Y | Next on syllabus Y | Paywall shown |
 
 Teachers purchase exam paper generation separately (priced per mark via `PricingConfig`).
 
