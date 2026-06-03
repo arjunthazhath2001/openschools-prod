@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react
 
 // Fires before paint on client, falls back to useEffect on server (SSR no-op).
 const useIsoLayout = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-import { Menu, Moon, Sun, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search } from "lucide-react";
+import { Menu, Moon, Sun, ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Flag, X, Search, Lock } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useUser, useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -59,7 +59,8 @@ export default function PracticeClient() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   // Open sidebar by default on mobile (runs after mount to avoid hydration mismatch).
   useEffect(() => { if (window.innerWidth < 1024) setSidebarOpen(true); }, []);
-  const [showAuthGate, setShowAuthGate] = useState(false);
+  const [showAuthGate, setShowAuthGate]       = useState(false);
+  const [showPaywallPanel, setShowPaywallPanel] = useState(false);
   // Seen question IDs
   const [viewedIds, setViewedIds] = useState<Set<number>>(new Set());
 
@@ -623,7 +624,39 @@ export default function PracticeClient() {
               </div>
             </div>
           ) : current ? (
-            <div className="flex gap-6 max-w-6xl mx-auto w-full">
+            <div className="flex flex-col gap-4 max-w-6xl mx-auto w-full">
+              {/* Unlock button — top-right of practice area */}
+              <div className="flex justify-end">
+                <button
+                  onClick={() => setShowPaywallPanel((p) => !p)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all"
+                  style={{
+                    background: showPaywallPanel ? "linear-gradient(to bottom, #3B82F6, #2563EB)" : "var(--card-bg)",
+                    border:     showPaywallPanel ? "1px solid rgba(255,255,255,0.18)" : "1px solid var(--card-border)",
+                    color:      showPaywallPanel ? "#fff" : "var(--muted)",
+                    boxShadow:  showPaywallPanel ? "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)" : "none",
+                  }}
+                >
+                  <Lock size={12} />
+                  {showPaywallPanel ? "Back to Questions" : "Unlock Subjects"}
+                </button>
+              </div>
+
+              {showPaywallPanel ? (
+                <div className="flex flex-col lg:flex-row gap-6">
+                  <div className="flex-1">
+                    <InlinePaywall
+                      syllabusId={filters.syllabusId}
+                      syllabusTitle={filters.syllabusTitle ?? undefined}
+                      userId={dbUserId}
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <ComboPaywall userId={dbUserId} />
+                  </div>
+                </div>
+              ) : (
+            <div className="flex gap-6 w-full">
               <div className="flex-1 min-w-0">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -674,6 +707,8 @@ export default function PracticeClient() {
                 <VideoPanel questionNumber={current.id} />
                 <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
+            </div>
+              )}
             </div>
           ) : null}
         </div>
