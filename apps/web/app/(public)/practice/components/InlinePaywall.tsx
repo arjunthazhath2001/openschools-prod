@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useUser, useClerk } from "@clerk/nextjs";
+import { useClerk } from "@clerk/nextjs";
+import { Check } from "lucide-react";
 import { GlowingEffect } from "@/components/ui/glowing-effect";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -9,15 +10,15 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 interface Props {
   syllabusId:     number | null;
   syllabusTitle?: string;
+  userId:         number | null;
 }
 
-export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
-  const { user, isLoaded, isSignedIn } = useUser();
-  const { openSignIn }                 = useClerk();
+export default function InlinePaywall({ syllabusId, syllabusTitle, userId }: Props) {
+  const { openSignIn } = useClerk();
 
-  const [isDark,       setIsDark]      = useState(true);
-  const [hasInterest,  setHasInterest] = useState(false);
-  const [loading,      setLoading]     = useState(false);
+  const [isDark,  setIsDark]  = useState(true);
+  const [paying,  setPaying]  = useState(false);
+  const [success, setSuccess] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
 
   const subjectLabel = (syllabusTitle ?? "this subject")
@@ -44,47 +45,67 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [isDark]);
 
-  // Check existing interest
-  useEffect(() => {
-    if (!isLoaded || !syllabusId) return;
-    const clerkId = isSignedIn ? user?.id : undefined;
-    const url = clerkId
-      ? `${API}/interests/${syllabusId}/status?clerk_user_id=${clerkId}`
-      : `${API}/interests/${syllabusId}/status`;
-    fetch(url)
-      .then((r) => r.json())
-      .then((d) => setHasInterest(d.has_interest ?? false))
-      .catch(() => {});
-  }, [isLoaded, isSignedIn, user?.id, syllabusId]);
-
-  const handleInterest = async () => {
-    if (!isSignedIn || !user) { openSignIn(); return; }
+  const handlePay = async () => {
+    if (!userId) { openSignIn(); return; }
     if (!syllabusId) return;
-    setLoading(true);
-    const endpoint = hasInterest ? "/interests/remove" : "/interests/register";
+    setPaying(true);
     try {
-      await fetch(`${API}${endpoint}`, {
-        method: "POST",
+      const orderRes = await fetch(`${API}/subscriptions/order`, {
+        method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clerk_user_id: user.id, syllabus_id: syllabusId }),
+        body:    JSON.stringify({ user_id: userId, plan_type: "SINGLE", syllabus_id: syllabusId }),
       });
-      setHasInterest((v) => !v);
+      const order = await orderRes.json() as { order_id: string; amount: number; currency: string; key_id: string };
+
+      await new Promise<void>((resolve, reject) => {
+        const rzp = new (window as any).Razorpay({
+          key:         order.key_id,
+          amount:      order.amount,
+          currency:    order.currency,
+          order_id:    order.order_id,
+          name:        "OpenSchools",
+          description: `${subjectLabel} — 1 Year Access`,
+          theme:       { color: "#3B82F6" },
+          handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+            try {
+              const verifyRes = await fetch(`${API}/subscriptions/verify`, {
+                method:  "POST",
+                headers: { "Content-Type": "application/json" },
+                body:    JSON.stringify({
+                  user_id:             userId,
+                  razorpay_order_id:   response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature:  response.razorpay_signature,
+                  plan_type:           "SINGLE",
+                  syllabus_id:         syllabusId,
+                }),
+              });
+              if (!verifyRes.ok) { reject(new Error("Verification failed")); return; }
+              resolve();
+            } catch (e) { reject(e); }
+          },
+          modal: { ondismiss: () => reject(new Error("dismissed")) },
+        });
+        rzp.open();
+      });
+
+      setSuccess(true);
+      setTimeout(() => window.location.reload(), 1800);
+    } catch {
+      // dismissed or payment failed — stay on widget
     } finally {
-      setLoading(false);
+      setPaying(false);
     }
   };
 
-  const text   = isDark ? "#fff"                    : "#111827";
-  const muted  = isDark ? "rgba(156,163,175,0.9)"   : "#6B7280";
-  const subtle = isDark ? "rgba(147,197,253,0.5)"   : "#9CA3AF";
+  const text  = isDark ? "#fff"                  : "#111827";
+  const muted = isDark ? "rgba(156,163,175,0.9)" : "#6B7280";
 
   return (
     <div
       ref={cardRef}
       className="relative rounded-2xl p-2"
-      style={{
-        border: isDark ? "1px solid rgba(255,255,255,0.08)" : "none",
-      }}
+      style={{ border: isDark ? "1px solid rgba(255,255,255,0.08)" : "none" }}
     >
       {isDark && (
         <GlowingEffect
@@ -101,72 +122,59 @@ export default function InlinePaywall({ syllabusId, syllabusTitle }: Props) {
         className="relative h-full rounded-xl flex flex-col items-center justify-center text-center gap-8 py-20 px-10"
         style={{ background: isDark ? "#0a0a0a" : "#ffffff" }}
       >
-        {/* Heading */}
-        <div className="space-y-4 max-w-lg">
-          <h1 className="text-3xl font-extrabold tracking-tight" style={{ color: text }}>
-            Free questions coming soon
-          </h1>
-          <p className="text-base leading-relaxed" style={{ color: muted }}>
-            We are building a <strong style={{ color: text }}>FREE question bank</strong> for CBSE, ICSE, IB, State schools.{" "}
-            <strong style={{ color: text }}>Hit the button below to tell us you need them — it helps us prioritise what to build next.</strong>
-          </p>
-        </div>
-
-        {/* User identity */}
-        {isLoaded && isSignedIn && user ? (
-          <div className="flex items-center gap-3">
-            {user.imageUrl ? (
-              <img
-                src={user.imageUrl}
-                alt={user.fullName ?? "You"}
-                className="w-10 h-10 rounded-full border-2"
-                style={{ borderColor: "rgba(59,130,246,0.5)" }}
-              />
-            ) : (
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center text-base font-bold text-white"
-                style={{ background: "rgba(59,130,246,0.4)" }}
-              >
-                {(user.fullName ?? user.username ?? "U")[0].toUpperCase()}
-              </div>
-            )}
-            <span className="text-base" style={{ color: muted }}>
-              Signed in as{" "}
-              <span style={{ color: text, fontWeight: 600 }}>{user.fullName ?? user.username}</span>
-            </span>
+        {success ? (
+          <div className="flex flex-col items-center gap-4">
+            <div className="w-16 h-16 rounded-full bg-green-500/20 border border-green-500/30 flex items-center justify-center">
+              <Check size={28} className="text-green-400" />
+            </div>
+            <h2 className="text-2xl font-bold" style={{ color: text }}>Subscription activated!</h2>
+            <p className="text-base" style={{ color: muted }}>Loading your questions…</p>
           </div>
         ) : (
-          <button
-            onClick={() => openSignIn()}
-            className="inline-flex items-center gap-2 px-5 py-3 rounded-xl text-base font-semibold text-white transition-colors"
-            style={{ background: "rgba(255,255,255,0.1)", border: "1px solid rgba(255,255,255,0.2)" }}
-          >
-            Sign in first
-          </button>
-        )}
+          <>
+            {/* Heading */}
+            <div className="space-y-4 max-w-lg">
+              <h1 className="text-3xl font-extrabold tracking-tight" style={{ color: text }}>
+                Unlock {subjectLabel}
+              </h1>
+              <p className="text-base leading-relaxed" style={{ color: muted }}>
+                Get <strong style={{ color: text }}>1 year access</strong> to all exam questions for {subjectLabel}.{" "}
+                One-time payment, no recurring charges.
+              </p>
+            </div>
 
-        {/* CTA */}
-        <button
-          onClick={handleInterest}
-          disabled={loading || (isLoaded && !isSignedIn)}
-          className="px-10 py-4 rounded-2xl text-base font-bold text-white transition-all disabled:opacity-50 cursor-pointer"
-          style={
-            hasInterest
-              ? { background: "rgba(34,197,94,0.2)", border: "1px solid rgba(34,197,94,0.5)", color: "#4ade80" }
-              : {
-                  background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
-                  border:     "1px solid rgba(255,255,255,0.18)",
-                  boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 16px rgba(59,130,246,0.4)",
-                }
-          }
-        >
-          {loading ? "Saving…" : hasInterest ? "Requested — click to undo" : "I need free questions & answers"}
-        </button>
+            {/* Price pill */}
+            <div
+              className="rounded-2xl px-12 py-6 text-center"
+              style={{
+                background: isDark ? "#1a1a1a" : "#f3f4f6",
+                border:     `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "#e5e7eb"}`,
+              }}
+            >
+              <div className="text-4xl font-extrabold" style={{ color: text }}>₹100</div>
+              <div className="text-sm mt-1" style={{ color: muted }}>1 year · {subjectLabel}</div>
+            </div>
 
-        {isLoaded && !isSignedIn && (
-          <p className="text-sm" style={{ color: subtle }}>
-            Sign in above, then click the button to register your interest.
-          </p>
+            {/* CTA */}
+            <button
+              onClick={handlePay}
+              disabled={paying}
+              className="px-10 py-4 rounded-2xl text-base font-bold text-white transition-all disabled:opacity-50 cursor-pointer"
+              style={{
+                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                border:     "1px solid rgba(255,255,255,0.18)",
+                boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 4px 16px rgba(59,130,246,0.4)",
+              }}
+            >
+              {paying ? "Processing…" : userId ? "Pay ₹100 to Unlock" : "Sign in to Unlock"}
+            </button>
+
+            {!userId && (
+              <p className="text-sm" style={{ color: muted }}>
+                Sign in first, then pay to get access.
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

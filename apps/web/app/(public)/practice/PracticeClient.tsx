@@ -612,6 +612,7 @@ export default function PracticeClient() {
                 <InlinePaywall
                   syllabusId={filters.syllabusId}
                   syllabusTitle={filters.syllabusTitle ?? undefined}
+                  userId={dbUserId}
                 />
               </div>
             </div>
