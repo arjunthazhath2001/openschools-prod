@@ -525,6 +525,25 @@ export default function PracticeClient() {
               <img src="https://i.ibb.co/CsYGpy75/oopenschools-logo-3.png" alt="OpenSchools" className="h-7 w-7 object-contain" />
             </Link>
 
+            {/* Unlock button — visible on desktop in the otherwise-empty left side of the header */}
+            <button
+              onClick={() => setShowPaywallPanel((p) => !p)}
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all"
+              style={{
+                background: showPaywallPanel
+                  ? "linear-gradient(to bottom, #6b7280, #4b5563)"
+                  : "rgba(156,163,175,0.10)",
+                border:  "1px solid rgba(156,163,175,0.35)",
+                color:   showPaywallPanel ? "#f3f4f6" : "#9ca3af",
+                boxShadow: showPaywallPanel
+                  ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 6px rgba(0,0,0,0.3)"
+                  : "none",
+              }}
+            >
+              <Lock size={12} />
+              {showPaywallPanel ? "Back to Questions" : "Unlock Subjects"}
+            </button>
+
           </div>
 
           <div className="flex items-center gap-3">
@@ -624,39 +643,21 @@ export default function PracticeClient() {
               </div>
             </div>
           ) : current ? (
-            <div className="flex flex-col gap-4 max-w-6xl mx-auto w-full">
-              {/* Unlock button — top-right of practice area */}
-              <div className="flex justify-end">
-                <button
-                  onClick={() => setShowPaywallPanel((p) => !p)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all"
-                  style={{
-                    background: showPaywallPanel ? "linear-gradient(to bottom, #3B82F6, #2563EB)" : "var(--card-bg)",
-                    border:     showPaywallPanel ? "1px solid rgba(255,255,255,0.18)" : "1px solid var(--card-border)",
-                    color:      showPaywallPanel ? "#fff" : "var(--muted)",
-                    boxShadow:  showPaywallPanel ? "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 8px rgba(59,130,246,0.3)" : "none",
-                  }}
-                >
-                  <Lock size={12} />
-                  {showPaywallPanel ? "Back to Questions" : "Unlock Subjects"}
-                </button>
-              </div>
-
-              {showPaywallPanel ? (
-                <div className="flex flex-col lg:flex-row gap-6">
-                  <div className="flex-1">
-                    <InlinePaywall
-                      syllabusId={filters.syllabusId}
-                      syllabusTitle={filters.syllabusTitle ?? undefined}
-                      userId={dbUserId}
-                    />
-                  </div>
-                  <div className="flex-1">
-                    <ComboPaywall userId={dbUserId} />
-                  </div>
+            showPaywallPanel ? (
+              <div className="w-full max-w-4xl mx-auto flex flex-col lg:flex-row gap-6 py-8">
+                <div className="flex-1">
+                  <InlinePaywall
+                    syllabusId={filters.syllabusId}
+                    syllabusTitle={filters.syllabusTitle ?? undefined}
+                    userId={dbUserId}
+                  />
                 </div>
-              ) : (
-            <div className="flex gap-6 w-full">
+                <div className="flex-1">
+                  <ComboPaywall userId={dbUserId} />
+                </div>
+              </div>
+            ) : (
+            <div className="flex gap-6 max-w-6xl mx-auto w-full">
               <div className="flex-1 min-w-0">
                 <AnimatePresence mode="wait">
                   <motion.div
@@ -708,8 +709,7 @@ export default function PracticeClient() {
                 <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
             </div>
-              )}
-            </div>
+            )
           ) : null}
         </div>
 
