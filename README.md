@@ -441,7 +441,7 @@ Questions are stored in the `questions` table with direct FKs to `syllabus_id`, 
 
 ## Entity Relationship Diagram (ERD)
 
-> **Interactive viewer** — open [`ERD.html`](ERD.html) in your browser for full zoom, pan, and drag on every diagram. Download the file and double-click it, or open it directly from VS Code → right-click → *Open with Live Server*.
+> **System design doc** — open [`system-design.html`](system-design.html) in your browser for the full interactive system design (HLD, FR, NFR, Core Entities, API Design, Deep Dives). Double-click the file or open via VS Code → right-click → *Open with Live Server*.
 
 Full schema lives in `packages/database/prisma/schema.prisma`. The diagrams below are split into eight focused domains so each one stays readable. Tables that appear in multiple domains are shown as stubs (id + label only) in secondary diagrams to anchor the FK arrows without re-listing every column.
 
