@@ -23,42 +23,51 @@ export const subscriptionsController = {
   },
 
   createOrder: async (req: Request, res: Response) => {
-    const { user_id, plan_type, syllabus_id } = req.body as {
-      user_id:     number;
-      plan_type:   "SINGLE" | "ALL";
-      syllabus_id?: number;
+    const { user_id, plan_type, syllabus_id, syllabus_ids } = req.body as {
+      user_id:       number;
+      plan_type:     "SINGLE" | "BUNDLE";
+      syllabus_id?:  number;
+      syllabus_ids?: number[];
     };
     if (!user_id || !plan_type) { res.status(400).json({ error: "user_id and plan_type required" }); return; }
+    if (plan_type === "BUNDLE" && (!syllabus_ids?.length)) {
+      res.status(400).json({ error: "syllabus_ids required for BUNDLE plan" }); return;
+    }
     const order = await subscriptionsService.createOrder({
       user_id,
       plan_type,
-      syllabus_id: syllabus_id ?? null,
+      syllabus_id:  syllabus_id ?? null,
+      syllabus_ids: syllabus_ids ?? undefined,
     });
     res.json(order);
   },
 
   verify: async (req: Request, res: Response) => {
-    const { user_id, razorpay_order_id, razorpay_payment_id, razorpay_signature, plan_type, syllabus_id } =
-      req.body as {
-        user_id:             number;
-        razorpay_order_id:   string;
-        razorpay_payment_id: string;
-        razorpay_signature:  string;
-        plan_type:           "SINGLE" | "ALL";
-        syllabus_id?:        number;
-      };
+    const {
+      user_id, razorpay_order_id, razorpay_payment_id, razorpay_signature,
+      plan_type, syllabus_id, syllabus_ids,
+    } = req.body as {
+      user_id:             number;
+      razorpay_order_id:   string;
+      razorpay_payment_id: string;
+      razorpay_signature:  string;
+      plan_type:           "SINGLE" | "BUNDLE";
+      syllabus_id?:        number;
+      syllabus_ids?:       number[];
+    };
     if (!user_id || !plan_type || !razorpay_order_id || !razorpay_payment_id) {
       res.status(400).json({ error: "Missing required fields" }); return;
     }
-    const sub = await subscriptionsService.verify({
+    const subs = await subscriptionsService.verify({
       user_id,
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature: razorpay_signature ?? "",
       plan_type,
-      syllabus_id: syllabus_id ?? null,
+      syllabus_id:  syllabus_id ?? null,
+      syllabus_ids: syllabus_ids ?? undefined,
     });
-    res.json({ success: true, subscription_id: sub.id, expiry_date: sub.expiry_date });
+    res.json({ success: true, count: subs.length, expiry_date: subs[0]?.expiry_date });
   },
 
   recordView: async (req: Request, res: Response) => {

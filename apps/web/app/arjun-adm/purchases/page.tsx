@@ -6,7 +6,7 @@ const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 interface Subscription {
   id:                  number;
-  plan_type:           "SINGLE" | "ALL";
+  plan_type:           "SINGLE" | "BUNDLE";
   syllabus_id:         number | null;
   expiry_date:         string;
   is_active:           boolean;
@@ -18,7 +18,7 @@ interface Subscription {
   syllabus: { id: number; title: string } | null;
 }
 
-const AMOUNT: Record<string, string> = { SINGLE: "₹220", ALL: "₹499" };
+const AMOUNT: Record<string, string> = { SINGLE: "₹100", BUNDLE: "₹100" };
 
 export default function PurchasesPage() {
   const [subs,    setSubs]    = useState<Subscription[]>([]);
@@ -43,7 +43,7 @@ export default function PurchasesPage() {
       )
     : subs;
 
-  const totalRevenue = subs.reduce((acc, s) => acc + (s.plan_type === "ALL" ? 499 : 100), 0);
+  const totalRevenue = subs.reduce((acc, s) => acc + 100, 0);
   const activeCount  = subs.filter((s) => s.is_active && new Date(s.expiry_date) > new Date()).length;
 
   return (
@@ -120,16 +120,16 @@ export default function PurchasesPage() {
                       <td className="px-4 py-3 text-xs text-gray-400">{s.customer_phone ?? "—"}</td>
                       <td className="px-4 py-3">
                         <span className={`text-xs px-1.5 py-0.5 rounded border font-medium ${
-                          s.plan_type === "ALL"
+                          s.plan_type === "BUNDLE"
                             ? "border-purple-800 text-purple-300 bg-purple-900/30"
                             : "border-blue-800 text-blue-300 bg-blue-900/30"
                         }`}>
-                          {s.plan_type === "ALL" ? "All Subjects" : "Single Subject"}
+                          {s.plan_type === "BUNDLE" ? "Bundle" : "Single"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-xs text-green-400 font-semibold">{AMOUNT[s.plan_type]}</td>
                       <td className="px-4 py-3 text-xs text-gray-400 max-w-[160px] truncate">
-                        {s.syllabus?.title ?? (s.plan_type === "ALL" ? "All Subjects" : "—")}
+                        {s.syllabus?.title ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-500">
                         {new Date(s.created_at).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}

@@ -18,6 +18,7 @@ import AuthGateModal from "./components/AuthGateModal";
 import UserMenu from "./components/UserMenu";
 import OnboardingModal from "./components/OnboardingModal";
 import InlinePaywall from "./components/InlinePaywall";
+import ComboPaywall from "./components/ComboPaywall";
 import PracticePageSkeleton from "./components/PracticePageSkeleton";
 import SessionTracker from "@/app/components/SessionTracker";
 import DebugOverlay from "./components/DebugOverlay";
@@ -607,13 +608,18 @@ export default function PracticeClient() {
           ) : questions.length === 0 && !hasFetchedRef.current ? (
             <PracticePageSkeleton />
           ) : questions.length === 0 ? (
-            <div className="flex items-center justify-center" style={{ minHeight: "calc(100vh - 10rem)" }}>
-              <div className="w-full max-w-xl">
-                <InlinePaywall
-                  syllabusId={filters.syllabusId}
-                  syllabusTitle={filters.syllabusTitle ?? undefined}
-                  userId={dbUserId}
-                />
+            <div className="flex items-center justify-center py-8" style={{ minHeight: "calc(100vh - 10rem)" }}>
+              <div className="w-full max-w-4xl flex flex-col lg:flex-row gap-6">
+                <div className="flex-1">
+                  <InlinePaywall
+                    syllabusId={filters.syllabusId}
+                    syllabusTitle={filters.syllabusTitle ?? undefined}
+                    userId={dbUserId}
+                  />
+                </div>
+                <div className="flex-1">
+                  <ComboPaywall userId={dbUserId} />
+                </div>
               </div>
             </div>
           ) : current ? (

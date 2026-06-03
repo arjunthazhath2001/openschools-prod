@@ -31,12 +31,12 @@ export const subscriptionsRepository = {
       select: { free_questions_used: true, role: true },
     });
 
-    // Admins have unlimited access — treat as active ALL subscription
+    // Admins have unlimited access
     if (user?.role === "ADMIN") {
       return {
         free_questions_used:     0,
         has_active_subscription: true,
-        plan_type:               "ALL" as const,
+        plan_type:               "SINGLE" as const,
         syllabus_id:             null,
         expiry_date:             null,
       };
@@ -54,11 +54,11 @@ export const subscriptionsRepository = {
     });
 
     return {
-      free_questions_used:   user?.free_questions_used ?? 0,
+      free_questions_used:     user?.free_questions_used ?? 0,
       has_active_subscription: !!sub,
-      plan_type:   sub?.plan_type  ?? null,
-      syllabus_id: sub?.syllabus_id ?? null,
-      expiry_date: sub?.expiry_date ?? null,
+      plan_type:               sub?.plan_type  ?? null,
+      syllabus_id:             sub?.syllabus_id ?? null,
+      expiry_date:             sub?.expiry_date ?? null,
     };
   },
 
@@ -69,11 +69,13 @@ export const subscriptionsRepository = {
     }),
 
   createOrder: async (data: {
-    user_id:     number;
-    plan_type:   "SINGLE" | "ALL";
-    syllabus_id: number | null;
+    user_id:      number;
+    plan_type:    "SINGLE" | "BUNDLE";
+    syllabus_id:  number | null;
+    syllabus_ids?: number[];
   }) => {
-    const amount = data.plan_type === "SINGLE" ? 10000 : 49900; // paise (SINGLE = ₹100, ALL = ₹499)
+    const count  = data.plan_type === "BUNDLE" ? (data.syllabus_ids?.length ?? 1) : 1;
+    const amount = count * 10000; // ₹100 per subject in paise
     const order  = await rzp.orders.create({
       amount,
       currency: "INR",
@@ -84,7 +86,7 @@ export const subscriptionsRepository = {
 
   createSubscription: async (data: {
     user_id:             number;
-    plan_type:           "SINGLE" | "ALL";
+    plan_type:           "SINGLE" | "BUNDLE";
     syllabus_id:         number | null;
     razorpay_order_id:   string;
     razorpay_payment_id: string;
@@ -105,6 +107,32 @@ export const subscriptionsRepository = {
     });
   },
 
+  createBundleSubscriptions: async (data: {
+    user_id:             number;
+    syllabus_ids:        number[];
+    razorpay_order_id:   string;
+    razorpay_payment_id: string;
+  }) => {
+    const expiry_date = new Date();
+    expiry_date.setFullYear(expiry_date.getFullYear() + 1);
+
+    return prisma.$transaction(
+      data.syllabus_ids.map((syllabus_id) =>
+        prisma.subscription.create({
+          data: {
+            user_id:             data.user_id,
+            plan_type:           "BUNDLE",
+            syllabus_id,
+            expiry_date,
+            is_active:           true,
+            razorpay_order_id:   data.razorpay_order_id,
+            razorpay_payment_id: data.razorpay_payment_id,
+          },
+        })
+      )
+    );
+  },
+
   recordView: async (user_id: number, question_syllabus_id: number) => {
     const user = await prisma.user.findUnique({
       where:  { id: user_id },
@@ -116,7 +144,6 @@ export const subscriptionsRepository = {
 
     const current = user?.free_questions_used ?? 0;
 
-    // Increment only if still within free limit
     if (current < 10) {
       await prisma.user.update({
         where: { id: user_id },
@@ -126,25 +153,20 @@ export const subscriptionsRepository = {
 
     const questions_used = Math.min(current + 1, 10);
 
-    // Check subscription
+    // Check for any active subscription covering this syllabus
     const now = new Date();
     const sub = await prisma.subscription.findFirst({
-      where: { user_id, is_active: true, expiry_date: { gt: now } },
-      select: { plan_type: true, syllabus_id: true },
+      where: {
+        user_id,
+        is_active:   true,
+        expiry_date: { gt: now },
+        syllabus_id: question_syllabus_id,
+      },
+      select: { id: true },
       orderBy: { created_at: "desc" },
     });
 
-    let allowed = false;
-    if (questions_used < 10) {
-      allowed = true;
-    } else if (sub) {
-      if (sub.plan_type === "ALL") {
-        allowed = true;
-      } else if (sub.plan_type === "SINGLE" && sub.syllabus_id === question_syllabus_id) {
-        allowed = true;
-      }
-    }
-
+    const allowed = questions_used < 10 || !!sub;
     return { allowed, questions_used };
   },
 };
