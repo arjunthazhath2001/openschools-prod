@@ -72,6 +72,9 @@ const MARKDOWN_CSS = `
   .md h3 { font-size: 11pt; }
 `;
 
+// Groups questions into sections by mark value, sorted ascending (Section A = 1-mark,
+// Section B = 2-mark, …). This matches the standard Indian board exam paper format where
+// each section carries a uniform mark per question.
 function buildSections(questions: PaperQuestion[]): Map<number, PaperQuestion[]> {
   const sections = new Map<number, PaperQuestion[]>();
   for (const q of questions) {
@@ -79,7 +82,6 @@ function buildSections(questions: PaperQuestion[]): Map<number, PaperQuestion[]>
     if (!sections.has(marks)) sections.set(marks, []);
     sections.get(marks)!.push(q);
   }
-  // Return sorted by mark value ascending
   return new Map([...sections.entries()].sort((a, b) => a[0] - b[0]));
 }
 
@@ -295,24 +297,33 @@ function buildMarketingPaperHtml(
 
 // ─── Puppeteer PDF builder ────────────────────────────────────────────────────
 
+// We use Puppeteer (headless Chromium) instead of a PDF layout library (pdfmake, jsPDF)
+// because question text is arbitrary Markdown — tables, nested lists, code blocks.
+// Chromium's rendering engine handles all Markdown-to-HTML correctly for free.
+// The tradeoff is memory: each Puppeteer instance is a full browser process (~200MB).
+// For low teacher volume this is fine; at scale this should become a BullMQ job queue.
 async function htmlToPdfBase64(html: string): Promise<string> {
   const browser = await puppeteer.launch({
     headless:  true,
     args: [
-      "--no-sandbox",
+      "--no-sandbox",           // required when running as root on Linux (VPS/CI)
       "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-gpu",
+      "--disable-dev-shm-usage", // /dev/shm is often too small in containers; use /tmp instead
+      "--disable-gpu",           // no GPU available on server — avoids render worker crashes
     ],
   });
   try {
     const page = await browser.newPage();
+    // networkidle0: wait until no more than 0 network connections for 500ms.
+    // Ensures all inline resources (fonts, any external CSS) are fully loaded before printing.
     await page.setContent(html, { waitUntil: "networkidle0" });
     const pdf = await page.pdf({
       format:                "A4",
       printBackground:       true,
       displayHeaderFooter:   true,
       headerTemplate:        "<span></span>",
+      // Chromium's built-in .pageNumber and .totalPages spans are injected by the engine —
+      // no JavaScript needed to compute page numbers.
       footerTemplate:        `<div style="width:100%;padding:0 20mm;box-sizing:border-box;font-family:'Times New Roman',Times,serif;">
         <div style="border-top:1px solid #000;padding-top:4px;text-align:center;font-size:9pt;color:#000;">
           Page <span class="pageNumber"></span> of <span class="totalPages"></span>
@@ -388,7 +399,10 @@ export const papersService = {
       .digest("hex");
     if (expected !== input.razorpay_signature) throw new Error("Invalid payment signature");
 
-    // Verify purchase belongs to this user
+    // Verify purchase belongs to this user and hasn't already been fulfilled.
+    // The PAID guard prevents double-spending: if the client retries the request
+    // (e.g. network blip after payment but before receiving the PDF), the second
+    // call is rejected cleanly instead of generating and charging a second PDF.
     const purchase = await papersRepository.getPurchaseById(input.purchase_id);
     if (!purchase || purchase.teacher_id !== input.user_id) throw new Error("Invalid purchase");
     if (purchase.status === "PAID") throw new Error("Purchase already used");

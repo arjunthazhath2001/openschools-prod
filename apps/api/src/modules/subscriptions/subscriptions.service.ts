@@ -21,6 +21,10 @@ export const subscriptionsService = {
     syllabus_id:         number | null;
     syllabus_ids?:       number[];
   }) => {
+    // Razorpay sends signature = HMAC-SHA256(order_id + "|" + payment_id, secret_key).
+    // We recompute it server-side with our secret key. Matching signatures prove the
+    // payment genuinely came from Razorpay — a client cannot forge this without knowing
+    // the secret. Without this check, anyone could POST fake IDs to unlock a subscription.
     const expected = crypto
       .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET!)
       .update(`${data.razorpay_order_id}|${data.razorpay_payment_id}`)

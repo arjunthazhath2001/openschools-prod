@@ -75,7 +75,10 @@ export const subscriptionsRepository = {
     syllabus_ids?: number[];
   }) => {
     const count  = data.plan_type === "BUNDLE" ? (data.syllabus_ids?.length ?? 1) : 1;
-    const amount = count * 10000; // ₹100 per subject in paise
+    const amount = count * 10000; // paise — ₹100 per syllabus
+    // We create the order on Razorpay's servers, not ours. The returned order_id ties
+    // this intent to pay to the subsequent verify call — ensuring verify cannot be called
+    // without a matching order first being created for the correct amount.
     const order  = await rzp.orders.create({
       amount,
       currency: "INR",
@@ -91,6 +94,9 @@ export const subscriptionsRepository = {
     razorpay_order_id:   string;
     razorpay_payment_id: string;
   }) => {
+    // Subscription is valid for exactly 1 year from purchase date.
+    // getStatus checks expiry_date > now, so no cron job is needed to deactivate — the
+    // query simply stops returning a subscription once the date passes.
     const expiry_date = new Date();
     expiry_date.setFullYear(expiry_date.getFullYear() + 1);
 
@@ -144,6 +150,8 @@ export const subscriptionsRepository = {
 
     const current = user?.free_questions_used ?? 0;
 
+    // Only increment while still within the free limit — avoids the counter growing
+    // unboundedly for non-subscribers, which would waste a DB write on every answer view.
     if (current < 10) {
       await prisma.user.update({
         where: { id: user_id },
@@ -151,9 +159,11 @@ export const subscriptionsRepository = {
       });
     }
 
+    // Cap at 10 so the value never exceeds the gate threshold in the response.
     const questions_used = Math.min(current + 1, 10);
 
-    // Check for any active subscription covering this syllabus
+    // A student is allowed if they are under the free limit OR have a paid subscription
+    // for exactly this syllabus. Subscription must be active and not expired.
     const now = new Date();
     const sub = await prisma.subscription.findFirst({
       where: {

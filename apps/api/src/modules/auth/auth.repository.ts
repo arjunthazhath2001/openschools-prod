@@ -43,6 +43,10 @@ export const authRepository = {
     username:      string;
     avatar_id:     number;
   }) => {
+    // A fresh UUID is written to active_session_id on every login. The practice page
+    // polls /auth/session-check every 2 minutes — if the stored UUID no longer matches
+    // the browser's copy, it means another device logged in and replaced it, so this
+    // session is signed out. Single-active-session semantics without Clerk premium features.
     const session_id = randomUUID();
 
     // If no user exists with this clerk_user_id, check by email.
@@ -103,6 +107,8 @@ export const authRepository = {
       where:  { id: user_id },
       select: { active_session_id: true },
     });
+    // Strict equality — if another device has logged in since this session started,
+    // active_session_id will be a different UUID, so valid=false triggers a sign-out.
     return { valid: user?.active_session_id === session_id };
   },
 
