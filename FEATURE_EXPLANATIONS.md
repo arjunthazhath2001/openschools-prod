@@ -1,6 +1,6 @@
 # FEATURE EXPLANATIONS
 
-> **How to use this document:** Each section is written in interview conversation format — the way you'd walk an interviewer through a feature live. Start with a quick demo, explain the schema, walk through the APIs, then trace the request flow from frontend all the way down to the database. Step by step. A → B → C → D.
+Technical documentation covering each major feature: schema design, API surface, and the full request path from frontend to database.
 
 ---
 
@@ -21,9 +21,9 @@
 
 ## 1. QUESTION SHARING
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, let me show you the sharing feature. When a student is practising questions, there's a share button on the interaction bar. Clicking it opens a share modal where you can share to WhatsApp, Facebook, Telegram, Google Classroom, or Discord — or just copy the direct link. That link looks like `https://openschools.space/q/{questionId}`. When someone opens that link, they land on a public-facing page that shows the question, and from there they can navigate directly into the practice session for that syllabus."
+Sharing is URL-based — there is no dedicated share table. When a user clicks the share button in the practice session, the frontend constructs a direct link (`https://openschools.space/q/{questionId}`) and opens the appropriate platform (WhatsApp, Telegram, Facebook, Google Classroom, Discord) or copies the link to clipboard. No backend call is made at share time. When a recipient opens the link, a Next.js server component renders an OpenGraph-enriched page for that question, then the client component redirects the user into the full practice session with that question pre-loaded.
 
 ---
 
@@ -163,9 +163,9 @@ async findById(id: number) {
 
 ## 2. PAYMENT INTEGRATION
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, we use Razorpay for payments. We have two ways to purchase — a Single Subject plan at ₹100 per subject per year, or a Bundle where the user searches and adds as many subjects as they want and pays ₹100 per subject in a single transaction. Both are annual subscriptions. When a user wants to subscribe, the frontend calls our backend to create a Razorpay order with the total amount. Razorpay gives us an order ID. We then open the Razorpay checkout popup on the frontend using that order ID. Once the user pays, Razorpay gives us a payment ID and a signature. We send those back to our backend, which verifies the HMAC signature to confirm the payment is legitimate. If valid, for a Bundle we create one subscription record per subject in a single DB transaction, and each subscription is valid for one year."
+Payments are processed via Razorpay. Two purchase paths exist: a Single Subject plan (₹100 per subject per year) and a Bundle plan where the user searches and selects multiple subjects, paying ₹100 per subject in one transaction. The flow is: the frontend sends a create-order request to the backend, which calls the Razorpay orders API with the total amount and returns an order ID. The frontend opens the Razorpay JS checkout popup using that order ID. After payment, Razorpay returns a payment ID and HMAC-SHA256 signature to the frontend handler, which forwards them to the backend for verification. Once the signature is confirmed valid, the backend creates subscription records — one per subject for a Bundle, inside a single database transaction — each with a one-year expiry.
 
 ---
 
@@ -370,9 +370,9 @@ prisma.subscription.findFirst({
 
 ## 3. COMMENT AND LIKE SYSTEM
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, every question on the practice page has an interaction bar. Users can like a question — it's a toggle, so clicking again unlikes it. They can also leave comments, which support markdown and image uploads. Comments are threaded — you can reply to a specific comment. Guest users can also comment — they just enter a display name. There's a 'My Comments' section in the dashboard where users see all their comments, and a 'Liked Questions' section where they can browse and un-like questions."
+Every question on the practice page has an interaction bar with like and comment functionality. Likes are a toggle — clicking once creates or flips an `is_active` flag on the `question_likes` row; rows are never deleted, preserving the full like/unlike history. Comments support markdown and image uploads. They are threaded one level deep via a `parent_id` self-reference on `question_comments`. Unauthenticated users can also comment by providing a guest display name. The dashboard exposes a Liked Questions page (browsable liked questions with sort options) and a My Comments page listing the user's full comment history.
 
 ---
 
@@ -597,9 +597,9 @@ Both pages support sorting (newest first, oldest first; liked page also supports
 
 ## 4. QUESTION GENERATION (AI)
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, this is the AI question generation feature. It's used by admins to populate the question bank. You select a syllabus, a chapter, the subtopics you want questions on, the mark values (2-mark, 5-mark, etc.), how many questions, and the question types (MCQ, short answer, diagram-based). You submit and the system generates questions using Claude's API (Anthropic). Those generated questions come back to an approval queue — an admin can review each one and either approve it (it goes live in the question bank) or reject it. Approved questions are available immediately for students to practise."
+Admins use the question generator to populate the question bank. The admin selects a syllabus, chapter, subtopics, mark values, question count, and question types (MCQ, short answer, diagram-based). The backend fetches the relevant metadata from the database and runs three parallel semantic searches against Supermemory (a vector store of curriculum content and past questions) to build context. It then assembles a two-part prompt: a static block containing syllabus-specific guidelines and the required output schema (eligible for Claude prompt caching), and a dynamic block with the specific request parameters. This prompt is sent to Claude Opus 4.6 via the streaming API. The response is parsed and bulk-inserted with `is_approved: false`, putting all generated questions into an approval queue. An admin then reviews each question and either approves it (setting `is_approved` and `is_active` to true, making it live for students) or rejects it (sets `is_active: false`).
 
 ---
 
@@ -888,9 +888,9 @@ prisma.question.update({
 
 ## 5. STUDENT ONBOARDING
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, when a new student signs up via our Clerk authentication (Google, email, etc.), the first thing that happens on the backend is a sync call — we pull the Clerk user ID, name, and email and create our own User record in our database. Then the student goes through an onboarding flow where they tell us their role (student), their school, their grade, their medium of instruction, and the subjects they want to study. Once they submit, we create their student profile and enroll them in the relevant syllabi. After that, `onboarding_complete` is set to true on their user record, and they land on the main dashboard."
+Authentication is handled by Clerk. On first login, the frontend calls a sync endpoint that creates a User record in the database from the Clerk identity (clerk_user_id, name, email), generating a session ID and a spirit animal display tag at the same time. The user then completes an onboarding flow: they select the Student role, then choose their school, grade, medium of instruction, and subjects. The backend maps those subject selections to `syllabi` rows (matched by grade and subject ID), creates a `student_syllabi` enrollment record for each, and sets `onboarding_complete = true` on the user row. The user is then redirected to the dashboard.
 
 ---
 
@@ -1074,9 +1074,9 @@ After this, the frontend redirects to `/dashboard`.
 
 ## 6. TEACHER ONBOARDING
 
-### Live Demo (What the Interviewer Sees)
+### Overview
 
-> "Sir, teacher onboarding is similar to student onboarding, but more complex. A teacher can be assigned to multiple schools. For each school, they pick their grade and the subjects they teach. On the backend, we create a `TeacherSchoolAssignment` for each school they're assigned to, and under each school-assignment we create `TeacherSyllabusAssignment` records for each grade-subject combination they teach. This lets us later filter which questions or papers a teacher can access — they only see content for their assigned syllabi."
+Teacher onboarding uses the same initial sync flow as students. After selecting the Teacher role, teachers specify their school assignments — for each school they pick the grades and subjects they teach. The backend creates a `TeacherSchoolAssignment` row per school, then under each school assignment it creates `TeacherSyllabusAssignment` rows for each grade-subject combination (by resolving the matching `syllabi` rows). This structure is used downstream to restrict which questions and exam papers a teacher can access to only their assigned syllabi.
 
 ---
 
