@@ -30,12 +30,12 @@ export const practiceService = {
     return { count };
   },
 
-  async addComment(question_id: number, body: { comment_text: string; guest_name?: string; parent_id?: number; image_url?: string; user_id?: number }) {
+  async addComment(question_id: number, body: { comment_text: string; parent_id?: number; image_url?: string; user_id: number }) {
     return practiceRepository.createComment({ question_id, ...body });
   },
 
-  async deleteComment(comment_id: number, guest_name: string) {
-    const result = await practiceRepository.deleteComment(comment_id, guest_name);
+  async deleteComment(comment_id: number, user_id: number) {
+    const result = await practiceRepository.deleteComment(comment_id, user_id);
     if (result.count === 0) throw new Error("Comment not found or not authorised");
     return { success: true };
   },

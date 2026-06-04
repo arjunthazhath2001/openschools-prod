@@ -315,7 +315,7 @@ export default function PaperAnswerClient({
               </div>
 
               <aside className="hidden xl:flex xl:flex-col w-80 shrink-0 gap-4 pt-2 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto">
-                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
+                <CommentsPanel questionId={current.id} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
             </div>
           ) : null}
@@ -404,7 +404,7 @@ export default function PaperAnswerClient({
                 </button>
               </div>
               <div className="overflow-y-auto" style={{ maxHeight: "calc(72vh - 48px)" }}>
-                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} onAuthRequired={() => setShowAuthGate(true)} />
+                <CommentsPanel questionId={current.id} onAuthRequired={() => setShowAuthGate(true)} />
               </div>
             </motion.div>
           </motion.div>

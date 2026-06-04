@@ -34,19 +34,17 @@ export const practiceRepository = {
   createComment: (data: {
     question_id:  number;
     comment_text: string;
-    guest_name?:  string;
     parent_id?:   number;
     image_url?:   string;
-    user_id?:     number;
+    user_id:      number;
   }) =>
     prisma.questionComment.create({
       data: {
         question_id:  data.question_id,
         comment_text: data.comment_text,
-        guest_name:   data.guest_name ?? null,
         parent_id:    data.parent_id ?? null,
         image_url:    data.image_url ?? null,
-        user_id:      data.user_id ?? null,
+        user_id:      data.user_id,
       },
       include: {
         user:    { select: { id: true, name: true } },
@@ -54,9 +52,9 @@ export const practiceRepository = {
       },
     }),
 
-  deleteComment: (id: number, guestName: string) =>
+  deleteComment: (id: number, user_id: number) =>
     prisma.questionComment.updateMany({
-      where: { id, guest_name: guestName, is_active: true },
+      where: { id, user_id, is_active: true },
       data:  { is_active: false },
     }),
 

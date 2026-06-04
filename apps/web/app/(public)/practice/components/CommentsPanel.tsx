@@ -12,7 +12,7 @@ const GIPHY_KEY = process.env.NEXT_PUBLIC_GIPHY_API_KEY ?? "";
 interface Comment {
   id:           number;
   comment_text: string;
-  guest_name:   string | null;
+  user?:        { id: number; name: string } | null;
   parent_id:    number | null;
   created_at:   string;
   image_url?:   string | null;
@@ -143,10 +143,10 @@ function GifPicker({ onSelect }: { onSelect: (url: string) => void }) {
 
 /* ─── CommentForm ────────────────────────────────────────── */
 function CommentForm({
-  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…", username, userId,
+  questionId, parentId = null, onSubmitted, onCancel, onAuthRequired, placeholder = "Write a comment…", userId,
 }: {
   questionId: number; parentId?: number | null;
-  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string; username?: string; userId?: number | null;
+  onSubmitted: () => void; onCancel?: () => void; onAuthRequired?: () => void; placeholder?: string; userId?: number | null;
 }) {
   const { isSignedIn } = useUser();
   const [text,      setText]     = useState("");
@@ -170,11 +170,9 @@ function CommentForm({
     if (!text.trim() && !imageUrl) { setError("Comment cannot be empty."); return; }
     setSub(true); setError("");
     try {
-      const body: Record<string, unknown> = { comment_text: text.trim() || " " };
-      if (username)  body.guest_name = username;
+      const body: Record<string, unknown> = { comment_text: text.trim() || " ", user_id: userId };
       if (parentId)  body.parent_id  = parentId;
       if (imageUrl)  body.image_url  = imageUrl;
-      if (userId)    body.user_id    = userId;
       const res = await fetch(`${API}/practice/questions/${questionId}/comments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       });
@@ -259,8 +257,8 @@ function CommentForm({
 }
 
 /* ─── CommentNode ────────────────────────────────────────── */
-function CommentNode({ comment, questionId, onRefresh, onImageClick, username, userImageUrl }: {
-  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; username?: string; userImageUrl?: string | null;
+function CommentNode({ comment, questionId, onRefresh, onImageClick, userId, userImageUrl }: {
+  comment: Comment; questionId: number; onRefresh: () => void; onImageClick: (url: string) => void; userId?: number | null; userImageUrl?: string | null;
 }) {
   const [replying,    setReplying] = useState(false);
   const [showReplies, setShow]     = useState(true);
@@ -269,14 +267,14 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username, u
     if (typeof window === "undefined") return false;
     return localStorage.getItem(`liked_comment_${comment.id}`) === "1";
   });
-  const name    = comment.guest_name || "Anonymous";
-  const isOwner = !!username && username === comment.guest_name;
+  const name    = comment.user?.name ?? "Anonymous";
+  const isOwner = !!userId && userId === comment.user?.id;
 
   async function handleDelete() {
-    if (!username) return;
+    if (!userId) return;
     await fetch(`${API}/practice/comments/${comment.id}`, {
       method: "DELETE", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ guest_name: username }),
+      body: JSON.stringify({ user_id: userId }),
     });
     onRefresh();
   }
@@ -352,7 +350,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username, u
                 <CommentForm
                   questionId={questionId} parentId={comment.id}
                   placeholder={`Reply to ${name}…`}
-                  username={username}
+                  userId={userId}
                   onSubmitted={() => { setReplying(false); setShow(true); onRefresh(); }}
                   onCancel={() => setReplying(false)}
                 />
@@ -370,7 +368,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username, u
                 className="overflow-hidden mt-1.5 ml-2 pl-2.5 border-l border-[var(--card-border)] space-y-2"
               >
                 {comment.replies!.map((r) => (
-                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} username={username} userImageUrl={userImageUrl} />
+                  <CommentNode key={r.id} comment={r} questionId={questionId} onRefresh={onRefresh} onImageClick={onImageClick} userId={userId} userImageUrl={userImageUrl} />
                 ))}
               </motion.div>
             )}
@@ -382,7 +380,7 @@ function CommentNode({ comment, questionId, onRefresh, onImageClick, username, u
 }
 
 /* ─── CommentsPanel ──────────────────────────────────────── */
-export default function CommentsPanel({ questionId, username, userId, onAuthRequired }: { questionId: number; username?: string; userId?: number | null; onAuthRequired?: () => void }) {
+export default function CommentsPanel({ questionId, userId, onAuthRequired }: { questionId: number; userId?: number | null; onAuthRequired?: () => void }) {
   const { user } = useUser();
   const [comments,    setComments]    = useState<Comment[]>([]);
   const [count,       setCount]       = useState(0);
@@ -444,7 +442,7 @@ export default function CommentsPanel({ questionId, username, userId, onAuthRequ
       </AnimatePresence>
 
       <div className="space-y-3">
-        <CommentForm questionId={questionId} username={username} userId={userId} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
+        <CommentForm questionId={questionId} userId={userId} onSubmitted={onPosted} onAuthRequired={onAuthRequired} />
 
         {loading ? (
           <div className="py-3 flex justify-center">
@@ -453,7 +451,7 @@ export default function CommentsPanel({ questionId, username, userId, onAuthRequ
         ) : (
           <div className="space-y-3">
             {comments.map((c) => (
-              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} username={username} userImageUrl={user?.imageUrl} />
+              <CommentNode key={c.id} comment={c} questionId={questionId} onRefresh={onPosted} onImageClick={setLightboxUrl} userId={userId} userImageUrl={user?.imageUrl} />
             ))}
           </div>
         )}

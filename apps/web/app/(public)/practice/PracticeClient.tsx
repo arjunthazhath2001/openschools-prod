@@ -706,7 +706,7 @@ export default function PracticeClient() {
 
               <aside className="hidden xl:flex xl:flex-col w-80 shrink-0 gap-4 pt-2 sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto">
                 <VideoPanel questionNumber={current.id} />
-                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
+                <CommentsPanel questionId={current.id} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
               </aside>
             </div>
             )
@@ -808,7 +808,7 @@ export default function PracticeClient() {
                 </button>
               </div>
               <div className="overflow-y-auto px-4 py-4" style={{ maxHeight: "calc(72vh - 48px)" }}>
-                <CommentsPanel questionId={current.id} username={dbUsername ?? undefined} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
+                <CommentsPanel questionId={current.id} userId={dbUserId} onAuthRequired={() => setShowAuthGate(true)} />
               </div>
             </motion.div>
           </motion.div>

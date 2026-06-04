@@ -58,10 +58,10 @@ export const practiceController = {
 
   async deleteComment(req: Request, res: Response) {
     const id = Number(req.params.commentId);
-    const { guest_name } = req.body ?? {};
-    if (!guest_name) { res.status(400).json({ error: "guest_name required" }); return; }
+    const { user_id } = req.body ?? {};
+    if (!user_id) { res.status(400).json({ error: "user_id required" }); return; }
     try {
-      const result = await practiceService.deleteComment(id, guest_name);
+      const result = await practiceService.deleteComment(id, Number(user_id));
       res.json(result);
     } catch (err: any) {
       res.status(403).json({ error: err.message });

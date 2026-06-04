@@ -372,7 +372,7 @@ prisma.subscription.findFirst({
 
 ### Overview
 
-Every question on the practice page has an interaction bar with like and comment functionality. Likes are a toggle — clicking once creates or flips an `is_active` flag on the `question_likes` row; rows are never deleted, preserving the full like/unlike history. Comments support markdown and image uploads. They are threaded one level deep via a `parent_id` self-reference on `question_comments`. Unauthenticated users can also comment by providing a guest display name. The dashboard exposes a Liked Questions page (browsable liked questions with sort options) and a My Comments page listing the user's full comment history.
+Every question on the practice page has an interaction bar with like and comment functionality. Likes are a toggle — clicking once creates or flips an `is_active` flag on the `question_likes` row; rows are never deleted, preserving the full like/unlike history. Comments support markdown and image uploads and are threaded one level deep via a `parent_id` self-reference on `question_comments`. Only authenticated users can comment. The dashboard exposes a Liked Questions page (browsable liked questions with sort options) and a My Comments page listing the user's full comment history.
 
 ---
 
@@ -389,8 +389,7 @@ Table: question_likes
 Table: question_comments
 - id           (Int, PK)
 - question_id  (Int, FK → questions)
-- user_id      (Int, FK → users, nullable — null for guests)
-- guest_name   (String, nullable)
+- user_id      (Int, FK → users)
 - parent_id    (Int, FK → question_comments — self-referential for replies)
 - comment_text (Text)
 - image_url    (String, nullable)
@@ -503,9 +502,8 @@ await fetch(`/api-proxy/practice/questions/${questionId}/comments`, {
   body: JSON.stringify({
     user_id,
     comment_text,
-    guest_name,      // if not logged in
-    parent_id,       // if replying to another comment
-    image_url        // optional uploaded image
+    parent_id,   // if replying to another comment
+    image_url    // optional uploaded image
   })
 });
 ```
@@ -531,8 +529,7 @@ async createComment(question_id: number, data) {
   return prisma.questionComment.create({
     data: {
       question_id,
-      user_id:      data.user_id ?? null,
-      guest_name:   data.guest_name ?? null,
+      user_id:      data.user_id,
       parent_id:    data.parent_id ?? null,
       comment_text: data.comment_text,
       image_url:    data.image_url ?? null,

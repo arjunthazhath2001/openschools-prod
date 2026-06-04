@@ -2,10 +2,9 @@ import { z } from "zod";
 
 export const addCommentSchema = z.object({
   comment_text: z.string().min(1).max(2000),
-  guest_name:   z.string().min(1).max(100).optional(),
   parent_id:    z.coerce.number().int().positive().optional(),
   image_url:    z.string().optional(),
-  user_id:      z.coerce.number().int().positive().optional(),
+  user_id:      z.coerce.number().int().positive(),
 });
 
 export const reportSchema = z.object({
