@@ -528,16 +528,15 @@ export default function PracticeClient() {
             {/* Unlock button — visible on desktop in the otherwise-empty left side of the header */}
             <button
               onClick={() => setShowPaywallPanel((p) => !p)}
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all"
-              style={{
-                background: showPaywallPanel
-                  ? "linear-gradient(to bottom, #6b7280, #4b5563)"
-                  : "rgba(156,163,175,0.10)",
-                border:  "1px solid rgba(156,163,175,0.35)",
-                color:   showPaywallPanel ? "#f3f4f6" : "#9ca3af",
-                boxShadow: showPaywallPanel
-                  ? "inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 6px rgba(0,0,0,0.3)"
-                  : "none",
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all text-white"
+              style={showPaywallPanel ? {
+                background: "linear-gradient(to bottom, #6b7280, #4b5563)",
+                border:     "1px solid rgba(255,255,255,0.18)",
+                boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.12), 0 2px 6px rgba(0,0,0,0.3)",
+              } : {
+                background: "linear-gradient(to bottom, #3B82F6, #2563EB)",
+                border:     "1px solid rgba(255,255,255,0.18)",
+                boxShadow:  "inset 0 1px 0 rgba(255,255,255,0.18), 0 2px 6px rgba(59,130,246,0.25)",
               }}
             >
               <Lock size={12} />
