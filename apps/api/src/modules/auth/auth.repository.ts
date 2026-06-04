@@ -260,9 +260,8 @@ export const authRepository = {
       await tx.questionLike.deleteMany({ where: { user_id: id } });
       await (tx as any).subjectInterest.deleteMany({ where: { user_id: id } });
 
-      // Comments & reports: user_id/reported_by/reviewed_by are nullable — anonymize rather than
-      // delete so other users' replies in the same thread aren't orphaned
-      await tx.questionComment.updateMany({ where: { user_id: id }, data: { user_id: null } });
+      // Soft-delete comments so replies in the same thread aren't orphaned
+      await tx.questionComment.updateMany({ where: { user_id: id }, data: { is_active: false } });
       await tx.questionReport.updateMany({ where: { reported_by: id }, data: { reported_by: null } });
       await tx.questionReport.updateMany({ where: { reviewed_by: id }, data: { reviewed_by: null } });
 
